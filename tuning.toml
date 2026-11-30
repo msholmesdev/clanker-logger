@@ -1,4 +1,4 @@
-# Where the game starts: clearing, by_tree or behind_tree (src/scenarios.rs).
+# Where the game starts: a start of src/scenarios.rs, such as clearing, ready_to_fell or by_trunk.
 start = "clearing"
 # The clear color, seen only past the map's edge.
 bg_color = "#202838"
@@ -14,3 +14,8 @@ chops = 6               # chops of the axe that fell a pine (D18)
 swing_steps = 24        # steps of one swing, raised to raised again: 0.4 s
 strike_step = 14        # the step of the swing on which the axe bites
 shake_steps = 8         # steps a tree shakes after a chop
+
+[bucking]
+bites = 3               # swings of the axe at the mark that cut a trunk (D22)
+slide_delay = 15        # steps an arrow is held before the mark slides on by itself
+slide_repeat = 4        # steps between slides then: a half meter each

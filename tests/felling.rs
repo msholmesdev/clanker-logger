@@ -168,7 +168,9 @@ fn each_blocker_turns_the_ghost_red() {
         tree: 77_777,
         stump: Cell::new(cell.col - 1, cell.row),
         toward: Facing::Right,
+        offset: 0,
         half_meters: 16,
+        crown: true,
     };
     let blocked = preview(&tree, Facing::Up, &world.map, &[across], &world.player).blocked;
     assert_eq!(blocked, Some(Blocker::Trunk { cell, trunk: 77_777 }));

@@ -1,14 +1,16 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 and M2 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M3 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
-//! down with the axe, the way they face, onto the cells a ghost shows.
+//! down with the axe, the way they face, onto the cells a ghost shows, and at a
+//! trunk lying down they buck it into pieces at a mark they slide along it.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
-//! `trees`, `felling`, `wood`, `camera`, and `scenarios`, the starts that tests
+//! `trees`, `felling`, `wood`, `bucking`, `camera`, and `scenarios`, the starts that tests
 //! and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
+pub mod bucking;
 pub mod camera;
 pub mod felling;
 pub mod player;
@@ -19,6 +21,7 @@ pub mod wood;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub use bucking::{BuckingTuning, Cut};
 pub use felling::FellingTuning;
 pub use player::{Facing, Player, PlayerTuning};
 pub use trees::{Look, Species, Stump, Tree};
@@ -49,6 +52,7 @@ pub struct Tuning {
     pub bg_color: Color,
     pub player: PlayerTuning,
     pub felling: FellingTuning,
+    pub bucking: BuckingTuning,
 }
 
 impl Default for Tuning {
@@ -78,6 +82,15 @@ pub enum Event {
         toward: Facing,
         meters: f32,
     },
+    /// The axe bit at the cut mark on trunk `trunk`, `bites` times now.
+    CutStruck { trunk: u32, bites: u32 },
+    /// Trunk `trunk` was cut in two: `into` the butt side, which keeps its id,
+    /// and the tip side, `meters` long each.
+    Bucked {
+        trunk: u32,
+        into: [u32; 2],
+        meters: [f32; 2],
+    },
 }
 
 /// The whole state of the game.
@@ -95,8 +108,11 @@ pub struct World {
     pub trees: Vec<Tree>,
     /// The stumps of felled trees, in the order they fell.
     pub stumps: Vec<Stump>,
-    /// The felled trunks lying on the ground, in the order they fell.
+    /// The felled trunks and the pieces bucked from them, lying on the ground:
+    /// in the order the trees fell, each trunk's pieces in order along it.
     pub trunks: Vec<Trunk>,
+    /// Cut mode, while it is open.
+    pub cut: Option<Cut>,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -188,6 +204,7 @@ impl Game for World {
             trees,
             stumps: Vec::new(),
             trunks: Vec::new(),
+            cut: None,
             warehouse,
             prev_input: Input::NONE,
         };
@@ -199,7 +216,12 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         trees::step(&mut self.trees);
-        if !felling::step(self, input, events) {
+        let busy = if self.cut.is_some() {
+            bucking::step(self, input, events)
+        } else {
+            felling::step(self, input, events) || bucking::open(self, input)
+        };
+        if !busy {
             player::step(&mut self.player, &self.map, input, &self.tuning.player);
         }
         self.camera = camera::follow(self.player.feet(), &self.map);
@@ -276,6 +298,7 @@ impl Game for World {
             player::draw_cap(&self.player, &self.tuning.player, d);
         }
         felling::draw(self, d);
+        bucking::draw(self, d);
 
         player::draw_debug(&self.player, d);
         felling::draw_debug(&self.player, d);
@@ -293,6 +316,7 @@ impl Game for World {
         trees::check_stumps(&self.stumps, &self.map)?;
         wood::check(&self.trunks, &self.map)?;
         felling::check(self)?;
+        bucking::check(self)?;
         camera::check(self.camera, &self.map)
     }
 }

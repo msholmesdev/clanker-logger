@@ -33,7 +33,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 **Decided** (D5): a building on the map with a drop zone and a menu. You never walk around inside it or manage it directly. It has upgrades for its size, an orders board and the shop.
 
 - **Stock.** Wood you drop off waits here, up to the warehouse's capacity. Capacity is an upgrade. *Proposed*
-- **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. *Proposed* (D16)
+- **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16)
 - **Leftovers.** Wood that fits no order, offcuts included, sells as scrap at a low rate. *Proposed*
 - **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*
 - Orders never fail. One you leave unfilled rotates off when the board refreshes in the morning. *Proposed*
@@ -42,8 +42,9 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 - Species get better farther from home. First pass: pine at the homestead, oak in the near woods, maple across the river, cedar on the far ridge. *Proposed* (D15)
 - A felled trunk has a species and a length in meters, about 6 to 14 m by species and age. *Proposed*. A meter is 4 px, and a pine is 8 to 11 m by a hash of the tree. **Decided** (D19)
-- **Bucking** cuts a trunk into pieces at points you choose. A piece is an item with a species and a length. An 11 m trunk and an order for 3 m pieces give 3 + 3 + 3 and a 2 m offcut, which is scrap. Cutting to order is a small puzzle, not a chore. *Proposed* (D16)
-- Bucking controls: at a trunk, `a` opens cut mode. Left and right slide the cut mark along the trunk in 0.5 m steps, with the lengths of open orders shown as ticks. `a` cuts and `b` leaves. *Proposed*
+- **Bucking** cuts a trunk into pieces at points you choose. A piece is an item with a species and a length. An 11 m trunk and an order for 3 m pieces give 3 + 3 + 3 and a 2 m offcut, which is scrap. Cutting to order is a small puzzle, not a chore. **Decided** (D16)
+- Bucking controls: standing on or facing a trunk, with no tree in reach, `a` opens cut mode. The mark starts at the half meter nearest the logger, and the arrows along the trunk (left and right for one lying east to west, up and down for one lying north to south) slide it in 0.5 m steps, past cuts already made; held, they repeat. A cut takes a few swings of the axe, 3 with the axe, and holding `a` keeps swinging. `b` leaves. While the mark is out, the lengths the cut would make show beside it as text, and ticks mark each meter from the cut or end before it; the lengths of open orders join them as ticks once there are orders (M5). **Decided** (D22)
+- A piece can be cut again, down to 0.5 m, but the crown's tip is never cut shorter than 2 m. *Chosen for M3* (D22)
 
 ## Felling
 

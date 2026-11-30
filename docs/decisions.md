@@ -97,7 +97,7 @@ Turned down: tree toughness as the difficulty curve. It only makes the same job 
 
 ## D16. Orders name a species and a length
 
-**Proposed.** "12 oak, 3 m" makes bucking a puzzle: an 11 m trunk gives three 3 m pieces and a 2 m offcut that sells only as scrap.
+**Decided** (2026-11-29, before M3). "12 oak, 3 m" makes bucking a puzzle: an 11 m trunk gives three 3 m pieces and a 2 m offcut that sells only as scrap.
 
 ## D17. Felling direction is a grid choice with a preview
 
@@ -128,3 +128,11 @@ Turned down: each tree's own sprite drawn darker and offset, as the warehouse is
 **Decided** (2026-11-29, after M2), the designer's answer when diagonal walking still jittered. The logger walks in eight directions, and on a diagonal moves one pixel every step on x and on y together, as smooth as a straight line, so a diagonal is faster than a straight line by the square root of two (85 px/s along it against 60). The body and the camera move in whole pixels, so a speed that moves on some steps and not others makes the whole world hitch under the camera: the 40 px/s an axis chosen after M1, two pixels in three steps, hitched 20 times a second.
 
 Turned down: a pixel every other step on both axes (an even beat too, but a diagonal 30% slower than a straight line), and walking in four directions only.
+
+## D22. Bucking: cut mode, a mark in half meters, swings to cut
+
+**Decided** (2026-11-29, before M3). Standing on or facing a trunk with no tree in reach, `a` opens cut mode and the logger stands still. A mark lies across the trunk at the half meter nearest them; the arrows along the trunk slide it a half meter a press, repeating when held, and it steps over cuts already made, so one mode cuts a whole trunk at 3, 6 and 9 m. A cut takes 3 swings of the axe at the mark, holding `a` keeps swinging, and moving the mark starts the count again, so a faster tool (the bow saw) has something to speed up. `b` leaves. Beside the mark, the lengths of the two pieces it would make, as text in the 8×8 font, and a tick each meter from the cut or end before it. Order lengths join the ticks in M5.
+
+Chosen while building it, not asked: a piece can be cut again down to 0.5 m, but the crown's tip, an 8 px sprite, is never cut shorter than 2 m; a cut keeps the trunk's id on the butt side and gives the tip side a new one; after a cut the mark rests on it, and `a` does nothing until it moves.
+
+Turned down: no mode, the mark under the logger's feet as they walk along the trunk; one press cutting at once; meter ticks alone, or the mark alone.

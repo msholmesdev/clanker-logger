@@ -1,7 +1,7 @@
 //! The logger: walking, facing, the frames of the walk and of a swing of the
 //! axe, and the box at their feet that solid cells stop. Standing trees are solid
 //! cells too (A101), so the map stops the logger at them with no check of its
-//! own. What a swing does to a tree is `felling`'s.
+//! own. What a swing does to a tree is `felling`'s, and to a trunk `bucking`'s.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -88,12 +88,22 @@ impl Facing {
     }
 }
 
-/// A swing of the axe under way: the tree it is at, the steps since it began, and
+/// What a swing of the axe is at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Aim {
+    /// A standing tree, by its id: felling.
+    Tree(u32),
+    /// The cut mark on a trunk lying down: bucking.
+    Mark,
+}
+
+/// A swing of the axe under way: what it is at, the steps since it began, and
 /// whether the axe has bitten yet, which shows the strike frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chop {
-    pub tree: u32,
+    pub at: Aim,
     pub step: u32,
     pub struck: bool,
 }

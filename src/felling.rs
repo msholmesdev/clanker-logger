@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::trees::{GROUND_KIND, Stump, TRUNK_KIND};
 use crate::wood::{self, RAIL_KINDS, Trunk};
 use crate::{Event, Facing, Player, Tree, World};
-use crate::player::{BODY_H, BODY_W, Chop};
+use crate::player::{Aim, BODY_H, BODY_W, Chop};
 
 /// How far in front of the logger's feet a trunk is in reach, in pixels.
 pub const REACH: i32 = 3;
@@ -163,8 +163,9 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         chop.step += 1;
         if chop.step == tuning.strike_step {
             chop.struck = true;
-            let tree = chop.tree;
-            strike(world, tree, &tuning, events);
+            if let Aim::Tree(tree) = chop.at {
+                strike(world, tree, &tuning, events);
+            }
         }
         let chop = world.player.chop.as_mut().expect("the swing goes on");
         if chop.step < tuning.swing_steps.max(1) {
@@ -189,7 +190,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         }
     }
     world.player.chop = Some(Chop {
-        tree: tree.id,
+        at: Aim::Tree(tree.id),
         step: 0,
         struck: false,
     });
@@ -235,7 +236,9 @@ pub fn fell(world: &mut World, index: usize, toward: Facing, events: &mut Vec<Ev
         tree: tree.id,
         stump: tree.trunk,
         toward,
+        offset: 0,
         half_meters: tree.length(),
+        crown: true,
     };
     events.push(Event::TreeFelled {
         tree: tree.id,
@@ -269,17 +272,20 @@ pub fn draw_debug(player: &Player, d: &mut DrawList) {
     d.debug().rect_outline(reach(player), Color::YELLOW);
 }
 
-/// A swing is at a standing tree, and on a step of the swing.
+/// A swing is on a step of the swing, and one at a tree is at a standing tree.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(chop) = world.player.chop else { return Ok(()) };
     if chop.step > world.tuning.felling.swing_steps {
         return Err(format!(
-            "the swing at tree {} is at step {}, past the swing's {}",
-            chop.tree, chop.step, world.tuning.felling.swing_steps
+            "the swing at {:?} is at step {}, past the swing's {}",
+            chop.at, chop.step, world.tuning.felling.swing_steps
         ));
     }
-    if !chop.struck && !world.trees.iter().any(|tree| tree.id == chop.tree) {
-        return Err(format!("the swing is at tree {}, which is not standing", chop.tree));
+    if let Aim::Tree(id) = chop.at
+        && !chop.struck
+        && !world.trees.iter().any(|tree| tree.id == id)
+    {
+        return Err(format!("the swing is at tree {id}, which is not standing"));
     }
     Ok(())
 }

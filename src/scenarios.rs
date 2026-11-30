@@ -4,17 +4,23 @@
 use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
-use crate::{Facing, Player, World, felling, map_rect};
+use crate::{Facing, Player, World, bucking, felling, map_rect, wood};
 
 /// Every start there is.
-pub const STARTS: [&str; 6] = [
+pub const STARTS: [&str; 8] = [
     "clearing",
     "by_tree",
     "behind_tree",
     "ready_to_fell",
     "fell_blocked",
     "tree_felled",
+    "by_trunk",
+    "cutting",
 ];
+
+/// The length of the trunk of `by_trunk`, in half meters: 11 m, the longest a
+/// pine grows, as plan.md's check for M3 cuts.
+pub const BY_TRUNK_LENGTH: u32 = 22;
 
 /// Sets up the start named `name` on a world just made. Panics on a name it does
 /// not know, with the names it does.
@@ -52,6 +58,27 @@ pub fn build(world: &mut World, name: &str) {
             let index = felling::target(&world.player, &world.map, &world.trees)
                 .expect("the tree is in reach");
             felling::fell(world, index, Facing::Up, &mut Vec::new());
+        }
+        // Beside an 11 m trunk just felled east, just below its butt, facing up
+        // at it, cut mode shut.
+        "by_trunk" => {
+            let index = trunk_to_buck(world).expect("an 11 m tree to fell east");
+            felling::fell(world, index, Facing::Right, &mut Vec::new());
+            let trunk = world.trunks.last().expect("the trunk just felled");
+            world.player = below_butt(&world.map, trunk);
+        }
+        // That, with cut mode open, the mark where `a` opens it.
+        "cutting" => {
+            build(world, "by_trunk");
+            let (index, mark) = bucking::at_hand(world).expect("the trunk is at hand");
+            world.cut = Some(bucking::Cut {
+                tree: world.trunks[index].tree,
+                mark,
+                bites: 0,
+                way: 0,
+                held: 0,
+                armed: true,
+            });
         }
         other => panic!(
             "no start `{other}`; the starts are {}",
@@ -139,6 +166,54 @@ pub fn tree_to_fell(world: &World, toward: Facing, clear: bool) -> Option<usize>
                     .blocked
                     .is_none()
                     == clear
+        })
+        .min_by_key(|&index| (distance(world.trees[index].trunk), world.trees[index].id))
+}
+
+/// The logger just below the butt of `trunk`, lying across, facing up at it:
+/// their body under the trunk's first pixels, the trunk in reach.
+pub fn below_butt(map: &Map, trunk: &crate::Trunk) -> Player {
+    let rect = trunk.rect(map);
+    let x = if trunk.toward == Facing::Right { rect.x + 3.0 } else { rect.right() - 3.0 };
+    let mut player = Player::standing_at((x as i32, rect.bottom() as i32 + BODY_H));
+    player.facing = Facing::Up;
+    player
+}
+
+/// The index of the standing tree nearest the map's start that grows an 11 m
+/// trunk, that the logger can fell east in the open with the way clear, and
+/// below whose trunk's butt, once felled, they can stand; ties go to the lower
+/// id.
+pub fn trunk_to_buck(world: &World) -> Option<usize> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    (0..world.trees.len())
+        .filter(|&index| {
+            let tree = &world.trees[index];
+            let player = stand_by(world, index, Facing::Right);
+            let lying = crate::Trunk {
+                id: 0,
+                species: tree.species,
+                tree: tree.id,
+                stump: tree.trunk,
+                toward: Facing::Right,
+                offset: 0,
+                half_meters: tree.length(),
+                crown: true,
+            };
+            tree.length() == BY_TRUNK_LENGTH
+                && can_stand(world, &player)
+                && felling::target(&player, &world.map, &world.trees) == Some(index)
+                && felling::preview(tree, Facing::Right, &world.map, &world.trunks, &player)
+                    .blocked
+                    .is_none()
+                && can_stand(world, &below_butt(&world.map, &lying))
+                && wood::footprint(&world.map, tree.trunk, Facing::Right, tree.length())
+                    .overlaps(felling::reach(&below_butt(&world.map, &lying)))
         })
         .min_by_key(|&index| (distance(world.trees[index].trunk), world.trees[index].id))
 }
