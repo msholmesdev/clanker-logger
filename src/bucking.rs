@@ -1,13 +1,14 @@
 //! Bucking (D16, D22): cutting a trunk lying down into pieces. Standing on or
-//! facing a trunk, with no tree in reach, `a` opens cut mode and the logger stands
+//! facing a trunk, with no tree in reach, a tap of `a` opens cut mode when it is
+//! let go (a hold lifts the piece: `haul`), and the logger stands
 //! still. A mark lies across the trunk at the half meter nearest them; the arrows
 //! along the trunk slide it a half meter a press, repeating when held, over the
 //! cuts already made to the next place a cut may go. `a` swings the axe at the
 //! mark, held it keeps swinging, and the tuning's `bites` cut the piece in two.
 //! Moving the mark starts the count again. `b` leaves.
 //!
-//! The mode is on a trunk's line, all the pieces of one tree, so one mode cuts a
-//! trunk at 3, 6 and 9 m. A piece is never cut shorter than a half meter, and
+//! The mode is on a trunk's line, the pieces of one tree lying end to end, so
+//! one mode cuts a trunk at 3, 6 and 9 m. A piece is never cut shorter than a half meter, and
 //! the crown's tip never shorter than `CROWN_MIN`. After a cut the mark rests on
 //! it, red, and `a` does nothing until it moves.
 
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, CLEAR_COLOR};
 use crate::player::{Aim, Chop};
-use crate::wood::{self, THICK, Trunk};
+use crate::wood::{self, Line, THICK, Trunk};
 use crate::{Event, Facing, World};
 
 /// The tag of the mark, its ticks and its lengths, with the id of the tree whose
@@ -42,13 +43,13 @@ pub struct BuckingTuning {
     pub slide_repeat: u32,
 }
 
-/// Cut mode, open on the line of one tree's trunk.
+/// Cut mode, open on one line of pieces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cut {
-    /// The tree whose trunk's pieces the mark is on.
-    pub tree: u32,
-    /// Where the mark is, in half meters from the stump's edge along the line.
+    /// The line whose pieces the mark is on.
+    pub line: Line,
+    /// Where the mark is, in half meters from the base's edge along the line.
     pub mark: u32,
     /// Bites of the axe at the mark so far.
     pub bites: u32,
@@ -56,17 +57,14 @@ pub struct Cut {
     pub way: i32,
     /// Steps that way has been held.
     pub held: u32,
-    /// Whether `a` has been let go since the mode opened, so the press that
-    /// opens it does not also swing.
-    pub armed: bool,
 }
 
-/// The indices in `trunks` of the pieces of tree `tree`'s line, in order along
-/// it from the stump.
-pub fn line(trunks: &[Trunk], tree: u32) -> Vec<usize> {
-    let mut line: Vec<usize> = (0..trunks.len()).filter(|&i| trunks[i].tree == tree).collect();
-    line.sort_by_key(|&i| trunks[i].offset);
-    line
+/// The indices in `trunks` of the pieces of `line`, in order along it from its
+/// base.
+pub fn line(trunks: &[Trunk], line: Line) -> Vec<usize> {
+    let mut pieces: Vec<usize> = (0..trunks.len()).filter(|&i| trunks[i].line() == line).collect();
+    pieces.sort_by_key(|&i| trunks[i].offset);
+    pieces
 }
 
 /// The first and last mark, in half meters along the line, at which `trunk`
@@ -82,20 +80,20 @@ pub fn cuttable(trunk: &Trunk) -> Option<(u32, u32)> {
     (first <= last).then_some((first, last))
 }
 
-/// The index of the piece of `tree`'s line that a cut at `mark` would split.
-pub fn piece_at(trunks: &[Trunk], tree: u32, mark: u32) -> Option<usize> {
+/// The index of the piece of `line` that a cut at `mark` would split.
+pub fn piece_at(trunks: &[Trunk], line: Line, mark: u32) -> Option<usize> {
     (0..trunks.len()).find(|&i| {
-        trunks[i].tree == tree
+        trunks[i].line() == line
             && cuttable(&trunks[i]).is_some_and(|(first, last)| (first..=last).contains(&mark))
     })
 }
 
-/// The cuts or ends of `tree`'s line nearest `mark` before and after it, in half
-/// meters along the line.
-pub fn bounds(trunks: &[Trunk], tree: u32, mark: u32) -> Option<(u32, u32)> {
+/// The cuts or ends of `line` nearest `mark` before and after it, in half meters
+/// along the line.
+pub fn bounds(trunks: &[Trunk], line: Line, mark: u32) -> Option<(u32, u32)> {
     let mut before: Option<u32> = None;
     let mut after: Option<u32> = None;
-    for trunk in trunks.iter().filter(|trunk| trunk.tree == tree) {
+    for trunk in trunks.iter().filter(|trunk| trunk.line() == line) {
         for edge in [trunk.offset, trunk.end()] {
             if edge < mark {
                 before = Some(before.map_or(edge, |b| b.max(edge)));
@@ -146,40 +144,29 @@ pub fn at_hand(world: &World) -> Option<(usize, u32)> {
     best.map(|(_, index, mark)| (index, mark))
 }
 
-/// Opens cut mode on a fresh press of `a` with a trunk at hand, no tree in reach
-/// and no swing under way. Returns whether it opened, and so whether the logger
-/// stands still this step.
-pub fn open(world: &mut World, input: &Input) -> bool {
-    if world.player.chop.is_some() || !input.newly_pressed(&world.prev_input).a {
-        return false;
-    }
-    if felling::target(&world.player, &world.map, &world.trees).is_some() {
-        return false;
-    }
+/// Opens cut mode on the trunk at hand, if one can be cut: `haul` calls it when
+/// a tap of `a` at a piece is let go. Returns whether it opened.
+pub fn open(world: &mut World) -> bool {
     let Some((index, mark)) = at_hand(world) else {
         return false;
     };
     world.cut = Some(Cut {
-        tree: world.trunks[index].tree,
+        line: world.trunks[index].line(),
         mark,
         bites: 0,
         way: 0,
         held: 0,
-        armed: false,
     });
     world.player.walk = 0;
     world.player.idle = 0;
     true
 }
 
-/// The way along `tree`'s line the arrows press: 1 toward its tip, -1 toward
-/// the stump, 0 for neither or for arrows across it.
-fn way_along(trunks: &[Trunk], tree: u32, input: &Input) -> i32 {
-    let Some(trunk) = trunks.iter().find(|trunk| trunk.tree == tree) else {
-        return 0;
-    };
+/// The way along `line` the arrows press: 1 toward its tip, -1 toward its base,
+/// 0 for neither or for arrows across it.
+fn way_along(line: Line, input: &Input) -> i32 {
     let (x, y) = (input.axis_x() as i32, input.axis_y() as i32);
-    match trunk.toward {
+    match line.toward {
         Facing::Right => x,
         Facing::Left => -x,
         Facing::Down => y,
@@ -187,10 +174,10 @@ fn way_along(trunks: &[Trunk], tree: u32, input: &Input) -> i32 {
     }
 }
 
-/// The next place a cut may go on `tree`'s line from `mark`, `way` along it,
-/// over cuts already made; none past the line's last.
-pub fn slide(trunks: &[Trunk], tree: u32, mark: u32, way: i32) -> Option<u32> {
-    let pieces = line(trunks, tree);
+/// The next place a cut may go on `line` from `mark`, `way` along it, over cuts
+/// already made; none past the line's last.
+pub fn slide(trunks: &[Trunk], on: Line, mark: u32, way: i32) -> Option<u32> {
+    let pieces = line(trunks, on);
     let end = pieces.last().map(|&i| trunks[i].end())?;
     let mut at = i64::from(mark);
     loop {
@@ -198,7 +185,7 @@ pub fn slide(trunks: &[Trunk], tree: u32, mark: u32, way: i32) -> Option<u32> {
         if way == 0 || at <= 0 || at >= i64::from(end) {
             return None;
         }
-        if piece_at(trunks, tree, at as u32).is_some() {
+        if piece_at(trunks, on, at as u32).is_some() {
             return Some(at as u32);
         }
     }
@@ -206,17 +193,13 @@ pub fn slide(trunks: &[Trunk], tree: u32, mark: u32, way: i32) -> Option<u32> {
 
 /// One step of cut mode: `b` leaves; the swing under way goes on and bites on
 /// its strike step; with no swing, the arrows slide the mark and a held `a`
-/// swings at it, once let go since the mode opened. The logger stands still
-/// throughout. Returns whether cut mode is open, and so took the step.
+/// swings at it. The logger stands still throughout. Returns whether cut mode is open, and so took the step.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let Some(mut cut) = world.cut else { return false };
     if input.newly_pressed(&world.prev_input).b {
         world.cut = None;
         world.player.chop = None;
         return true;
-    }
-    if !input.a {
-        cut.armed = true;
     }
     let swing = world.tuning.felling.clone();
     let tuning = world.tuning.bucking.clone();
@@ -235,7 +218,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         }
     }
 
-    let way = way_along(&world.trunks, cut.tree, input);
+    let way = way_along(cut.line, input);
     if way == 0 || way != cut.way {
         cut.held = 0;
     }
@@ -248,13 +231,13 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
             && (cut.held - tuning.slide_delay).is_multiple_of(tuning.slide_repeat.max(1)));
     if way != 0
         && due
-        && let Some(mark) = slide(&world.trunks, cut.tree, cut.mark, way)
+        && let Some(mark) = slide(&world.trunks, cut.line, cut.mark, way)
     {
         cut.mark = mark;
         cut.bites = 0;
     }
 
-    if input.a && cut.armed && piece_at(&world.trunks, cut.tree, cut.mark).is_some() {
+    if input.a && piece_at(&world.trunks, cut.line, cut.mark).is_some() {
         world.player.chop = Some(Chop {
             at: Aim::Mark,
             step: 0,
@@ -270,7 +253,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
 
 /// The axe bites at the mark; on the tuning's last bite the piece there is cut.
 fn bite(world: &mut World, cut: &mut Cut, tuning: &BuckingTuning, events: &mut Vec<Event>) {
-    let Some(index) = piece_at(&world.trunks, cut.tree, cut.mark) else {
+    let Some(index) = piece_at(&world.trunks, cut.line, cut.mark) else {
         return;
     };
     let id = world.trunks[index].id;
@@ -331,11 +314,11 @@ pub fn meters_text(half_meters: u32) -> String {
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(cut) = world.cut else { return };
     let map = &world.map;
-    let Some(&first) = line(&world.trunks, cut.tree).first() else { return };
+    let Some(&first) = line(&world.trunks, cut.line).first() else { return };
     let trunk = &world.trunks[first];
     let toward = trunk.toward;
     let across = toward.is_across();
-    let color = if piece_at(&world.trunks, cut.tree, cut.mark).is_some() {
+    let color = if piece_at(&world.trunks, cut.line, cut.mark).is_some() {
         CLEAR_COLOR
     } else {
         BLOCKED_COLOR
@@ -347,9 +330,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     } else {
         Rect::new(at.x - half - 2.0, at.y - 1.0, THICK + 4.0, 2.0)
     };
-    d.rect(bar, color).tag(CUT_TAG, cut.tree);
+    d.rect(bar, color).tag(CUT_TAG, cut.line.tree);
 
-    let Some((before, after)) = bounds(&world.trunks, cut.tree, cut.mark) else { return };
+    let Some((before, after)) = bounds(&world.trunks, cut.line, cut.mark) else { return };
     let per_m = 2;
     let mut tick = before + per_m;
     while tick < after {
@@ -360,7 +343,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             } else {
                 Rect::new(p.x - half - 2.0, p.y, 2.0, 1.0)
             };
-            d.rect(mark, CLEAR_COLOR).tag(CUT_TAG, cut.tree);
+            d.rect(mark, CLEAR_COLOR).tag(CUT_TAG, cut.line.tree);
         }
         tick += per_m;
     }
@@ -373,11 +356,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if across {
         let text = format!("{first_text}|{second_text}");
         let w = 8.0 * text.len() as f32;
-        label(d, vec2(at.x - w / 2.0, at.y - half - 2.0 - 10.0), &text, cut.tree);
+        label(d, vec2(at.x - w / 2.0, at.y - half - 2.0 - 10.0), &text, cut.line.tree);
     } else {
         let x = at.x + half + 3.0;
-        label(d, vec2(x, at.y - 10.0), &first_text, cut.tree);
-        label(d, vec2(x, at.y + 2.0), &second_text, cut.tree);
+        label(d, vec2(x, at.y - 10.0), &first_text, cut.line.tree);
+        label(d, vec2(x, at.y + 2.0), &second_text, cut.line.tree);
     }
 }
 
@@ -402,15 +385,15 @@ pub fn check(world: &World) -> Result<(), String> {
     if let Some(Aim::Tree(tree)) = aim {
         return Err(format!("a swing at tree {tree} in cut mode"));
     }
-    let pieces = line(&world.trunks, cut.tree);
+    let pieces = line(&world.trunks, cut.line);
     let Some(&last) = pieces.last() else {
-        return Err(format!("cut mode on tree {}, which has no trunk", cut.tree));
+        return Err(format!("cut mode on {:?}, which has no trunk", cut.line));
     };
     let end = world.trunks[last].end();
     if cut.mark == 0 || cut.mark >= end {
         return Err(format!(
-            "the mark at {} is off the line of tree {}, 0 to {end}",
-            cut.mark, cut.tree
+            "the mark at {} is off the line {:?}, 0 to {end}",
+            cut.mark, cut.line
         ));
     }
     if cut.bites >= world.tuning.bucking.bites.max(1) {

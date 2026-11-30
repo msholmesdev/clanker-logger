@@ -79,7 +79,7 @@ fn the_tunings_chops_fell_a_tree_the_way_the_logger_faces() {
         assert_eq!(world.stumps.len(), 1);
         assert_eq!(world.stumps[0].cell, tree.trunk);
         let trunk: &Trunk = &world.trunks[0];
-        assert_eq!((trunk.tree, trunk.toward, trunk.stump), (tree.id, toward, tree.trunk));
+        assert_eq!((trunk.tree, trunk.toward, trunk.base), (tree.id, toward, tree.trunk));
         assert_eq!(trunk.half_meters, tree.length());
         assert_eq!(trunk.cells(&world.map), ghost.cells, "{toward:?}: where the ghost said");
         assert_eq!(trunk.rect(&world.map), ghost.rect);
@@ -166,7 +166,7 @@ fn each_blocker_turns_the_ghost_red() {
         id: 77_777,
         species: tree.species,
         tree: 77_777,
-        stump: Cell::new(cell.col - 1, cell.row),
+        base: Cell::new(cell.col - 1, cell.row),
         toward: Facing::Right,
         offset: 0,
         half_meters: 16,

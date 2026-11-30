@@ -1,0 +1,126 @@
+//! The hint bar (D25): what the keys do right now, named along the bottom of the
+//! screen, and nothing when there is nothing to do.
+
+mod common;
+
+use common::{UP, draw_list, hold, world_at};
+use engine::prelude::*;
+use logger::World;
+use logger::hud::{COLUMNS, HUD_TAG, hints, line};
+
+fn bar(world: &World) -> String {
+    line(&hints(world))
+}
+
+/// The bar's words as drawn: every text command tagged `hud`, joined.
+fn drawn(world: &World) -> Vec<String> {
+    (draw_list(world).tagged(HUD_TAG))
+        .filter_map(|c| match &c.op {
+            Op::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn nothing_to_do_shows_no_bar() {
+    let world = world_at("clearing");
+    assert_eq!(bar(&world), "");
+    assert_eq!(draw_list(&world).tagged(HUD_TAG).count(), 0);
+}
+
+#[test]
+fn a_tree_in_reach_says_chop_or_that_its_way_is_blocked() {
+    assert_eq!(bar(&world_at("ready_to_fell")), "Z chop");
+    // Before the last chop a blocked tree still chops.
+    let mut world = world_at("fell_blocked");
+    assert_eq!(bar(&world), "Z chop");
+    let index = logger::felling::target(&world.player, &world.map, &world.trees).unwrap();
+    world.trees[index].chops = world.tuning.felling.chops - 1;
+    assert_eq!(bar(&world), "blocked: fell another way");
+}
+
+#[test]
+fn a_piece_at_hand_says_tap_to_cut_and_hold_to_lift() {
+    assert_eq!(bar(&world_at("pieces")), "Z cut  hold Z lift");
+    assert_eq!(bar(&world_at("by_trunk")), "Z cut  too heavy to lift");
+}
+
+#[test]
+fn cut_mode_names_the_cut_the_mark_and_leaving() {
+    let mut world = world_at("cutting");
+    assert_eq!(bar(&world), "Z cut here  <> move mark  X done");
+    // On a cut already made, `a` does nothing, so it is not offered.
+    let mark = world.cut.unwrap().mark;
+    logger::bucking::buck(&mut world, 0, mark);
+    assert_eq!(bar(&world), "<> move mark  X done");
+    // A trunk lying north to south slides with up and down.
+    let mut world = world_at("tree_felled");
+    let trunk = world.trunks[0].clone();
+    world.cut = Some(logger::Cut {
+        line: trunk.line(),
+        mark: 4,
+        bites: 0,
+        way: 0,
+        held: 0,
+    });
+    assert_eq!(bar(&world), "Z cut here  ^v move mark  X done");
+}
+
+#[test]
+fn carrying_names_putting_down_and_in_the_zone_delivering() {
+    let mut world = world_at("carrying");
+    assert_eq!(bar(&world), "X put down");
+    hold(&mut world, UP, 24);
+    // Facing the warehouse, the wall blocks putting down, so it is not offered.
+    assert_eq!(bar(&world), "Z deliver 0/12");
+    hold(&mut world, common::DOWN, 1);
+    assert_eq!(bar(&world), "Z deliver 0/12  X put down");
+    // Full, and facing the warehouse where it cannot be put down.
+    assert_eq!(bar(&world_at("stock_full")), "stock full 12/12");
+}
+
+#[test]
+fn the_bar_is_drawn_along_the_bottom_with_the_keys_apart() {
+    let world = world_at("pieces");
+    assert_eq!(drawn(&world), ["Z", "cut", "hold Z", "lift"]);
+    let list = draw_list(&world);
+    for command in list.tagged(HUD_TAG) {
+        if let Op::Text { pos, .. } = &command.op {
+            assert!(pos.y >= 169.0 && pos.y + 8.0 <= 180.0, "{pos:?}");
+        }
+    }
+    // The last commands of the frame: drawn over everything, in screen space.
+    let last = list.commands().last().unwrap();
+    assert!(last.tag.is_some_and(|t| t.kind == HUD_TAG) || last.debug);
+}
+
+#[test]
+fn hints_off_hide_the_bar() {
+    let mut world = world_at("pieces");
+    world.tuning.hud.hints = false;
+    assert_eq!(draw_list(&world).tagged(HUD_TAG).count(), 0);
+}
+
+#[test]
+fn every_line_fits_the_screen() {
+    // From each start, every line the bar shows over a mashed run fits.
+    for start in logger::scenarios::STARTS {
+        let mut world = world_at(start);
+        let mut rng = Rng::new(7);
+        for _ in 0..200 {
+            let input = Input {
+                left: rng.chance(0.2),
+                right: rng.chance(0.2),
+                up: rng.chance(0.2),
+                down: rng.chance(0.2),
+                a: rng.chance(0.4),
+                b: rng.chance(0.1),
+                ..Input::NONE
+            };
+            hold(&mut world, input, rng.range_i32(1, 20) as u32);
+            let text = bar(&world);
+            assert!(text.len() < COLUMNS, "{start}: `{text}` is {} glyphs", text.len());
+        }
+    }
+}

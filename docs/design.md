@@ -32,7 +32,8 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 **Decided** (D5): a building on the map with a drop zone and a menu. You never walk around inside it or manage it directly. It has upgrades for its size, an orders board and the shop.
 
-- **Stock.** Wood you drop off waits here, up to the warehouse's capacity. Capacity is an upgrade. *Proposed*
+- **Stock.** Wood you drop off waits here, up to the warehouse's capacity, counted in pieces of any length, 12 to start. A full warehouse refuses the drop. **Decided** (D24). Capacity is an upgrade. *Proposed*
+- **The drop zone** is a patch of the yard in front of the door, outlined on the ground. Carrying a piece in it, `a` puts the piece into stock, and the stock shows as a woodpile beside the warehouse. **Decided** (D24)
 - **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16)
 - **Leftovers.** Wood that fits no order, offcuts included, sells as scrap at a low rate. *Proposed*
 - **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*
@@ -54,7 +55,8 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 ## Hauling
 
-- **By hand.** **Decided** as the start: you cut the trunk smaller so you can carry it. *Proposed*: a weight limit, and you walk slower when loaded.
+- **By hand.** **Decided** as the start: you cut the trunk smaller so you can carry it. **Decided** (D23): one piece at a time, on the shoulder, up to a weight limit; a piece weighs its length times its species' weight a meter, so a pine piece of up to 4 m lifts, and heavier species carry shorter. Over half the limit (a pine piece over 2 m) you walk at half speed, 30 px/s, the one slower speed that keeps the even beat (D21).
+- At a piece, a tap of `a` opens cut mode and holding `a` (0.3 s) lifts it, so every piece can still be cut. Too heavy, the lift is refused. Carrying, `a` in the drop zone delivers and `b` puts the piece down on the ground in front of you, the way you face, where a ghost shows it will lie; red, it is blocked as a fall is, and refused. With your hands full you do not chop or cut. **Decided** (D23)
 - **Cow and sled.** **Decided**: the cow pulls a full log. *Proposed*: it is slow, but it goes where vehicles cannot, the dense woods and the ford. It needs no feeding. (D12)
 - **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
 - **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
@@ -134,6 +136,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 - `a`: use. Chop, cut, pick up, drop off, get in, open the warehouse menu.
 - `b`: back. Leave a menu, put down what you carry, get out.
 - `start`: pause.
+- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift" or "Z deliver 3/12  X put down", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift"). It shows whenever there is something to do. **Decided** (D25)
 
 ## Never
 

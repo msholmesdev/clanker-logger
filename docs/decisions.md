@@ -129,6 +129,8 @@ Turned down: each tree's own sprite drawn darker and offset, as the warehouse is
 
 Turned down: a pixel every other step on both axes (an even beat too, but a diagonal 30% slower than a straight line), and walking in four directions only.
 
+Fixed after M4, when the designer saw a loaded diagonal stutter: at 30 px/s, half a pixel a step, the map's `move_body` rounds a half up, so a step going up or left lands a frame later than one going down or right, and a diagonal up and right or down and left stepped x and y on alternate frames. The walk now keeps its own beat, a count of sixtieths of a pixel shared by both axes, and gives the map whole pixels only, so both axes step on the same frames every way. Speeds are whole pixels a second.
+
 ## D22. Bucking: cut mode, a mark in half meters, swings to cut
 
 **Decided** (2026-11-29, before M3). Standing on or facing a trunk with no tree in reach, `a` opens cut mode and the logger stands still. A mark lies across the trunk at the half meter nearest them; the arrows along the trunk slide it a half meter a press, repeating when held, and it steps over cuts already made, so one mode cuts a whole trunk at 3, 6 and 9 m. A cut takes 3 swings of the axe at the mark, holding `a` keeps swinging, and moving the mark starts the count again, so a faster tool (the bow saw) has something to speed up. `b` leaves. Beside the mark, the lengths of the two pieces it would make, as text in the 8×8 font, and a tick each meter from the cut or end before it. Order lengths join the ticks in M5.
@@ -136,3 +138,28 @@ Turned down: a pixel every other step on both axes (an even beat too, but a diag
 Chosen while building it, not asked: a piece can be cut again down to 0.5 m, but the crown's tip, an 8 px sprite, is never cut shorter than 2 m; a cut keeps the trunk's id on the butt side and gives the tip side a new one; after a cut the mark rests on it, and `a` does nothing until it moves.
 
 Turned down: no mode, the mark under the logger's feet as they walk along the trunk; one press cutting at once; meter ticks alone, or the mark alone.
+
+## D23. Carrying by hand: one piece, by weight, slow when heavy
+
+**Decided** (2026-11-29, before M4). The logger carries one piece at a time on the shoulder. A piece weighs its length times its species' weight a meter, and the limit lets a pine piece of up to 4 m lift, so a felled pine (8 to 11 m) must be bucked before it is carried, and a heavier species carries shorter. Over half the limit, a pine piece over 2 m, the logger walks at half speed: 30 px/s along an axis and 30 on each axis on a diagonal, the only slower speeds with an even beat (D21). A light piece costs nothing.
+
+`a` was already cut mode's at a trunk (D22), so at a piece a tap of `a` opens cut mode and holding it 0.3 s lifts the piece; cut mode now opens when `a` is let go. Every piece can still be cut, however short.
+
+Chosen while building it, not asked: a piece held too heavy is refused out loud (`lift_refused`) and letting go then opens nothing; carrying, the logger neither chops nor cuts; `b` puts the piece down from the edge of the cell under their feet, the way they face, refused where a fall would be blocked, onto any cell another piece lies on included, with a ghost showing where it would lie.
+
+Turned down: several pieces stacked up to a total weight; half speed for any load, or no slowdown; `a` lifting any piece light enough, which would leave such a piece uncuttable by hand.
+
+## D24. Stock counts pieces; the drop zone is in front of the door
+
+**Decided** (2026-11-29, before M4). The warehouse's stock holds up to 12 pieces of any length to start, since orders count pieces (D16). Carrying a piece inside the drop zone, a patch of the yard in front of the door outlined on the ground, `a` puts it into stock; a full warehouse refuses it (`stock_full`). Capacity upgrades come with the shop (M5).
+
+Chosen while building it, not asked: the zone is 4 cells by 2 right below the door; stock shows as a woodpile of its pieces beside the warehouse, two stacks of six.
+
+Turned down: capacity in meters, 40 m to start.
+
+## D25. A hint bar names what the keys do now
+
+**Decided** (2026-11-29, after M4), asked for by the designer so a player knows what to press. One line of text on an ink band along the bottom of the screen lists the actions open right now, each key in yellow and its words in cream, and changes as the logger moves: "Z chop" at a tree, "Z cut  hold Z lift" at a piece, "Z cut here  <> move mark  X done" in cut mode, "Z deliver 3/12  X put down" in the drop zone. Where nothing can be done it says why: "blocked: fell another way", "too heavy to lift", "stock full 12/12". An action that would be refused is not offered. Keys are named as the window and the web page read them, Z for `a` (Space too) and X for `b`, since a keyboard player does not know `a` is Z. It shows whenever there is something to do and is hidden otherwise; `hints = false` under `[hud]` in the tuning turns it off.
+
+Turned down: a label over the logger's head, which covers trees and cut mode's lengths; the buttons' own names, A and B; hints that fade once an action has been done a few times.
+

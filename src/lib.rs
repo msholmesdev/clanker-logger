@@ -1,11 +1,14 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M3 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M4 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
-//! down with the axe, the way they face, onto the cells a ghost shows, and at a
-//! trunk lying down they buck it into pieces at a mark they slide along it.
+//! down with the axe, the way they face, onto the cells a ghost shows; at a
+//! trunk lying down they buck it into pieces at a mark they slide along it; and
+//! they carry the pieces one at a time to the warehouse's stock.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
-//! `trees`, `felling`, `wood`, `bucking`, `camera`, and `scenarios`, the starts that tests
+//! `trees`, `felling`, `wood`, `bucking`, `haul`, `warehouse`, `camera`, `hud`
+//! (the hint bar), and
+//! `scenarios`, the starts that tests
 //! and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
@@ -13,9 +16,12 @@
 pub mod bucking;
 pub mod camera;
 pub mod felling;
+pub mod haul;
+pub mod hud;
 pub mod player;
 pub mod scenarios;
 pub mod trees;
+pub mod warehouse;
 pub mod wood;
 
 use engine::prelude::*;
@@ -23,9 +29,12 @@ use serde::{Deserialize, Serialize};
 
 pub use bucking::{BuckingTuning, Cut};
 pub use felling::FellingTuning;
+pub use haul::HaulTuning;
+pub use hud::HudTuning;
 pub use player::{Facing, Player, PlayerTuning};
 pub use trees::{Look, Species, Stump, Tree};
-pub use wood::Trunk;
+pub use warehouse::WarehouseTuning;
+pub use wood::{Piece, Trunk};
 
 /// The one map, in `assets/homestead.map`.
 pub const MAP: &str = "homestead";
@@ -53,6 +62,9 @@ pub struct Tuning {
     pub player: PlayerTuning,
     pub felling: FellingTuning,
     pub bucking: BuckingTuning,
+    pub haul: HaulTuning,
+    pub warehouse: WarehouseTuning,
+    pub hud: HudTuning,
 }
 
 impl Default for Tuning {
@@ -91,6 +103,18 @@ pub enum Event {
         into: [u32; 2],
         meters: [f32; 2],
     },
+    /// The logger lifted piece `trunk`, which weighs `kg`.
+    Lifted { trunk: u32, kg: u32 },
+    /// Piece `trunk`, which weighs `kg`, is over the limit and stays down.
+    LiftRefused { trunk: u32, kg: u32 },
+    /// The logger put piece `trunk` down on the ground.
+    PutDown { trunk: u32 },
+    /// Piece `trunk` would lie where it is blocked, and stays carried.
+    PutDownRefused { trunk: u32 },
+    /// Piece `piece` went into stock, which now holds `stock` pieces.
+    Delivered { piece: u32, stock: u32 },
+    /// The stock is full, and piece `piece` stays carried.
+    StockFull { piece: u32 },
 }
 
 /// The whole state of the game.
@@ -113,6 +137,13 @@ pub struct World {
     pub trunks: Vec<Trunk>,
     /// Cut mode, while it is open.
     pub cut: Option<Cut>,
+    /// Steps `a` has been held at a piece, until it is let go as a tap or held
+    /// long enough to lift.
+    pub press: Option<u32>,
+    /// The piece the logger carries, if any.
+    pub carry: Option<Piece>,
+    /// The pieces in the warehouse's stock, in the order they came.
+    pub stock: Vec<Piece>,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -205,6 +236,9 @@ impl Game for World {
             stumps: Vec::new(),
             trunks: Vec::new(),
             cut: None,
+            press: None,
+            carry: None,
+            stock: Vec::new(),
             warehouse,
             prev_input: Input::NONE,
         };
@@ -218,11 +252,15 @@ impl Game for World {
         trees::step(&mut self.trees);
         let busy = if self.cut.is_some() {
             bucking::step(self, input, events)
+        } else if self.carry.is_some() {
+            haul::step_loaded(self, input, events);
+            false
         } else {
-            felling::step(self, input, events) || bucking::open(self, input)
+            felling::step(self, input, events) || haul::step(self, input, events)
         };
         if !busy {
-            player::step(&mut self.player, &self.map, input, &self.tuning.player);
+            let heavy = haul::heavy(self);
+            player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
         }
         self.camera = camera::follow(self.player.feet(), &self.map);
         self.prev_input = *input;
@@ -232,6 +270,7 @@ impl Game for World {
         d.clear(self.tuning.bg_color);
         d.camera(self.camera);
         d.tiles(&self.map).tag("map", 0);
+        warehouse::draw_zone(self, d);
         let view = camera::view(self.camera);
         // Shadows lie on the ground, under every figure, all in one run so two
         // that overlap darken once (D20); then the trunks lying on it, which
@@ -243,7 +282,9 @@ impl Game for World {
         wood::draw_shadows(&self.trunks, &self.map, view, d);
         player::draw_shadow(&self.player, d);
         wood::draw(&self.trunks, &self.map, view, d);
+        warehouse::draw_pile(self, d);
         felling::draw_ground(self, d);
+        haul::draw_ground(self, d);
 
         let mut things: Vec<(i32, Thing)> = Vec::new();
         things.push((self.warehouse_base().y as i32, Thing::Warehouse));
@@ -289,8 +330,10 @@ impl Game for World {
                 Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
                 Thing::Player => {
                     player::draw_axe(&self.player, true, d);
+                    haul::draw_load(self, true, d);
                     player::draw(&self.player, &self.tuning.player, d);
                     player::draw_axe(&self.player, false, d);
+                    haul::draw_load(self, false, d);
                 }
             }
         }
@@ -299,11 +342,13 @@ impl Game for World {
         }
         felling::draw(self, d);
         bucking::draw(self, d);
+        haul::draw(self, d);
 
         player::draw_debug(&self.player, d);
         felling::draw_debug(&self.player, d);
         trees::draw_debug(&self.trees, &self.map, view, d);
         d.camera(vec2(0.0, 0.0));
+        hud::draw(self, d);
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {
@@ -317,6 +362,8 @@ impl Game for World {
         wood::check(&self.trunks, &self.map)?;
         felling::check(self)?;
         bucking::check(self)?;
+        haul::check(self)?;
+        warehouse::check(self)?;
         camera::check(self.camera, &self.map)
     }
 }

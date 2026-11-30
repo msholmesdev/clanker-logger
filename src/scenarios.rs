@@ -4,10 +4,10 @@
 use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
-use crate::{Facing, Player, World, bucking, felling, map_rect, wood};
+use crate::{Facing, Piece, Player, World, bucking, felling, haul, map_rect, warehouse, wood};
 
 /// Every start there is.
-pub const STARTS: [&str; 8] = [
+pub const STARTS: [&str; 11] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -16,7 +16,14 @@ pub const STARTS: [&str; 8] = [
     "tree_felled",
     "by_trunk",
     "cutting",
+    "pieces",
+    "carrying",
+    "stock_full",
 ];
+
+/// Where `pieces` cuts the trunk of `by_trunk`, in half meters from the stump:
+/// pieces of 2, 3, 3 and 3 m.
+pub const PIECES_CUTS: [u32; 3] = [4, 10, 16];
 
 /// The length of the trunk of `by_trunk`, in half meters: 11 m, the longest a
 /// pine grows, as plan.md's check for M3 cuts.
@@ -72,13 +79,50 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "by_trunk");
             let (index, mark) = bucking::at_hand(world).expect("the trunk is at hand");
             world.cut = Some(bucking::Cut {
-                tree: world.trunks[index].tree,
+                line: world.trunks[index].line(),
                 mark,
                 bites: 0,
                 way: 0,
                 held: 0,
-                armed: true,
             });
+        }
+        // `by_trunk` with the trunk cut into pieces of 2, 3, 3 and 3 m, the
+        // logger below the 2 m butt piece, which lifts and is light.
+        "pieces" => {
+            build(world, "by_trunk");
+            for at in PIECES_CUTS {
+                let index = bucking::piece_at(&world.trunks, world.trunks[0].line(), at)
+                    .expect("a piece to cut");
+                bucking::buck(world, index, at);
+            }
+        }
+        // Carrying a 3 m pine piece, heavy, standing on the map's start a cell
+        // below the drop zone, facing up at it, the stock empty.
+        "carrying" => {
+            build(world, "by_trunk");
+            bucking::buck(world, 0, 6);
+            haul::lift(world, 0, &mut Vec::new());
+            assert!(world.carry.is_some(), "the 3 m piece lifts");
+            let start = (world.map.spawns_of("start").next()).expect("a start");
+            world.player = Player::on_cell(&world.map, start);
+            world.player.facing = Facing::Up;
+        }
+        // Carrying that piece in the drop zone, the stock full of 2 m pieces.
+        "stock_full" => {
+            build(world, "carrying");
+            let carried = world.carry.clone().expect("carrying");
+            for _ in 0..world.tuning.warehouse.capacity {
+                world.stock.push(Piece {
+                    id: world.ids.next_id(),
+                    half_meters: 4,
+                    crown: false,
+                    ..carried.clone()
+                });
+            }
+            let zone = warehouse::drop_zone(&world.map, world.warehouse);
+            let feet = zone.center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",
@@ -199,7 +243,7 @@ pub fn trunk_to_buck(world: &World) -> Option<usize> {
                 id: 0,
                 species: tree.species,
                 tree: tree.id,
-                stump: tree.trunk,
+                base: tree.trunk,
                 toward: Facing::Right,
                 offset: 0,
                 half_meters: tree.length(),

@@ -6,6 +6,8 @@ bg_color = "#202838"
 [player]
 speed = 60.0            # pixels a second along x or y: 1 a step
 diagonal_speed = 60.0   # pixels a second along each axis on a diagonal: 1 a step (D21); only 60 or 30 keep an even beat
+loaded_speed = 30.0     # the same, carrying a heavy load (D23): 1 every other step
+loaded_diagonal_speed = 30.0
 walk_frame_steps = 8    # steps each frame of the walk shows
 idle_frame_steps = 40   # steps each frame of the idle breath shows
 
@@ -19,3 +21,15 @@ shake_steps = 8         # steps a tree shakes after a chop
 bites = 3               # swings of the axe at the mark that cut a trunk (D22)
 slide_delay = 15        # steps an arrow is held before the mark slides on by itself
 slide_repeat = 4        # steps between slides then: a half meter each
+
+[haul]
+pine_kg_per_m = 20      # what a meter of pine weighs
+limit_kg = 80           # the most the logger lifts: 4 m of pine (D23)
+heavy_kg = 40           # over this they walk at the loaded speeds: over 2 m of pine
+lift_steps = 18         # steps `a` is held at a piece to lift it: 0.3 s; a shorter tap opens cut mode
+
+[warehouse]
+capacity = 12           # pieces the stock holds (D24)
+
+[hud]
+hints = true            # the bar along the bottom naming what the keys do now (D25)

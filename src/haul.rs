@@ -1,0 +1,237 @@
+//! Carrying by hand (D23). The logger carries one piece at a time. A piece weighs
+//! its length times its species' weight a meter, and one over the tuning's limit
+//! will not lift. Carrying one over `heavy_kg`, they walk at the loaded speeds.
+//!
+//! At a piece, with no tree in reach, `a` is a tap or a hold: let go before
+//! `lift_steps` it opens cut mode (`bucking::open`), held that long it lifts the
+//! piece, or is refused if it is too heavy. The logger stands still while `a` is
+//! down. Carrying, `b` puts the piece down from the edge of the cell under their
+//! feet, the way they face, where a ghost shows it will lie, refused where a fall
+//! would be (`felling::blocker`); `a` in the drop zone delivers it
+//! (`warehouse`). Their hands full, they neither chop nor cut.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::felling::{self, BLOCKED_COLOR, Blocker, CLEAR_COLOR};
+use crate::wood::{self, Look, Piece, Trunk};
+use crate::{Event, Facing, Species, World, bucking, warehouse};
+
+/// The tag of the piece being carried, and of the ghost of where it would lie.
+pub const LOAD_TAG: &str = "load";
+pub const PUT_TAG: &str = "put_ghost";
+
+/// How far above the feet the middle of a carried piece is, in the arms.
+pub const LOAD_HEIGHT: f32 = 6.0;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HaulTuning {
+    /// What a meter of pine weighs.
+    pub pine_kg_per_m: u32,
+    /// The most the logger lifts.
+    pub limit_kg: u32,
+    /// Carrying more than this, they walk at the loaded speeds.
+    pub heavy_kg: u32,
+    /// Steps `a` is held at a piece to lift it, counting the press; let go
+    /// sooner, it is a tap. At least 2.
+    pub lift_steps: u32,
+}
+
+impl HaulTuning {
+    /// What a meter of `species` weighs.
+    pub fn kg_per_m(&self, species: Species) -> u32 {
+        match species {
+            Species::Pine => self.pine_kg_per_m,
+        }
+    }
+
+    /// What `half_meters` of `species` weighs, rounded down to a kilogram.
+    pub fn kg(&self, species: Species, half_meters: u32) -> u32 {
+        half_meters * self.kg_per_m(species) / 2
+    }
+}
+
+/// Whether the logger carries a load heavy enough to slow them.
+pub fn heavy(world: &World) -> bool {
+    let tuning = &world.tuning.haul;
+    (world.carry.as_ref()).is_some_and(|piece| tuning.kg(piece.species, piece.half_meters) > tuning.heavy_kg)
+}
+
+/// The index of the piece at hand, under the logger's feet or in reach in front
+/// of them: of those, the one nearest the middle of their feet, ties to the
+/// first.
+pub fn piece_at_hand(world: &World) -> Option<usize> {
+    let body = world.player.body.rect();
+    let near = felling::reach(&world.player);
+    let feet = body.center();
+    let mut best: Option<(f32, usize)> = None;
+    for (index, trunk) in world.trunks.iter().enumerate() {
+        let rect = trunk.rect(&world.map);
+        if !rect.overlaps(body) && !rect.overlaps(near) {
+            continue;
+        }
+        let nearest = vec2(
+            feet.x.clamp(rect.x, rect.right()),
+            feet.y.clamp(rect.y, rect.bottom()),
+        );
+        let off = (nearest - feet).length();
+        if best.is_none_or(|(least, _)| off < least) {
+            best = Some((off, index));
+        }
+    }
+    best.map(|(_, index)| index)
+}
+
+/// One step with empty hands, after felling has had it: a fresh press of `a`
+/// at a piece, with no tree in reach and no swing under way, starts a press;
+/// held to `lift_steps` it lifts the piece, and let go sooner it opens cut mode.
+/// Returns whether the logger stands still this step.
+pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    let tuning = world.tuning.haul.clone();
+    if let Some(steps) = world.press {
+        if !input.a {
+            world.press = None;
+            if steps < tuning.lift_steps {
+                bucking::open(world);
+            }
+            return true;
+        }
+        let steps = steps.saturating_add(1);
+        world.press = Some(steps);
+        if steps == tuning.lift_steps
+            && let Some(index) = piece_at_hand(world)
+        {
+            lift(world, index, events);
+        }
+        return true;
+    }
+    if world.player.chop.is_some() || !input.newly_pressed(&world.prev_input).a {
+        return false;
+    }
+    if felling::target(&world.player, &world.map, &world.trees).is_some() {
+        return false;
+    }
+    if piece_at_hand(world).is_none() {
+        return false;
+    }
+    world.press = Some(1);
+    world.player.walk = 0;
+    world.player.idle = 0;
+    true
+}
+
+/// Lifts the piece at `index` onto the logger, unless it is over the limit.
+pub fn lift(world: &mut World, index: usize, events: &mut Vec<Event>) {
+    let tuning = &world.tuning.haul;
+    let trunk = &world.trunks[index];
+    let kg = tuning.kg(trunk.species, trunk.half_meters);
+    if kg > tuning.limit_kg {
+        events.push(Event::LiftRefused { trunk: trunk.id, kg });
+        return;
+    }
+    let trunk = world.trunks.remove(index);
+    events.push(Event::Lifted { trunk: trunk.id, kg });
+    world.carry = Some(Piece::of(&trunk));
+    world.press = None;
+}
+
+/// One step carrying a piece: a fresh `a` in the drop zone delivers it, and a
+/// fresh `b` puts it down. The logger walks on either way.
+pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
+    let pressed = input.newly_pressed(&world.prev_input);
+    if pressed.a && warehouse::in_zone(world) {
+        warehouse::deliver(world, events);
+    } else if pressed.b {
+        put_down(world, events);
+    }
+}
+
+/// Where the piece carried would lie, put down now: from the edge of the cell
+/// under the middle of the logger's feet, the way they face.
+pub fn put_spot(world: &World) -> Option<Trunk> {
+    let piece = world.carry.as_ref()?;
+    let base = world.map.cell_at(world.player.body.rect().center())?;
+    Some(piece.lying(base, world.player.facing))
+}
+
+/// What keeps the piece carried from lying at `put_spot`, if anything: what
+/// would block a fall there, but for the logger, who walks over it.
+pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
+    let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters);
+    felling::blocker(&world.map, &trunk.cells(&world.map), count, &world.trunks, None)
+}
+
+/// Puts the piece carried down at `put_spot`, or refuses where it is blocked.
+pub fn put_down(world: &mut World, events: &mut Vec<Event>) {
+    let Some(trunk) = put_spot(world) else { return };
+    if put_blocker(world, &trunk).is_some() {
+        events.push(Event::PutDownRefused { trunk: trunk.id });
+        return;
+    }
+    events.push(Event::PutDown { trunk: trunk.id });
+    world.trunks.push(trunk);
+    world.carry = None;
+}
+
+/// The piece carried, in the logger's arms, lying across them the way they face
+/// (along x facing up or down). Facing up it is in front of them, so it is drawn
+/// before them; otherwise after. `before` says which of the two calls this is.
+pub fn draw_load(world: &World, before: bool, d: &mut DrawList) {
+    let Some(piece) = &world.carry else { return };
+    if before != (world.player.facing == Facing::Up) {
+        return;
+    }
+    let long = (piece.half_meters * wood::PX_PER_M / 2) as f32;
+    let middle = world.player.feet() - vec2(0.0, LOAD_HEIGHT);
+    let toward = if world.player.facing == Facing::Left { Facing::Left } else { Facing::Right };
+    let butt = match toward {
+        Facing::Left => middle + vec2(long / 2.0, 0.0),
+        _ => middle - vec2(long / 2.0, 0.0),
+    };
+    wood::draw_log(&Look::of(piece), butt, toward, (LOAD_TAG, piece.id), d);
+}
+
+/// The ghost of where the piece carried would lie put down, on the ground: its
+/// box a shade lighter, as a felling's ghost. Drawn under the figures.
+pub fn draw_ground(world: &World, d: &mut DrawList) {
+    let Some(trunk) = put_spot(world) else { return };
+    d.rect(trunk.rect(&world.map), Color::WHITE)
+        .blend(Blend::Lighter)
+        .tag(PUT_TAG, trunk.id);
+}
+
+/// That ghost's outline, cream, or barn red where it is blocked: over the
+/// figures.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(trunk) = put_spot(world) else { return };
+    let color = if put_blocker(world, &trunk).is_some() { BLOCKED_COLOR } else { CLEAR_COLOR };
+    d.rect_outline(trunk.rect(&world.map), color).tag(PUT_TAG, trunk.id);
+}
+
+/// A press of `a` only with empty hands and cut mode shut; nothing carried
+/// over the limit; no swing with full hands; and every piece, lying, carried or
+/// in stock, has an id of its own.
+pub fn check(world: &World) -> Result<(), String> {
+    if world.press.is_some() && (world.carry.is_some() || world.cut.is_some()) {
+        return Err("a press of `a` at a piece with full hands or in cut mode".to_string());
+    }
+    if let Some(piece) = &world.carry {
+        let tuning = &world.tuning.haul;
+        let kg = tuning.kg(piece.species, piece.half_meters);
+        if kg > tuning.limit_kg {
+            return Err(format!("carrying piece {}, {kg} kg, over the limit", piece.id));
+        }
+        if world.player.chop.is_some() || world.cut.is_some() {
+            return Err(format!("chopping or cutting while carrying piece {}", piece.id));
+        }
+    }
+    let mut ids: Vec<u32> = world.trunks.iter().map(|trunk| trunk.id).collect();
+    ids.extend(world.carry.iter().map(|piece| piece.id));
+    ids.extend(world.stock.iter().map(|piece| piece.id));
+    ids.sort_unstable();
+    if let Some(pair) = ids.windows(2).find(|pair| pair[0] == pair[1]) {
+        return Err(format!("two pieces have the id {}", pair[0]));
+    }
+    Ok(())
+}

@@ -44,8 +44,8 @@ const BODY_COLOR: Color = Color::LIME;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayerTuning {
-    /// Walking speed along x or y, in pixels a second. 60 is one pixel a step, so
-    /// the world under the camera scrolls without a hitch.
+    /// Walking speed along x or y, in whole pixels a second. 60 is one pixel a
+    /// step, so the world under the camera scrolls without a hitch.
     pub speed: f32,
     /// Walking speed on a diagonal along each of x and y, in pixels a second. 60
     /// is one pixel a step on both axes, as smooth as a straight line and faster
@@ -53,6 +53,11 @@ pub struct PlayerTuning {
     /// even beat: anything between moves on some steps and not others, and the
     /// world under the camera hitches.
     pub diagonal_speed: f32,
+    /// Walking speeds carrying a heavy load (D23), as `speed` and
+    /// `diagonal_speed`: 30 is one pixel every other step, the one slower even
+    /// beat.
+    pub loaded_speed: f32,
+    pub loaded_diagonal_speed: f32,
     /// Steps each frame of the walk shows.
     pub walk_frame_steps: u32,
     /// Steps each frame of the idle breath shows.
@@ -120,6 +125,11 @@ pub struct Player {
     pub idle: u32,
     /// The way the arrows pressed on the last step, each -1, 0 or 1.
     pub way: (i32, i32),
+    /// How far toward the next pixel the walk has gone, in sixtieths of a pixel,
+    /// one count for both axes, so on a diagonal they step on the same frames
+    /// whichever way each goes. Half a pixel when standing, so a slow walk moves
+    /// on its first step.
+    pub beat: u32,
     /// The swing of the axe under way, if any. The logger stands still through it.
     pub chop: Option<Chop>,
 }
@@ -133,6 +143,7 @@ impl Player {
             walk: 0,
             idle: 0,
             way: (0, 0),
+            beat: BEAT_START,
             chop: None,
         }
     }
@@ -205,24 +216,45 @@ pub fn facing_for(x: f32, y: f32, now: Facing) -> Facing {
     }
 }
 
+/// Steps a second, so a speed in pixels a second is the sixtieths of a pixel the
+/// beat gains a step.
+pub const STEPS_PER_S: u32 = 60;
+
+/// The beat standing still: half a pixel.
+pub const BEAT_START: u32 = STEPS_PER_S / 2;
+
 /// One step: walk the way the arrows press, as far as solid cells and the map's
-/// edge let them.
+/// edge let them, at the loaded speeds when `heavy`.
 ///
 /// The body moves in whole pixels and the camera with it, so the speeds are set
-/// for an even beat: one pixel every step along x or y, and on a diagonal one
-/// pixel every step on both axes at once (D21). When a diagonal starts, the
-/// fraction of a pixel left on y is made the same as on x, so the two axes step
-/// on the same frames and the path is a clean diagonal, not a staircase.
-pub fn step(player: &mut Player, map: &Map, input: &Input, tuning: &PlayerTuning) {
+/// for an even beat: one pixel every step along x or y, or every other step
+/// loaded, and on a diagonal the same on both axes at once (D21). The walk keeps
+/// its own beat, `beat`, in whole sixtieths of a pixel, and gives the map whole
+/// pixels only, the same count on each axis pressed. The map's own fractions
+/// round halves up, so a half-pixel step going up or left lands a frame later
+/// than one going down or right: kept there, a slow diagonal up and right
+/// stepped x and y on alternate frames, a staircase that shook the camera.
+pub fn step(player: &mut Player, map: &Map, input: &Input, tuning: &PlayerTuning, heavy: bool) {
     let (x, y) = (input.axis_x(), input.axis_y());
     let way = (x as i32, y as i32);
     let diagonal = way.0 != 0 && way.1 != 0;
-    if diagonal && way != player.way {
-        player.body.rem.y = player.body.rem.x * x * y;
-    }
     player.way = way;
-    let speed = if diagonal { tuning.diagonal_speed } else { tuning.speed };
-    map.move_body(&mut player.body, vec2(x, y) * speed * DT);
+    let speed = match (diagonal, heavy) {
+        (false, false) => tuning.speed,
+        (true, false) => tuning.diagonal_speed,
+        (false, true) => tuning.loaded_speed,
+        (true, true) => tuning.loaded_diagonal_speed,
+    };
+    if way == (0, 0) {
+        player.beat = BEAT_START;
+    } else {
+        player.beat += speed.round().max(0.0) as u32;
+        let whole = player.beat / STEPS_PER_S;
+        player.beat %= STEPS_PER_S;
+        if whole > 0 {
+            map.move_body(&mut player.body, vec2(x, y) * whole as f32);
+        }
+    }
     keep_on_map(&mut player.body, map);
     player.facing = facing_for(x, y, player.facing);
     if way == (0, 0) {

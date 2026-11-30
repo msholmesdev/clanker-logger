@@ -76,32 +76,8 @@ pub fn preview(
 ) -> Preview {
     let length = tree.length();
     let cells = wood::cells_of(map, tree.trunk, toward, length);
-    let mut blocked = None;
-    if cells.len() as u32 != wood::cell_count(map, toward, length) {
-        blocked = Some(Blocker::Edge);
-    }
-    let body = player.body.rect();
-    let lying: Vec<(u32, Vec<Cell>)> = (trunks.iter())
-        .map(|trunk| (trunk.id, trunk.cells(map)))
-        .collect();
-    for &cell in &cells {
-        if blocked.is_some() {
-            break;
-        }
-        blocked = match map.kind(cell) {
-            None => Some(Blocker::Edge),
-            Some(_) if map.is_solid(cell) => Some(Blocker::Solid { cell }),
-            Some(kind) if RAIL_KINDS.contains(&kind) => Some(Blocker::Rail { cell }),
-            Some(_) => (lying.iter())
-                .find(|(_, on)| on.contains(&cell))
-                .map(|(trunk, _)| Blocker::Trunk { cell, trunk: *trunk })
-                .or_else(|| {
-                    map.cell_rect(cell)
-                        .overlaps(body)
-                        .then_some(Blocker::Logger { cell })
-                }),
-        };
-    }
+    let count = wood::cell_count(map, toward, length);
+    let blocked = blocker(map, &cells, count, trunks, Some(player.body.rect()));
     Preview {
         tree: tree.id,
         toward,
@@ -109,6 +85,36 @@ pub fn preview(
         cells,
         blocked,
     }
+}
+
+/// What blocks a trunk from lying on `cells`, which would be `count` were none
+/// off the map: the map's edge, a solid cell, the rail line, another trunk, or
+/// `body`, the logger's, if given. The first in the order of `cells`.
+pub fn blocker(
+    map: &Map,
+    cells: &[Cell],
+    count: u32,
+    trunks: &[Trunk],
+    body: Option<Rect>,
+) -> Option<Blocker> {
+    if cells.len() as u32 != count {
+        return Some(Blocker::Edge);
+    }
+    let lying: Vec<(u32, Vec<Cell>)> = (trunks.iter())
+        .map(|trunk| (trunk.id, trunk.cells(map)))
+        .collect();
+    cells.iter().find_map(|&cell| match map.kind(cell) {
+        None => Some(Blocker::Edge),
+        Some(_) if map.is_solid(cell) => Some(Blocker::Solid { cell }),
+        Some(kind) if RAIL_KINDS.contains(&kind) => Some(Blocker::Rail { cell }),
+        Some(_) => (lying.iter())
+            .find(|(_, on)| on.contains(&cell))
+            .map(|(trunk, _)| Blocker::Trunk { cell, trunk: *trunk })
+            .or_else(|| {
+                body.filter(|body| map.cell_rect(cell).overlaps(*body))
+                    .map(|_| Blocker::Logger { cell })
+            }),
+    })
 }
 
 /// The box in front of the logger's feet the way they face, `REACH` deep.
@@ -234,7 +240,7 @@ pub fn fell(world: &mut World, index: usize, toward: Facing, events: &mut Vec<Ev
         id: world.ids.next_id(),
         species: tree.species,
         tree: tree.id,
-        stump: tree.trunk,
+        base: tree.trunk,
         toward,
         offset: 0,
         half_meters: tree.length(),

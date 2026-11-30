@@ -1,0 +1,150 @@
+//! The hint bar (D25): one line along the bottom of the screen naming what the
+//! keys do right now, such as "Z chop" or "Z cut  hold Z lift", changing as
+//! the logger moves. Keys are named as the window and the web page read them:
+//! Z for `a` (Space works too), X for `b`, and the arrows. It shows whenever
+//! there is something to do, unless the tuning's `hints` is off, and never
+//! covers the world's middle.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{World, bucking, felling, haul, warehouse};
+
+/// The tag of everything the bar draws.
+pub const HUD_TAG: &str = "hud";
+
+/// The bar's band, its text's top-left inside it, and the gap between hints.
+pub const BAR: Rect = Rect::new(0.0, 169.0, 320.0, 11.0);
+pub const TEXT_AT: Vec2 = vec2(4.0, 171.0);
+pub const GAP: &str = "  ";
+
+/// The band behind the text, the keys' yellow and the words' cream, from the
+/// palette.
+pub const BAND_COLOR: Color = Color::hex(0x1a1c2c);
+pub const KEY_COLOR: Color = Color::hex(0xe8b83f);
+pub const TEXT_COLOR: Color = Color::hex(0xf2efe0);
+
+/// The canvas holds 40 glyphs across.
+pub const COLUMNS: usize = 40;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HudTuning {
+    /// Whether the hint bar shows.
+    pub hints: bool,
+}
+
+/// One hint: the key, in yellow, if it names one, and what it does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hint {
+    pub key: Option<&'static str>,
+    pub text: String,
+}
+
+fn key(key: &'static str, text: &str) -> Hint {
+    Hint {
+        key: Some(key),
+        text: text.to_string(),
+    }
+}
+
+fn note(text: &str) -> Hint {
+    Hint {
+        key: None,
+        text: text.to_string(),
+    }
+}
+
+/// What the keys do right now, in the order shown.
+pub fn hints(world: &World) -> Vec<Hint> {
+    if let Some(cut) = world.cut {
+        let mut hints = Vec::new();
+        if bucking::piece_at(&world.trunks, cut.line, cut.mark).is_some() {
+            hints.push(key("Z", "cut here"));
+        }
+        let arrows = if cut.line.toward.is_across() { "<>" } else { "^v" };
+        hints.push(key(arrows, "move mark"));
+        hints.push(key("X", "done"));
+        return hints;
+    }
+    if let Some(piece) = &world.carry {
+        let mut hints = Vec::new();
+        if warehouse::in_zone(world) {
+            let (stock, capacity) = (world.stock.len(), world.tuning.warehouse.capacity);
+            if stock as u32 >= capacity {
+                hints.push(note(&format!("stock full {stock}/{capacity}")));
+            } else {
+                hints.push(key("Z", &format!("deliver {stock}/{capacity}")));
+            }
+        }
+        let put = haul::put_spot(world).filter(|spot| haul::put_blocker(world, spot).is_none());
+        if put.is_some() {
+            hints.push(key("X", "put down"));
+        }
+        if hints.is_empty() {
+            hints.push(note(&format!("carrying {} m", crate::bucking::meters_text(piece.half_meters))));
+        }
+        return hints;
+    }
+    if let Some(index) = felling::target(&world.player, &world.map, &world.trees) {
+        let tree = &world.trees[index];
+        let last = tree.chops + 1 >= world.tuning.felling.chops;
+        let ghost = felling::ghost(world);
+        if last && ghost.is_some_and(|ghost| ghost.blocked.is_some()) {
+            return vec![note("blocked: fell another way")];
+        }
+        return vec![key("Z", "chop")];
+    }
+    let mut hints = Vec::new();
+    if bucking::at_hand(world).is_some() {
+        hints.push(key("Z", "cut"));
+    }
+    if let Some(index) = haul::piece_at_hand(world) {
+        let tuning = &world.tuning.haul;
+        let trunk = &world.trunks[index];
+        if tuning.kg(trunk.species, trunk.half_meters) <= tuning.limit_kg {
+            hints.push(key("hold Z", "lift"));
+        } else {
+            hints.push(note("too heavy to lift"));
+        }
+    }
+    hints
+}
+
+/// The bar's line as plain text, keys and words, as it is drawn.
+pub fn line(hints: &[Hint]) -> String {
+    let parts: Vec<String> = (hints.iter())
+        .map(|hint| match hint.key {
+            Some(key) => format!("{key} {}", hint.text),
+            None => hint.text.clone(),
+        })
+        .collect();
+    parts.join(GAP)
+}
+
+/// The bar, in screen space after the camera is put back: a band of ink and the
+/// hints on it, each key in yellow and its words in cream. Nothing when there is
+/// nothing to do or the hints are off.
+pub fn draw(world: &World, d: &mut DrawList) {
+    if !world.tuning.hud.hints {
+        return;
+    }
+    let hints = hints(world);
+    if hints.is_empty() {
+        return;
+    }
+    d.rect(BAR, BAND_COLOR).tag(HUD_TAG, 0);
+    let mut at = TEXT_AT;
+    let glyph = 8.0;
+    for (index, hint) in hints.iter().enumerate() {
+        if index > 0 {
+            at.x += glyph * GAP.len() as f32;
+        }
+        if let Some(name) = hint.key {
+            d.text(at, name, KEY_COLOR).tag(HUD_TAG, 0);
+            at.x += glyph * (name.len() + 1) as f32;
+        }
+        d.text(at, &hint.text, TEXT_COLOR).tag(HUD_TAG, 0);
+        at.x += glyph * hint.text.len() as f32;
+    }
+}

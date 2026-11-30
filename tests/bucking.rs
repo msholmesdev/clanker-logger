@@ -9,7 +9,7 @@ use engine::prelude::*;
 use logger::bucking::{CROWN_MIN, CUT_TAG, at_hand, buck, line, meters_text, piece_at, slide};
 use logger::player::Aim;
 use logger::scenarios::BY_TRUNK_LENGTH;
-use logger::wood::{TRUNK_TAG, span_cells};
+use logger::wood::{Line, TRUNK_TAG, span_cells};
 use logger::{Event, Facing, Player, Trunk, World};
 
 const A: Input = Input {
@@ -64,9 +64,9 @@ fn cut(world: &mut World) -> Vec<Event> {
     events
 }
 
-/// The lengths of tree `tree`'s pieces in half meters, in order along the line.
-fn lengths(world: &World, tree: u32) -> Vec<u32> {
-    (line(&world.trunks, tree).iter())
+/// The lengths of the pieces of `on` in half meters, in order along it.
+fn lengths(world: &World, on: Line) -> Vec<u32> {
+    (line(&world.trunks, on).iter())
         .map(|&i| world.trunks[i].half_meters)
         .collect()
 }
@@ -93,7 +93,7 @@ fn an_11_m_trunk_cut_at_3_6_and_9_m_gives_three_3_m_pieces_and_a_2_m_one() {
                 .filter(|e| matches!(e, Event::Bucked { .. })),
         );
     }
-    assert_eq!(lengths(&world, trunk.tree), [6, 6, 6, 4]);
+    assert_eq!(lengths(&world, trunk.line()), [6, 6, 6, 4]);
     let meters: Vec<f32> = world.trunks.iter().map(Trunk::meters).collect();
     assert_eq!(meters, [3.0, 3.0, 3.0, 2.0]);
     assert!(world.trunks.iter().all(|piece| piece.species == trunk.species));
@@ -122,8 +122,9 @@ fn an_11_m_trunk_cut_at_3_6_and_9_m_gives_three_3_m_pieces_and_a_2_m_one() {
 
 #[test]
 fn lengths_always_add_up_to_the_trunks_through_any_input() {
-    // Mashed buttons from cut mode: whatever is cut, the pieces lie end to end
-    // and add up to the trunk, with the invariants checked each step.
+    // Mashed buttons from cut mode: whatever is cut, lifted or put down, the
+    // pieces of the tree, lying, carried or in stock, add up to the trunk, with
+    // the invariants checked each step.
     for seed in 0..24 {
         let mut world = cutting();
         let tree = world.trunks[0].tree;
@@ -133,23 +134,31 @@ fn lengths_always_add_up_to_the_trunks_through_any_input() {
             let input = Input {
                 left: rng.chance(0.3),
                 right: rng.chance(0.3),
+                up: rng.chance(0.1),
+                down: rng.chance(0.1),
                 a: rng.chance(0.6),
-                b: rng.chance(0.03),
+                b: rng.chance(0.05),
                 ..Input::NONE
             };
             events.extend(hold(&mut world, input, rng.range_i32(1, 40) as u32));
-            let total: u32 = lengths(&world, tree).iter().sum();
-            assert_eq!(total, BY_TRUNK_LENGTH, "seed {seed}");
+            let lying = (world.trunks.iter()).filter(|t| t.tree == tree).map(|t| t.half_meters);
+            let off = (world.carry.iter().chain(&world.stock)).filter(|p| p.tree == tree);
+            let off = off.map(|p| p.half_meters);
+            assert_eq!(lying.chain(off).sum::<u32>(), BY_TRUNK_LENGTH, "seed {seed}");
         }
         let cuts = events.iter().filter(|e| matches!(e, Event::Bucked { .. })).count();
-        assert_eq!(world.trunks.len(), cuts + 1, "seed {seed}");
+        // Walking, they may fell another tree: count this one's pieces alone.
+        let lying = world.trunks.iter().filter(|t| t.tree == tree).count();
+        let off = (world.carry.iter().chain(&world.stock)).filter(|p| p.tree == tree).count();
+        let pieces = lying + off;
+        assert_eq!(pieces, cuts + 1, "seed {seed}");
     }
 }
 
 #[test]
 fn any_cuts_leave_pieces_end_to_end_and_none_short() {
     let base = world_at("by_trunk");
-    let tree = base.trunks[0].tree;
+    let tree = base.trunks[0].line();
     for seed in 0..200 {
         let mut world = base.clone();
         let mut rng = Rng::new(seed);
@@ -168,16 +177,16 @@ fn any_cuts_leave_pieces_end_to_end_and_none_short() {
 }
 
 #[test]
-fn the_press_that_opens_cut_mode_does_not_swing_and_b_leaves() {
+fn a_tap_opens_cut_mode_when_let_go_and_b_leaves() {
     let mut world = world_at("by_trunk");
     let at = body_at(&world);
-    // Held from the press that opens it, `a` swings nothing.
-    let events = hold(&mut world, A, 60);
-    assert!(world.cut.is_some());
-    assert!(events.is_empty(), "{events:?}");
+    // Pressed, nothing opens yet, and nothing swings.
+    hold(&mut world, A, 1);
+    assert_eq!(world.cut, None);
     assert_eq!(world.player.chop, None);
-    // Let go and pressed again, it swings at the mark.
+    // Let go, cut mode opens; pressed again, the axe swings at the mark.
     hold(&mut world, Input::NONE, 1);
+    assert!(world.cut.is_some());
     hold(&mut world, A, 1);
     assert_eq!(world.player.chop.map(|chop| chop.at), Some(Aim::Mark));
     // In cut mode the arrows slide the mark and never walk.
@@ -271,7 +280,7 @@ fn after_a_cut_the_mark_rests_on_it_and_slides_over_it() {
     cut(&mut world);
     assert_eq!(world.trunks.len(), 2);
     assert_eq!(mark(&world), 8, "the mark stays on the cut");
-    assert_eq!(piece_at(&world.trunks, world.trunks[0].tree, 8), None);
+    assert_eq!(piece_at(&world.trunks, world.trunks[0].line(), 8), None);
     // `a` there swings nothing.
     let events = hold(&mut world, A, 60);
     assert!(events.is_empty(), "{events:?}");
@@ -282,7 +291,7 @@ fn after_a_cut_the_mark_rests_on_it_and_slides_over_it() {
     assert_eq!(mark(&world), 7);
     tap(&mut world, RIGHT);
     assert_eq!(mark(&world), 9);
-    assert_eq!(slide(&world.trunks, world.trunks[0].tree, 9, -1), Some(7));
+    assert_eq!(slide(&world.trunks, world.trunks[0].line(), 9, -1), Some(7));
 }
 
 #[test]
@@ -322,20 +331,20 @@ fn the_arrows_along_a_trunk_lying_up_and_down_slide_the_mark() {
     tap(&mut world, RIGHT);
     assert_eq!(mark(&world), start - 1);
     cut(&mut world);
-    assert_eq!(lengths(&world, trunk.tree), [start - 1, trunk.half_meters - start + 1]);
+    assert_eq!(lengths(&world, trunk.line()), [start - 1, trunk.half_meters - start + 1]);
 }
 
 #[test]
 fn a_piece_lies_on_the_cells_its_span_touches() {
     let world = world_at("by_trunk");
     let trunk = &world.trunks[0];
-    let col = trunk.stump.col;
-    let row = trunk.stump.row;
+    let col = trunk.base.col;
+    let row = trunk.base.row;
     // 3 m to 6 m is 12 to 24 px past the stump's edge: the 2nd and 3rd cells.
-    let cells = span_cells(&world.map, trunk.stump, Facing::Right, 6, 6);
+    let cells = span_cells(&world.map, trunk.base, Facing::Right, 6, 6);
     assert_eq!(cells, [Cell::new(col + 2, row), Cell::new(col + 3, row)]);
     // A half meter in a cell's middle touches that cell alone.
-    let cells = span_cells(&world.map, trunk.stump, Facing::Right, 1, 1);
+    let cells = span_cells(&world.map, trunk.base, Facing::Right, 1, 1);
     assert_eq!(cells, [Cell::new(col + 1, row)]);
 }
 

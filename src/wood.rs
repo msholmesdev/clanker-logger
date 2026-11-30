@@ -3,7 +3,9 @@
 //! the way the tree fell, 4 pixels a meter (D19), over every cell its length
 //! touches. A piece is a trunk too: a span of that line, from `offset` half
 //! meters past the stump's edge, which holds the crown's tip if it is the last.
-//! Nothing lying down is solid (D8): the logger walks over trunks.
+//! A piece the logger put down lies on a line of its own, from the cell they
+//! stood in. Nothing lying down is solid (D8): the logger walks over trunks.
+//! A piece being carried or in stock is a `Piece`, with no place on the ground.
 
 use std::collections::BTreeMap;
 
@@ -32,15 +34,17 @@ pub const RAIL_KINDS: [&str; 2] = ["rail", "ballast"];
 pub struct Trunk {
     pub id: u32,
     pub species: Species,
-    /// The id of the tree it was, and so of its stump. The pieces of one trunk
-    /// share it: they lie in its line.
+    /// The id of the tree it was, and so of its stump. Its look is hashed from it.
     pub tree: u32,
-    /// The map cell of the stump; the line starts at its edge.
-    pub stump: Cell,
-    /// The way it fell, from the stump to its tip.
+    /// The map cell whose edge its line starts at: the stump's for a trunk felled
+    /// and its pieces, the one the logger stood in for a piece put down.
+    pub base: Cell,
+    /// The way its line runs from the base, butt to tip: the way the tree fell,
+    /// or the logger faced putting it down.
     pub toward: Facing,
     /// How far along the line its butt-side end lies, in half meters from the
-    /// stump's edge: 0 for a whole trunk and the piece with the butt.
+    /// base's edge: 0 for a whole trunk, the piece with the butt, and one put
+    /// down.
     pub offset: u32,
     /// Its length in half meters.
     pub half_meters: u32,
@@ -48,7 +52,69 @@ pub struct Trunk {
     pub crown: bool,
 }
 
+/// The line a trunk lies on: its tree, its base and its way. The pieces of one
+/// line lie end to end along it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Line {
+    pub tree: u32,
+    pub base: Cell,
+    pub toward: Facing,
+}
+
+/// A piece off the ground: carried or in stock. It keeps its id, species, tree
+/// (and so its look), length and crown.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Piece {
+    pub id: u32,
+    pub species: Species,
+    pub tree: u32,
+    pub half_meters: u32,
+    pub crown: bool,
+}
+
+impl Piece {
+    /// The piece `trunk` is, lifted off the ground.
+    pub fn of(trunk: &Trunk) -> Piece {
+        Piece {
+            id: trunk.id,
+            species: trunk.species,
+            tree: trunk.tree,
+            half_meters: trunk.half_meters,
+            crown: trunk.crown,
+        }
+    }
+
+    /// The trunk it is, put down from `base` `toward`.
+    pub fn lying(&self, base: Cell, toward: Facing) -> Trunk {
+        Trunk {
+            id: self.id,
+            species: self.species,
+            tree: self.tree,
+            base,
+            toward,
+            offset: 0,
+            half_meters: self.half_meters,
+            crown: self.crown,
+        }
+    }
+
+    pub fn meters(&self) -> f32 {
+        self.half_meters as f32 / 2.0
+    }
+}
+
 impl Trunk {
+    /// The line it lies on.
+    pub fn line(&self) -> Line {
+        Line {
+            tree: self.tree,
+            base: self.base,
+            toward: self.toward,
+        }
+    }
+
     pub fn meters(&self) -> f32 {
         self.half_meters as f32 / 2.0
     }
@@ -60,18 +126,18 @@ impl Trunk {
 
     /// The box it lies in, in the world.
     pub fn rect(&self, map: &Map) -> Rect {
-        span_rect(map, self.stump, self.toward, self.offset, self.half_meters)
+        span_rect(map, self.base, self.toward, self.offset, self.half_meters)
     }
 
     /// The map cells it lies on, from the butt to the tip.
     pub fn cells(&self, map: &Map) -> Vec<Cell> {
-        span_cells(map, self.stump, self.toward, self.offset, self.half_meters)
+        span_cells(map, self.base, self.toward, self.offset, self.half_meters)
     }
 
     /// The point on the line `at` half meters from the stump's edge, in the
     /// middle of the trunk's width.
     pub fn point(&self, map: &Map, at: u32) -> Vec2 {
-        line_point(map, self.stump, self.toward, at)
+        line_point(map, self.base, self.toward, at)
     }
 }
 
@@ -172,66 +238,101 @@ pub fn draw_shadows(trunks: &[Trunk], map: &Map, view: Rect, d: &mut DrawList) {
     }
 }
 
-/// The trunks in `view`, flat on the ground: the cut butt, the bark in 2-pixel
-/// slices whose frames vary by a hash of the tree and the slice's place on the
-/// line, so a cut changes no slice's look, and the crown's tip, or a second cut
-/// end on a piece without it. The sprites are drawn pointing right or down; one
-/// pointing left is flipped, and one pointing up is flipped and turned a half
-/// turn, which mirrors it top to bottom. A cut end on the tip side is the butt
-/// mirrored the same way.
+/// The trunks in `view`, flat on the ground.
 pub fn draw(trunks: &[Trunk], map: &Map, view: Rect, d: &mut DrawList) {
     for trunk in trunks {
-        let rect = trunk.rect(map);
-        if !rect.overlaps(view) {
-            continue;
-        }
-        let ([butt_sprite, slice_sprite, tip_sprite], step) = if trunk.toward.is_across() {
-            (["log_butt_across", "log_across", "log_tip_across"], vec2(1.0, 0.0))
-        } else {
-            (["log_butt_down", "log_down", "log_tip_down"], vec2(0.0, 1.0))
-        };
-        let long = (trunk.half_meters * PX_PER_M / 2) as f32;
-        let first = trunk.offset * PX_PER_M / 2;
-        // Along the trunk from its butt-side end, the start of each piece, then
-        // where its origin goes: pieces are drawn with the origin at their
-        // butt-side middle.
-        let butt = trunk.point(map, trunk.offset);
-        let sign = match trunk.toward {
-            Facing::Right | Facing::Down => 1.0,
-            Facing::Left | Facing::Up => -1.0,
-        };
-        let backward = trunk.toward == Facing::Left || trunk.toward == Facing::Up;
-        let piece = |name: &'static str, frame: u32, along: f32, back: bool, d: &mut DrawList| {
-            let at = butt + step * (along * sign);
-            let mirrored = backward != back;
-            let angle = if mirrored && !trunk.toward.is_across() {
-                std::f32::consts::PI
-            } else {
-                0.0
+        if trunk.rect(map).overlaps(view) {
+            let look = Look {
+                tree: trunk.tree,
+                offset: trunk.offset,
+                half_meters: trunk.half_meters,
+                crown: trunk.crown,
             };
-            d.sprite(name, at)
-                .frame(frame)
-                .flip_x(mirrored)
-                .rotate(angle)
-                .tag(TRUNK_TAG, trunk.id);
-        };
-        let end = if trunk.crown { TIP } else { BUTT };
-        let slices = ((long - BUTT - end) / SLICE).max(0.0) as u32;
-        piece(butt_sprite, 0, 0.0, false, d);
-        for i in 0..slices {
-            let place = (first + BUTT as u32) / SLICE as u32 + i;
-            let frame = crate::trees::hash(trunk.tree, place) % SLICE_LOOKS;
-            piece(slice_sprite, frame, BUTT + i as f32 * SLICE, false, d);
+            let butt = trunk.point(map, trunk.offset);
+            draw_log(&look, butt, trunk.toward, (TRUNK_TAG, trunk.id), d);
         }
-        if trunk.crown {
-            piece(tip_sprite, 0, long - TIP, false, d);
-            // A crown piece only as long as the tip shows its cut over it.
-            if long < BUTT + TIP {
-                piece(butt_sprite, 0, 0.0, false, d);
-            }
+    }
+}
+
+/// What a log looks like: its tree and its place on the tree's line, which pick
+/// its slices' frames, its length, and whether it ends in the crown's tip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    pub tree: u32,
+    pub offset: u32,
+    pub half_meters: u32,
+    pub crown: bool,
+}
+
+impl Look {
+    /// A piece's look off the ground: its place on its line is gone, so its
+    /// slices are hashed as a butt piece's.
+    pub fn of(piece: &Piece) -> Look {
+        Look {
+            tree: piece.tree,
+            offset: 0,
+            half_meters: piece.half_meters,
+            crown: piece.crown,
+        }
+    }
+}
+
+/// A log whose butt-side end is at `butt`, in the middle of its width, lying
+/// `toward`: the cut butt, the bark in 2-pixel slices whose frames vary by a hash
+/// of the tree and the slice's place on the line, so a cut changes no slice's
+/// look, and the crown's tip, or a second cut end on a piece without it. The
+/// sprites are drawn pointing right or down; one pointing left is flipped, and
+/// one pointing up is flipped and turned a half turn, which mirrors it top to
+/// bottom. A cut end on the tip side is the butt mirrored the same way.
+pub fn draw_log(
+    look: &Look,
+    butt: Vec2,
+    toward: Facing,
+    tag: (&'static str, u32),
+    d: &mut DrawList,
+) {
+    let ([butt_sprite, slice_sprite, tip_sprite], step) = if toward.is_across() {
+        (["log_butt_across", "log_across", "log_tip_across"], vec2(1.0, 0.0))
+    } else {
+        (["log_butt_down", "log_down", "log_tip_down"], vec2(0.0, 1.0))
+    };
+    let long = (look.half_meters * PX_PER_M / 2) as f32;
+    let first = look.offset * PX_PER_M / 2;
+    let sign = match toward {
+        Facing::Right | Facing::Down => 1.0,
+        Facing::Left | Facing::Up => -1.0,
+    };
+    let backward = toward == Facing::Left || toward == Facing::Up;
+    let piece = |name: &'static str, frame: u32, along: f32, back: bool, d: &mut DrawList| {
+        let at = butt + step * (along * sign);
+        let mirrored = backward != back;
+        let angle = if mirrored && !toward.is_across() {
+            std::f32::consts::PI
         } else {
-            piece(butt_sprite, 0, long, true, d);
+            0.0
+        };
+        d.sprite(name, at)
+            .frame(frame)
+            .flip_x(mirrored)
+            .rotate(angle)
+            .tag(tag.0, tag.1);
+    };
+    let end = if look.crown { TIP } else { BUTT };
+    let slices = ((long - BUTT - end) / SLICE).max(0.0) as u32;
+    piece(butt_sprite, 0, 0.0, false, d);
+    for i in 0..slices {
+        let place = (first + BUTT as u32) / SLICE as u32 + i;
+        let frame = crate::trees::hash(look.tree, place) % SLICE_LOOKS;
+        piece(slice_sprite, frame, BUTT + i as f32 * SLICE, false, d);
+    }
+    if look.crown {
+        piece(tip_sprite, 0, long - TIP, false, d);
+        // A crown piece only as long as the tip shows its cut over it.
+        if long < BUTT + TIP {
+            piece(butt_sprite, 0, 0.0, false, d);
         }
+    } else {
+        piece(butt_sprite, 0, long, true, d);
     }
 }
 
@@ -244,9 +345,9 @@ const SLICE_LOOKS: u32 = 3;
 
 /// No trunk lies off the map, on a solid cell or on the rail line; no two lines
 /// share a cell; and the pieces of a line lie end to end, never over each other,
-/// none empty, and only the last with the crown.
+/// none empty, of one species, and only the last with the crown.
 pub fn check(trunks: &[Trunk], map: &Map) -> Result<(), String> {
-    let mut owners: BTreeMap<Cell, u32> = BTreeMap::new();
+    let mut owners: BTreeMap<Cell, (Line, u32)> = BTreeMap::new();
     for trunk in trunks {
         if trunk.half_meters == 0 {
             return Err(format!("trunk {} has no length", trunk.id));
@@ -265,27 +366,26 @@ pub fn check(trunks: &[Trunk], map: &Map) -> Result<(), String> {
                 }
                 Some(_) => {}
             }
-            if let Some(other) = owners.insert(cell, trunk.tree)
-                && other != trunk.tree
+            if let Some((line, other)) = owners.insert(cell, (trunk.line(), trunk.id))
+                && line != trunk.line()
             {
                 return Err(format!(
-                    "the trunks of trees {other} and {} share the cell {cell}",
-                    trunk.tree
+                    "trunks {other} and {} of two lines share the cell {cell}",
+                    trunk.id
                 ));
             }
         }
     }
-    let mut lines: BTreeMap<u32, Vec<&Trunk>> = BTreeMap::new();
+    let mut lines: BTreeMap<Line, Vec<&Trunk>> = BTreeMap::new();
     for trunk in trunks {
-        lines.entry(trunk.tree).or_default().push(trunk);
+        lines.entry(trunk.line()).or_default().push(trunk);
     }
-    for (tree, mut line) in lines {
+    for (Line { tree, .. }, mut line) in lines {
         line.sort_by_key(|trunk| trunk.offset);
-        let head = line[0];
         for pair in line.windows(2) {
             let (a, b) = (pair[0], pair[1]);
-            if (b.stump, b.toward, b.species) != (head.stump, head.toward, head.species) {
-                return Err(format!("trunk {} is not in the line of tree {tree}", b.id));
+            if a.species != b.species {
+                return Err(format!("trunks {} and {} of tree {tree} differ", a.id, b.id));
             }
             if a.end() > b.offset {
                 return Err(format!("trunks {} and {} of tree {tree} overlap", a.id, b.id));
