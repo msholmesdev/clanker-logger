@@ -11,7 +11,7 @@
 //! Each system is a module with its types, its step and its draw: `player`,
 //! `trees`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
 //! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
-//! (the hint bar), and `scenarios`, the starts that
+//! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts that
 //! tests and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
@@ -28,6 +28,7 @@ pub mod orders;
 pub mod planting;
 pub mod player;
 pub mod rail;
+pub mod save;
 pub mod scenarios;
 pub mod shop;
 pub mod smoke;
@@ -51,6 +52,7 @@ pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
 pub use player::{Facing, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
+pub use save::Kept;
 pub use trees::{Look, Species, Stump, Tree};
 pub use warehouse::WarehouseTuning;
 pub use wood::{Piece, Trunk};
@@ -537,5 +539,17 @@ impl Game for World {
 
     fn sound(event: &Event) -> Option<&'static str> {
         sound::of(event)
+    }
+
+    fn saves(event: &Event) -> bool {
+        save::saves(event)
+    }
+
+    fn save(&self) -> Option<Save> {
+        Some(Save::of(&save::kept(self)))
+    }
+
+    fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        save::load(seed, tuning, save)
     }
 }
