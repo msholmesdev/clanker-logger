@@ -204,3 +204,24 @@ Chosen while building it, not asked:
 - The hint bar says "Z lead cow", "hold Z load sled", "X let go", and "hauling 11 m" when the log has no room to be put down.
 
 Turned down: walking beside the cow, or driving it as a first vehicle, each needing collision of its own, so it could be stopped where you are not; a cow slow whenever it is led; a stream with a ford added to the homestead now; orders for whole logs once you own the cow; a drop zone that refuses a whole log. Not asked, and turned down while building: an empty sled taking any piece, since a light piece on the sled would slow you where carrying it would not.
+
+## D28. The passing train: bells, a closed track, a train that waits, and smoke over the trees
+
+**Decided** (2026-11-30, before M7), the designer's answers to three questions. It answers Open question 8 and settles the part of D7 the homestead's line uses.
+
+- **Who is on the track.** Bells ring at the crossing a few seconds before a train comes. From then until it has passed, the track is closed: no one steps onto it. Anyone already on it, the logger, the cow or its sled, is never hit or pushed: the train stops short of them and waits until the track ahead is clear. A cozy crossing that holds you back, with no physics and no failure.
+- **The schedule.** Until M8 brings days, a train passes every 3 minutes, the first 30 s after the start so it is seen early, alternating north and south. Both numbers are tuning.
+- **In view from the start.** The map stays: the line is about 56 cells east of the yard, past the edge of the view from the door. The engine trails a long plume of smoke that drifts west over the woods, drawn over everything, so it shows from the yard and you walk east to watch the train.
+
+Chosen while building it, not asked:
+
+- The track is the rail cells, two wide, the map's whole height. The ballast either side is open. The gate is a rule of the logger's walk: a step that would newly put their feet's box on the closed track, or on the train, is not taken, axis by axis, so they slide along the edge. Stepping off, or along it, is always allowed. The cow and sled follow the trail and never step onto the track by themselves.
+- A train is a steam engine and four flatcars of logs, 12 px wide and 156 long, at 120 px/s, 2 px a step. It enters from beyond the map's edge, so it is never seen appearing, and leaves past the other. It slows to 1 px a step within 32 px of where it must stop, stops 12 px short of whatever is on the track ahead, and pulls away again at 1 px a step for half a second.
+- Red signals stand at the crossing's corners and flash while the track is closed.
+- A puff of smoke leaves the funnel every 2 steps while the engine is on the map and drifts about 40 px/s west for 9 s, swelling over the first third of its life to a radius of about 7 and thinning over the last. Each puff takes its own share of the drift and the size from a hash of its count, not the `Rng`, so the plume billows and the orders' draws stay as they were. It is drawn over every figure of the world, a stone-gray circle with a cream core while young, in the palette. `Blend::Lighter` was tried in thought and dropped: it steps the pines' lightest green not at all, so the smoke would vanish over the canopy. The plume reaches the view from the door.
+- The train keeps puffing while it is held, so its smoke gathers over the crossing.
+- A train due while the last is still out waits for it to leave.
+- The hint bar adds "train passing" while the gate holds the logger back.
+- Starts `train_due` (the logger on the road four cells west of the rails, a train south due in a second), `on_track` (that, standing on the rails at the crossing) and `cow_on_track` (that, leading the cow, which stands on the rails behind them).
+
+Turned down: a train that just waits, with no warning, which lets the logger hold it for ever with nothing to say the track is closing; a train drawn over whatever is on the track; one that nudges people off it; a train every 90 s or every 6 minutes; moving the line into the view from the yard, which reshapes the clearing.

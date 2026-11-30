@@ -1,0 +1,195 @@
+# The passing train (D28) and the crossing's signals.
+#
+# A steam engine seen from above, 12 by 38 before its outline: the tender's coal,
+# the cab's red roof, the boiler with its brass dome and the funnel near the
+# front, and the buffer beam. Frame 0 runs south, its front at the bottom; frame
+# 1 runs north. Its origin is its top-left corner.
+sprite engine
+shade topleft
+outline ramp k
+.oooooooooo.
+oppppppppppo
+opkkkkkkkkpo
+opkkokkkkkpo
+opkkkkkokkpo
+opkokkkkkkpo
+opkkkkkkkkpo
+opkkkkokkkpo
+opkkkkkkkkpo
+opkkokkkkkpo
+oppppppppppo
+.oooooooooo.
+.....oo.....
+.....oo.....
+.uuuuuuuuuu.
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+.uuuuuuuuuu.
+.oppqqqqppo.
+.oppqqqqppo.
+.oooooooooo.
+.oppqqqqppo.
+.oppFEEFppo.
+.oppFEEFppo.
+.oppqqqqppo.
+.oooooooooo.
+.oppkkkkppo.
+.opkkookkpo.
+.opkkkkkkpo.
+.oppkkkkppo.
+.oppqqqqppo.
+.oooooooooo.
+vvvvvvvvvvvv
+.v.xvxxvx.v.
+
+.v.xvxxvx.v.
+vvvvvvvvvvvv
+.oooooooooo.
+.oppqqqqppo.
+.oppkkkkppo.
+.opkkkkkkpo.
+.opkkookkpo.
+.oppkkkkppo.
+.oooooooooo.
+.oppqqqqppo.
+.oppFEEFppo.
+.oppFEEFppo.
+.oppqqqqppo.
+.oooooooooo.
+.oppqqqqppo.
+.oppqqqqppo.
+.uuuuuuuuuu.
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+uvvvvvvvvvvu
+.uuuuuuuuuu.
+.....oo.....
+.....oo.....
+.oooooooooo.
+oppppppppppo
+opkkokkkkkpo
+opkkkkkkkkpo
+opkkkkokkkpo
+opkkkkkkkkpo
+opkokkkkkkpo
+opkkkkkokkpo
+opkkokkkkkpo
+opkkkkkkkkpo
+oppppppppppo
+.oooooooooo.
+
+# A flatcar of logs, 12 by 28 before its outline, the coupling at its bottom
+# row in frame 0, which runs south, and its top row in frame 1, which runs
+# north: toward the engine. Its origin is its top-left corner.
+sprite flatcar
+shade topleft
+outline ramp k
+.oooooooooo.
+oppppppppppo
+onmnnmnnmnmo
+oijhiijhijho
+oijhiijhihho
+oihhiijhijho
+oijhiihhijho
+oijhiijhijho
+oijhiijhijho
+pijhiijhijhp
+oijhhijhijho
+oijhiijhihho
+oihhiijhijho
+oijhiijhijho
+oijhiihhijho
+oijhiijhijho
+oijhiijhijho
+oijhiijhijho
+pijhiijhijhp
+oihhiijhijho
+oijhiijhihho
+oijhiihhijho
+oijhiijhijho
+oijhiijhijho
+onmnnmnnmnmo
+oppppppppppo
+.oooooooooo.
+.....oo.....
+
+.....oo.....
+.oooooooooo.
+oppppppppppo
+onmnnmnnmnmo
+oijhiijhijho
+oijhiijhijho
+oijhiihhijho
+oijhiijhihho
+oihhiijhijho
+pijhiijhijhp
+oijhiijhijho
+oijhiijhijho
+oijhiijhijho
+oijhiihhijho
+oijhiijhijho
+oihhiijhijho
+oijhiijhihho
+oijhhijhijho
+pijhiijhijhp
+oijhiijhijho
+oijhiijhijho
+oijhiihhijho
+oihhiijhijho
+oijhiijhihho
+oijhiijhijho
+onmnnmnnmnmo
+oppppppppppo
+.oooooooooo.
+
+# A crossing signal, its two lamps on a bar over a crossbuck: dark, then the left
+# lamp lit, then the right. Its origin is its foot.
+sprite signal
+origin 3 11
+shade topleft
+outline ramp k
+uu.o.uu
+uu.o.uu
+.ooooo.
+...o...
+..w.w..
+...w...
+..w.w..
+...o...
+...o...
+...o...
+...o...
+..ooo..
+
+xw.o.uu
+xx.o.uu
+.ooooo.
+...o...
+..w.w..
+...w...
+..w.w..
+...o...
+...o...
+...o...
+...o...
+..ooo..
+
+uu.o.xw
+uu.o.xx
+.ooooo.
+...o...
+..w.w..
+...w...
+..w.w..
+...o...
+...o...
+...o...
+...o...
+..ooo..

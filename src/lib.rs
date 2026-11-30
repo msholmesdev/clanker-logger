@@ -24,8 +24,10 @@ pub mod hud;
 pub mod menu;
 pub mod orders;
 pub mod player;
+pub mod rail;
 pub mod scenarios;
 pub mod shop;
+pub mod smoke;
 pub mod trees;
 pub mod warehouse;
 pub mod wood;
@@ -42,6 +44,7 @@ pub use menu::{Menu, Tab};
 pub use orders::{Order, OrdersTuning};
 pub use shop::{Item, ShopTuning};
 pub use player::{Facing, Player, PlayerTuning};
+pub use rail::{Rail, RailTuning, Train};
 pub use trees::{Look, Species, Stump, Tree};
 pub use warehouse::WarehouseTuning;
 pub use wood::{Piece, Trunk};
@@ -77,6 +80,7 @@ pub struct Tuning {
     pub orders: OrdersTuning,
     pub shop: ShopTuning,
     pub cow: CowTuning,
+    pub rail: RailTuning,
     pub hud: HudTuning,
 }
 
@@ -144,6 +148,12 @@ pub enum Event {
     LeadDropped,
     /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
     Loaded { trunk: u32, kg: u32 },
+    /// A train running `heading` is due: the signals flash and the track closes.
+    TrainDue { heading: Facing },
+    /// The train stopped short of something on the track.
+    TrainHeld,
+    /// The train running `heading` has left the map, and the track is open.
+    TrainPassed { heading: Facing },
 }
 
 /// The whole state of the game.
@@ -183,6 +193,8 @@ pub struct World {
     pub menu: Option<Menu>,
     /// The cow and its sled, once bought.
     pub cow: Option<Cow>,
+    /// The rail line: the schedule, the train out on it, and its smoke.
+    pub rail: Rail,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -226,6 +238,8 @@ enum Thing {
     Tree(usize),
     Cow,
     Player,
+    /// A car of the train or a signal: an index into `rail::drawables`.
+    Rail(usize),
 }
 
 impl Game for World {
@@ -252,6 +266,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/cow.sprites"),
         },
         AssetFile {
+            name: "train.sprites",
+            bytes: include_bytes!("../assets/train.sprites"),
+        },
+        AssetFile {
             name: "homestead.map",
             bytes: include_bytes!("../assets/homestead.map"),
         },
@@ -269,6 +287,7 @@ impl Game for World {
         let warehouse = (map.spawns_of("warehouse").next())
             .expect("homestead.map has a warehouse");
         let player = Player::on_cell(&map, start);
+        let rail = Rail::new(&tuning.rail);
         let mut world = World {
             rng: Rng::new(seed),
             camera: camera::follow(player.feet(), &map),
@@ -288,6 +307,7 @@ impl Game for World {
             bought: Vec::new(),
             menu: None,
             cow: None,
+            rail,
             warehouse,
             prev_input: Input::NONE,
         };
@@ -316,11 +336,15 @@ impl Game for World {
                 || cow::press(self, input, events)
                 || menu::open(self, input)
         };
+        self.rail.held_back = false;
         if !busy {
             let heavy = haul::heavy(self);
+            let (before, fences) = (self.player.body, rail::fences(self));
             player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
+            self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
         cow::step(self);
+        rail::step(self, events);
         self.camera = camera::follow(self.player.feet(), &self.map);
         self.prev_input = *input;
     }
@@ -340,6 +364,7 @@ impl Game for World {
         trees::draw_shadows(&self.trees, &self.stumps, &self.map, view, d);
         wood::draw_shadows(&self.trunks, &self.map, view, d);
         cow::draw_shadow(self, d);
+        rail::draw_shadows(self, view, d);
         player::draw_shadow(&self.player, d);
         wood::draw(&self.trunks, &self.map, view, d);
         warehouse::draw_pile(self, d);
@@ -365,6 +390,12 @@ impl Game for World {
             things.push((cow.at().1, Thing::Cow));
         }
         things.push((self.player.feet().y as i32, Thing::Player));
+        for (index, (foot, at, ..)) in rail::drawables(self).into_iter().enumerate() {
+            let tall = (foot as f32 - at.y).max(0.0);
+            if Rect::new(at.x - 10.0, foot as f32 - tall - 32.0, 30.0, tall + 36.0).overlaps(view) {
+                things.push((foot, Thing::Rail(index)));
+            }
+        }
         things.sort();
 
         // A tree drawn after the logger whose canopy covers the middle row of
@@ -393,6 +424,7 @@ impl Game for World {
                 Thing::Stump(index) => trees::draw_stump(&self.stumps[index], &self.map, d),
                 Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
                 Thing::Cow => cow::draw(self, d),
+                Thing::Rail(index) => rail::draw_one(self, index, d),
                 Thing::Player => {
                     player::draw_axe(&self.player, true, d);
                     haul::draw_load(self, true, d);
@@ -408,11 +440,13 @@ impl Game for World {
         felling::draw(self, d);
         bucking::draw(self, d);
         haul::draw(self, d);
+        smoke::draw(self, d);
 
         player::draw_debug(&self.player, d);
         felling::draw_debug(&self.player, d);
         trees::draw_debug(&self.trees, &self.map, view, d);
         cow::draw_debug(self, d);
+        rail::draw_debug(self, d);
         d.camera(vec2(0.0, 0.0));
         menu::draw(self, d);
         hud::draw(self, d);
@@ -435,6 +469,7 @@ impl Game for World {
         shop::check(self)?;
         menu::check(self)?;
         cow::check(self)?;
+        rail::check(self)?;
         camera::check(self.camera, &self.map)
     }
 }

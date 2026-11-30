@@ -63,6 +63,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **The sled** takes what you cannot lift, one log at a time: leading the cow, holding `a` at a piece over your limit puts it on the sled, a whole trunk too. With an empty sled you walk at full speed; with a log on it, at half speed, as with a heavy piece in your arms. `b` puts the log down in front of you, where the ghost shows, anywhere, the yard included, to be bucked there, and `a` in the drop zone puts it into stock whole. **Decided** (D27). The cow keeps 16 px of trail behind you and the sled 14 behind it. *Chosen for M6*
 - *Proposed* (D12): the cow takes the ford, when the river is built (M12), and needs no feeding.
 - **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
+- **The passing train.** **Decided** (D28): the line that crosses the homestead carries a train every 3 minutes, the first 30 s after the start, north and south by turns, to look at only. Bells ring at the crossing a few seconds before it comes, and from then until it has passed no one steps onto the track; the train stops short of anyone, the cow or the sled already on it and waits until they are clear. It trails smoke that drifts west over the woods, seen from the yard. Days (M8) will give it a timetable.
 - **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
 - Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. **Decided** (D2, D27)
 
@@ -101,7 +102,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 
 | Zone | Wood | Reached by | In it |
 |---|---|---|---|
-| Homestead clearing | pine | on foot | the warehouse; the rail line crosses in view from the start |
+| Homestead clearing | pine | on foot | the warehouse; the rail line crosses east of it, its train's smoke in view from the start (D28) |
 | Near woods | oak | on foot; the cow in the dense parts | |
 | River | | the ford on foot or with the cow; the bridge once repaired | ford, broken bridge |
 | Far bank and hills | maple | the cow; the truck once the bridge is fixed, on the logging road | logging road |
@@ -159,4 +160,4 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 5. Map size: how many screens across. (A meter of trunk is 4 px: D19.)
 6. The size of a tree's grid cell: 16 px, two map cells, as M1 builds it. It is easy to change before planting (M9) and hard after.
 7. Sound and music.
-8. What does a passing train do to a player, cow or vehicle on the track? Cozy and without physics suggests something like a crossing that holds you back until it has passed.
+8. Answered (D28): bells, then the track is closed, and the train waits for anyone already on it.

@@ -57,8 +57,18 @@ fn note(text: &str) -> Hint {
     }
 }
 
-/// What the keys do right now, in the order shown.
+/// What the keys do right now, in the order shown, and that the track is
+/// closed while the logger is held off it (D28).
 pub fn hints(world: &World) -> Vec<Hint> {
+    let mut hints = keys(world);
+    if world.menu.is_none() && world.rail.held_back {
+        hints.push(note("train passing"));
+    }
+    hints
+}
+
+/// What the keys do right now.
+fn keys(world: &World) -> Vec<Hint> {
     if let Some(open) = world.menu {
         let mut hints = vec![match menu::offer(world) {
             Offer::Fill => key("Z", "fill"),

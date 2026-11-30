@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, bucking, cow, felling, haul,
-    map_rect, warehouse, wood,
+    map_rect, rail, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 16] = [
+pub const STARTS: [&str; 19] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -27,6 +27,9 @@ pub const STARTS: [&str; 16] = [
     "cow_owned",
     "leading",
     "hauling",
+    "train_due",
+    "on_track",
+    "cow_on_track",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -181,11 +184,51 @@ pub fn build(world: &mut World, name: &str) {
             haul::lift(world, 0, &mut Vec::new());
             assert!(cow::hauling(world), "the trunk goes on the sled");
         }
+        // On the track east of the yard, four cells west of the rails, facing
+        // them, a train running south due in a second.
+        "train_due" => {
+            let crossing = crossing(world);
+            let cell = Cell::new(crossing.col - 4, crossing.row);
+            world.player = Player::on_cell(&world.map, cell);
+            world.player.facing = Facing::Right;
+            world.rail.until = TRAIN_DUE_IN;
+            world.rail.next = Facing::Down;
+        }
+        // Standing on the rails at the crossing, facing up the line, a train
+        // running south due in a second: it stops short of them.
+        "on_track" => {
+            build(world, "train_due");
+            let crossing = crossing(world);
+            world.player = Player::on_cell(&world.map, crossing);
+            world.player.facing = Facing::Up;
+        }
+        // That, leading the cow, which stands on the rails behind them with its
+        // sled.
+        "cow_on_track" => {
+            build(world, "on_track");
+            world.bought.push(Item::Cow);
+            cow::arrive(world);
+            lead_behind(world);
+        }
         other => panic!(
             "no start `{other}`; the starts are {}",
             STARTS.join(", ")
         ),
     }
+}
+
+/// Steps until the train of `train_due` and `on_track` is due.
+pub const TRAIN_DUE_IN: u32 = 60;
+
+/// The crossing's top-left rail cell: the first row where the track has dirt
+/// beside it.
+pub fn crossing(world: &World) -> Cell {
+    let (w, _) = world.map.cell_size();
+    let col = (rail::track(&world.map).x / w as f32) as u32;
+    (0..world.map.height())
+        .map(|row| Cell::new(col, row))
+        .find(|cell| world.map.kind(Cell::new(cell.col - 1, cell.row)) == Some("dirt"))
+        .expect("the track crosses the rails")
 }
 
 /// Puts the cow's lead in the logger's hand, the cow `gap` behind them and the
