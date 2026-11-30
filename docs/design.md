@@ -1,0 +1,154 @@
+# Logger: design
+
+What the game is. Why each call was made, and what was turned down, is in [decisions.md](decisions.md), cited here as D1, D2 and so on. What gets built when is in [plan.md](plan.md).
+
+Each part is tagged:
+
+- **Decided**: the designer chose it. Build on it.
+- **Proposed**: came out of design talk and fits the pillars, but the designer has not confirmed it. Ask before building on it, and move it to Decided or drop it once answered.
+- **Open**: no answer yet. The list is at the end.
+
+## The pitch
+
+A cozy, top-down 2D logging game. You start with an axe and a patch of woods beside your warehouse. You fell trees, cut them to length and haul them in to fill orders. Each purchase, a cow, a truck, a tractor, a rail station, lets you reach farther and move more wood, but you are always the one doing it. **Decided** (D1, D3)
+
+## Pillars
+
+1. **You do it yourself.** Nothing is automated. You drive the truck and steer the tractor into the tree. Progress shows as more wood a trip and more map in reach, not as less to do. **Decided** (D3)
+2. **Nothing fights you.** No physics, no upkeep timers, no failure state. A trunk lands where the preview said, stumps never block, and staying out late is not punished. **Decided** for physics, the preview and stumps (D2, D17, D8); **Proposed** for the rest (D10, D12)
+3. **Reach is the progression.** The good timber is far away. Each upgrade opens ground you could already see. **Proposed** (D15)
+4. **One place, known well.** A single handmade map, with its gates in fixed places: the ford, the broken bridge, the rail line. **Decided** (D4, D6, D7)
+
+## The core loop
+
+1. Go out to a tree.
+2. Fell it.
+3. Buck the trunk into lengths that fit an order.
+4. Haul the pieces, or the whole log, to the warehouse.
+5. At the warehouse, fill orders, sell what is left and buy upgrades.
+6. Go farther.
+
+## The warehouse
+
+**Decided** (D5): a building on the map with a drop zone and a menu. You never walk around inside it or manage it directly. It has upgrades for its size, an orders board and the shop.
+
+- **Stock.** Wood you drop off waits here, up to the warehouse's capacity. Capacity is an upgrade. *Proposed*
+- **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. *Proposed* (D16)
+- **Leftovers.** Wood that fits no order, offcuts included, sells as scrap at a low rate. *Proposed*
+- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*
+- Orders never fail. One you leave unfilled rotates off when the board refreshes in the morning. *Proposed*
+
+## Wood
+
+- Species get better farther from home. First pass: pine at the homestead, oak in the near woods, maple across the river, cedar on the far ridge. *Proposed* (D15)
+- A felled trunk has a species and a length in meters, about 6 to 14 m by species and age. *Proposed*. A meter is 4 px, and a pine is 8 to 11 m by a hash of the tree. **Decided** (D19)
+- **Bucking** cuts a trunk into pieces at points you choose. A piece is an item with a species and a length. An 11 m trunk and an order for 3 m pieces give 3 + 3 + 3 and a 2 m offcut, which is scrap. Cutting to order is a small puzzle, not a chore. *Proposed* (D16)
+- Bucking controls: at a trunk, `a` opens cut mode. Left and right slide the cut mark along the trunk in 0.5 m steps, with the lengths of open orders shown as ticks. `a` cuts and `b` leaves. *Proposed*
+
+## Felling
+
+- A tree takes a number of chops; the tool sets how many and how fast. With the axe a pine takes 6, each press of `a` one swing of about 0.4 s, and holding `a` keeps swinging. **Decided** (D18)
+- While you face a tree in reach, a ghost shows where the trunk will land: the grid cells it will cover in the direction you face. If any of them holds a standing tree, a building, water, another felled trunk or the rail line, or is off the map or under the logger, that direction is blocked: the ghost turns red and the last chop is refused, so you pick another side. The chops before it still land. A tree never hangs up, rolls or lands somewhere you did not choose. **Decided** (D17)
+- The trunk lies on the grid, one cell wide, its butt at the stump, and a stump stays in the tree's cell. A stump is decoration only and has no collision. **Decided** (D8)
+
+## Hauling
+
+- **By hand.** **Decided** as the start: you cut the trunk smaller so you can carry it. *Proposed*: a weight limit, and you walk slower when loaded.
+- **Cow and sled.** **Decided**: the cow pulls a full log. *Proposed*: it is slow, but it goes where vehicles cannot, the dense woods and the ford. It needs no feeding. (D12)
+- **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
+- **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
+- Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. *Proposed* (D2)
+
+## Cutting tools
+
+- **Axe.** **Decided**: what you start with.
+- **Bow saw**, faster bucking, then **chainsaw**, faster felling and bucking. *Proposed* middle steps.
+- **Tractor.** **Decided**: for felling. You drive it up to a tree and it fells fast, in the direction you face, by the same preview rule. Whether it also bucks is *Open*.
+
+## Progression
+
+**Decided**: hand, then cow, then small truck for hauling, with the tractor for felling. You still drive each one yourself.
+
+*Proposed* (D14): cutting and hauling are two tracks, priced so your next purchase is usually on the one that is behind. Neither track should run far ahead of the other: owning a truck while still swinging an axe by hand is the stretch where games like this die.
+
+First guess at the order:
+
+1. Axe, carrying by hand: the homestead clearing.
+2. Cow and sled: the near woods, the ford, and one log at a time from the far bank.
+3. Bow saw.
+4. Small truck: roads and the hills.
+5. Chainsaw.
+6. Bridge repair: the truck onto the far bank.
+7. Tractor.
+8. Rail station: the far ridge ships home.
+
+Side purchases: warehouse capacity, saplings, cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*
+
+Every tool keeps a use after the next one arrives. *Proposed* (D13)
+
+## The map
+
+**Decided**: one premade map, with the difficulty placed by hand (D4). The bridge is in a fixed place, broken down, and you pay to repair it (D6). A railroad already crosses your land (D7).
+
+*Proposed* layout, from home outward:
+
+| Zone | Wood | Reached by | In it |
+|---|---|---|---|
+| Homestead clearing | pine | on foot | the warehouse; the rail line crosses in view from the start |
+| Near woods | oak | on foot; the cow in the dense parts | |
+| River | | the ford on foot or with the cow; the bridge once repaired | ford, broken bridge |
+| Far bank and hills | maple | the cow; the truck once the bridge is fixed, on the logging road | logging road |
+| Far ridge | cedar | the truck | the station site, a cabin site, the rail line again |
+
+- The ford is there from the start, so you see the far bank's timber before you can haul much of it. Repairing the bridge buys throughput, not access. *Proposed* (D6)
+- A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
+- Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. *Proposed* (D9)
+
+## Planting
+
+*Proposed* (D9):
+
+- Buy saplings and plant them on a hidden grid, one tree a cell. Each sprite is moved a few pixels at random and varies in size and tint, so it reads as a forest, not rows.
+- A taken or too-close cell is refused when you try, shown by a red ghost outline. Nothing is punished later.
+- A sapling grows one stage each morning. One planted early is ready many days later.
+
+## Day and night
+
+*Proposed* (D10, D11):
+
+- The light changes through the day. Nothing is lost by staying up.
+- Sleeping, at the warehouse or a cabin, skips to morning and does the day's bookkeeping: saplings grow, the orders board refreshes, the game saves. You want to sleep for tomorrow's board, not because a bar ran out.
+- Night shrinks what you see to a lantern's circle on foot. Headlights for the vehicles are a purchase.
+- A cabin is a second place to sleep and save, and a small stash for logs near far timber. Where to build it, by the good wood or by the rail line, is the player's call.
+
+## Look
+
+- Lit from the top left. Buildings, trees, stumps, lying trunks and the logger cast shadows on the ground, down and right, each a shade darker along the ground's colors. **Decided** (D20)
+
+## Controls
+
+*Proposed*: buttons only, no mouse.
+
+- Arrows or WASD: walk, or steer a vehicle. On foot you walk in eight directions, a pixel a step on each axis, so a diagonal is the faster way. **Decided** (D21)
+- `a`: use. Chop, cut, pick up, drop off, get in, open the warehouse menu.
+- `b`: back. Leave a menu, put down what you carry, get out.
+- `start`: pause.
+
+## Never
+
+- A physics engine, or anything that tumbles, snags or wedges. (D2)
+- Stumps, debris or offcuts that block travel. (D8)
+- Workers or vehicles that work without you. (D3)
+- Stamina, hunger, upkeep timers, or a failure state for being far from home. *Proposed* (D10, D12)
+- Growth that quietly stalls because of a choice the player could not see. *Proposed* (D9)
+
+## Open questions
+
+1. How do logs get onto the truck? A loader attachment, a crane at the landing, or does the truck carry only bucked pieces while the cow drags whole logs?
+2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber.
+3. Does the tractor also buck, or do you still cut to length by hand after it fells?
+4. Do you lead the cow on foot, or walk beside it with the sled behind?
+5. Map size: how many screens across. (A meter of trunk is 4 px: D19.)
+6. The size of a tree's grid cell: 16 px, two map cells, as M1 builds it. It is easy to change before planting (M9) and hard after.
+7. Sound and music.
+8. What does a passing train do to a player, cow or vehicle on the track? Cozy and without physics suggests something like a crossing that holds you back until it has passed.

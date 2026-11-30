@@ -1,0 +1,130 @@
+# Logger: decisions
+
+Each call about the design: what it is, why, and what was turned down. [design.md](design.md) cites these by number.
+
+**Decided** means the designer chose it. **Proposed** means it came out of design talk and has not been confirmed: ask before building on it. When one is settled, change its status here and in design.md, and keep the entry, with what was turned down, so it is not argued again. Add new calls at the end, never renumber.
+
+## D1. A top-down 2D logging game about progression
+
+**Decided.** You start with an axe, fell a tree, cut it smaller and take it to your warehouse. Purchases move you from carrying by hand to a cow, a small truck and a tractor.
+
+## D2. No physics
+
+**Decided.** Physics brings bugs and extra code, and a load that tumbles, snags or wedges is frustrating, which works against the cozy feel.
+
+- Trunks fall onto grid cells chosen in advance (D17). Towed things follow their puller's path and do not collide.
+- The engine's `physics` crate is not used.
+
+Turned down: a felled tree that can get stuck in a ravine. It needs simulation, and it is the kind of frustration this rules out.
+
+## D3. You drive every vehicle; nothing is automated
+
+**Decided.** Getting a tractor does not mean it works on its own: you still drive it. It stays satisfying because you see much more progress for the same effort.
+
+Turned down: equipment that removes the player's job, which leaves the late game with nothing to do.
+
+## D4. One premade map
+
+**Decided.** A single map made by hand lets the difficulty be placed with control, such as a bridge in a fixed spot.
+
+## D5. The warehouse is a menu, not a place
+
+**Decided.** You do not control the warehouse directly, and it barely needs showing. It offers a few simple upgrades for its size, the orders to browse and new equipment to buy.
+
+## D6. The bridge is broken, in a fixed place, and you pay to repair it
+
+**Decided.**
+
+**Proposed** addition: a shallow ford nearby that you can cross on foot or with the cow. You reach the far bank early but can bring back only what an animal can drag. Then the repair buys throughput, a truck across, not the existence of a place you have never seen.
+
+Turned down: a pure pay-to-unlock gate, since the far side is abstract until you stand on it.
+
+## D7. A railroad already crosses your land; late in the game you buy a station far away
+
+**Decided.** The rail line is there from the start. Late in the game, far from the warehouse, you buy a station to ship wood back.
+
+**Proposed**:
+
+- The line is in view from the starting area, so trains pass while you drag logs by hand: a goal shown without a word.
+- The station moves logs, not you. A train comes on a schedule, you load a flatcar before it arrives, the load turns up at the warehouse, and you still drive back. "The train is due in four minutes: one more tree, or seal the car now?" is a choice the world gives you.
+
+Turned down: the station as a fast-travel point for the player, which turns a place into a menu.
+
+## D8. Nothing left on the ground blocks travel
+
+**Decided** in aim: stumps and debris must not make hauling frustrating.
+
+**Decided** rule (2026-11-29, before M2): stumps are decoration with no collision, so you walk and drive over them. Standing trees block; stumps do not. A stump grinder can be a late, cosmetic purchase for a tidy clearing, never a fix for an obstacle.
+
+## D9. Planting is on a hidden grid, refused up front
+
+**Proposed.** Plantings snap to a grid nobody sees, and each sprite is offset a few pixels at random and varies in size and tint, so it reads as a natural forest. Every tree owns one cell. That gives spacing, room to fell and cheap lookups at once. A taken or too-close cell is refused when you try, with a red ghost outline.
+
+Turned down:
+
+- A radius check: it lets trees be wedged into awkward pockets that are bad to drive through later.
+- Trees that stop growing when crowded: it punishes, much later, a choice the player could not see when making it. In a cozy game a sapling that quietly never grows is a betrayal.
+
+## D10. A day and night cycle with no failure state
+
+**Proposed.** The light changes, so hours feel like they pass and the far map has a mood at dusk. Nothing is lost by staying up. Sleep is an offer: it skips to morning and is where the bookkeeping runs (saplings grow, orders refresh, the game saves). Night shrinks how far you see, so work is slower and less pleasant but still possible, and headlights are a purchase that matters.
+
+Turned down: needing to sleep, or a stamina bar. It is a timer that punishes you for being far from home, which gets annoying on long trips.
+
+## D11. Cabins: a second place to sleep, save and stash logs
+
+**Proposed.** A cabin by far timber is a place to sleep and save, and a small store for logs not yet hauled, so a long trip need not end with a full drive home. Choosing its site, by the good wood or by the rail line, is a real decision.
+
+## D12. The cow's cost is where it can go, not upkeep
+
+**Proposed.** The cow is slow, but it goes where vehicles cannot: the dense woods and the ford.
+
+Turned down: a cow that needs feeding. It is a stamina bar by another name, the same upkeep D10 turns down.
+
+## D13. Every tool keeps a use
+
+**Proposed.** If the truck makes the cow pointless, buying the cow feels wasted. Give each one ground or a job the next cannot do: the cow in the dense woods and the ford, the truck on roads.
+
+## D14. Cutting and hauling are two tracks bought in turn
+
+**Proposed.** Cutting (axe, bow saw, chainsaw, tractor) and hauling (hand, cow, truck, bridge, rail) are priced so the next purchase is usually on the track that is behind. It closes the midgame gap, where you own a truck but still swing an axe by hand.
+
+## D15. Distance is the difficulty curve
+
+**Proposed.** Trees near home are used up, so you must go farther. Better species grow farther out and better orders ask for them, so you also want to. Each hauling step is faster than the last, so a trip takes about the same time as the distance grows, and the late game is not long empty drives.
+
+Turned down: tree toughness as the difficulty curve. It only makes the same job slower.
+
+## D16. Orders name a species and a length
+
+**Proposed.** "12 oak, 3 m" makes bucking a puzzle: an 11 m trunk gives three 3 m pieces and a 2 m offcut that sells only as scrap.
+
+## D17. Felling direction is a grid choice with a preview
+
+**Decided** (2026-11-29, before M2). You fell in the direction you face, one of the four, and a ghost shows the cells the trunk will cover whenever you face a tree in reach. A direction is blocked by a standing tree, a building, water, the map's edge, another felled trunk, the rail line (its rails and ballast) or the logger. A blocked ghost is red, and only the last chop is refused: the chops before it land, so you can notch a tree and come round to its other side. You still plan where a tree goes down, without physics (D2).
+
+Turned down: showing the ghost only on the last chop or two, and refusing every chop toward a blocked side.
+
+## D18. Chopping: tap or hold `a`, six chops a pine
+
+**Decided** (2026-11-29, before M2). Each press of `a` facing a tree swings the axe once, about 0.4 s, and holding `a` keeps swinging. A pine takes 6 chops with the axe, about 2.5 s held. The count and the swing's timing are tuning.
+
+Turned down: one press a chop with no repeat (10 chops), and a hold-to-fill bar with no chops shown.
+
+## D19. A meter is 4 pixels
+
+**Decided** (2026-11-29, before M2), the scale half of Open question 5. A meter of trunk is 4 px, half a map cell, so a 0.5 m bucking step is 2 px. Pine trunks are 8 to 11 m by a hash of the tree, 32 to 44 px, 4 to 6 cells. A trunk is a cell wide.
+
+Turned down: 8 px a meter (a pine 64 to 88 px, a quarter of the screen, so felling needs a lot of open room) and 2 px a meter (a felled trunk shorter than the standing tree is drawn).
+
+## D20. Everything standing casts a shadow down and to the right
+
+**Decided** (2026-11-29, after M2), asked for by the designer: buildings, trees and the rest cast shadows. The light is from the top left, as every sprite is shaded, so each shadow falls down and right of what casts it. Every shadow is drawn with `Blend::Darker` (the engine's A100), one shade darker along the ground's own ramp, all in one run after the ground, so two that overlap darken once and every figure stands over them. A pine casts a patch round its foot reaching right past its canopy (`pine_shadow`); a stump a small one (`pine_stump_shadow`); the warehouse its own sprite drawn 4 px right and 3 down, so a band shows along its right side and under its front; a lying trunk its box a pixel down and right (as since M2). A tree's shadow stays put while the tree shakes and is never flipped, since the light does not move. The logger keeps the round shadow under their feet the designer saw in M1.
+
+Turned down: each tree's own sprite drawn darker and offset, as the warehouse is (most of it hides under the canopy, so it reads as an outline, not a shadow on the ground); a translucent black (leaves the palette).
+
+## D21. Diagonals move a pixel a step on both axes
+
+**Decided** (2026-11-29, after M2), the designer's answer when diagonal walking still jittered. The logger walks in eight directions, and on a diagonal moves one pixel every step on x and on y together, as smooth as a straight line, so a diagonal is faster than a straight line by the square root of two (85 px/s along it against 60). The body and the camera move in whole pixels, so a speed that moves on some steps and not others makes the whole world hitch under the camera: the 40 px/s an axis chosen after M1, two pixels in three steps, hitched 20 times a second.
+
+Turned down: a pixel every other step on both axes (an even beat too, but a diagonal 30% slower than a straight line), and walking in four directions only.

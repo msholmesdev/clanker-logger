@@ -1,0 +1,322 @@
+//! The logger: walking, facing, the frames of the walk and of a swing of the
+//! axe, and the box at their feet that solid cells stop. Standing trees are solid
+//! cells too (A101), so the map stops the logger at them with no check of its
+//! own. What a swing does to a tree is `felling`'s.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{PLAYER_TAG, map_rect};
+
+/// The box the map stops, round the feet, in whole pixels.
+pub const BODY_W: i32 = 6;
+pub const BODY_H: i32 = 4;
+
+/// The first frame of each way the sprite faces; the right-facing frames, flipped,
+/// face left. After each: two idle frames, then the four of the walk.
+pub const DOWN_FRAMES: u32 = 0;
+pub const UP_FRAMES: u32 = 6;
+pub const SIDE_FRAMES: u32 = 12;
+pub const IDLE_FRAMES: u32 = 2;
+pub const WALK_FRAMES: u32 = 4;
+
+/// How far each frame's head is dropped from the top of the frame: a pixel lower
+/// in the second idle frame, a breath, and where a foot lands in the walk.
+pub const HEAD_DROP: [i32; 18] = [
+    0, 1, 0, 1, 0, 1, // down
+    0, 1, 0, 1, 0, 1, // up
+    0, 1, 1, 0, 1, 0, // right, and left flipped
+];
+
+/// The height of the logger's frame before its outline, and of its head.
+pub const FRAME_H: f32 = 14.0;
+pub const HEAD_H: f32 = 6.0;
+
+/// The tag of the cap drawn over a tree that hides the logger.
+pub const CAP_TAG: &str = "player_cap";
+
+/// The tag of the logger's shadow.
+pub const SHADOW_TAG: &str = "player_shadow";
+
+/// The color of the body's outline in the debug layer.
+const BODY_COLOR: Color = Color::LIME;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerTuning {
+    /// Walking speed along x or y, in pixels a second. 60 is one pixel a step, so
+    /// the world under the camera scrolls without a hitch.
+    pub speed: f32,
+    /// Walking speed on a diagonal along each of x and y, in pixels a second. 60
+    /// is one pixel a step on both axes, as smooth as a straight line and faster
+    /// along the diagonal by the square root of two (D21). Only 60 and 30 keep an
+    /// even beat: anything between moves on some steps and not others, and the
+    /// world under the camera hitches.
+    pub diagonal_speed: f32,
+    /// Steps each frame of the walk shows.
+    pub walk_frame_steps: u32,
+    /// Steps each frame of the idle breath shows.
+    pub idle_frame_steps: u32,
+}
+
+/// The way the logger faces: the way they last walked. Also the way a tree falls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Facing {
+    Down,
+    Up,
+    Left,
+    Right,
+}
+
+impl Facing {
+    pub const ALL: [Facing; 4] = [Facing::Down, Facing::Up, Facing::Left, Facing::Right];
+
+    /// A step that way, in columns and rows.
+    pub fn delta(self) -> (i32, i32) {
+        match self {
+            Facing::Down => (0, 1),
+            Facing::Up => (0, -1),
+            Facing::Left => (-1, 0),
+            Facing::Right => (1, 0),
+        }
+    }
+
+    /// Whether it lies along x.
+    pub fn is_across(self) -> bool {
+        matches!(self, Facing::Left | Facing::Right)
+    }
+}
+
+/// A swing of the axe under way: the tree it is at, the steps since it began, and
+/// whether the axe has bitten yet, which shows the strike frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chop {
+    pub tree: u32,
+    pub step: u32,
+    pub struck: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Player {
+    /// The box round the feet that solid cells stop, with the fraction of a pixel
+    /// it has not moved yet.
+    pub body: Body,
+    pub facing: Facing,
+    /// Steps walking, or 0 while standing.
+    pub walk: u32,
+    /// Steps standing, or 0 while walking.
+    pub idle: u32,
+    /// The way the arrows pressed on the last step, each -1, 0 or 1.
+    pub way: (i32, i32),
+    /// The swing of the axe under way, if any. The logger stands still through it.
+    pub chop: Option<Chop>,
+}
+
+impl Player {
+    /// The logger standing with their feet at `feet`, a whole pixel, facing down.
+    pub fn standing_at(feet: (i32, i32)) -> Player {
+        Player {
+            body: Body::new(feet.0 - BODY_W / 2, feet.1 - BODY_H, BODY_W, BODY_H),
+            facing: Facing::Down,
+            walk: 0,
+            idle: 0,
+            way: (0, 0),
+            chop: None,
+        }
+    }
+
+    /// The logger standing in `cell` of `map`, their feet at its bottom middle.
+    pub fn on_cell(map: &Map, cell: Cell) -> Player {
+        let rect = map.cell_rect(cell);
+        Player::standing_at((rect.center().x as i32, rect.bottom() as i32))
+    }
+
+    /// The point between the feet, in whole pixels: the origin of the sprite and
+    /// the y the world's sprites are drawn in order of.
+    pub fn feet(&self) -> Vec2 {
+        vec2(
+            (self.body.x + BODY_W / 2) as f32,
+            (self.body.y + BODY_H) as f32,
+        )
+    }
+
+    /// The frame of the sprite for the way they face and what they are doing. A
+    /// swing shows the first idle frame with the axe raised and the second, a
+    /// pixel lower, once it bites.
+    pub fn frame(&self, tuning: &PlayerTuning) -> u32 {
+        let first = match self.facing {
+            Facing::Down => DOWN_FRAMES,
+            Facing::Up => UP_FRAMES,
+            Facing::Left | Facing::Right => SIDE_FRAMES,
+        };
+        if let Some(chop) = self.chop {
+            first + u32::from(chop.struck)
+        } else if self.walk > 0 {
+            let steps = tuning.walk_frame_steps.max(1);
+            first + IDLE_FRAMES + ((self.walk - 1) / steps) % WALK_FRAMES
+        } else {
+            let steps = tuning.idle_frame_steps.max(1);
+            first + (self.idle / steps) % IDLE_FRAMES
+        }
+    }
+}
+
+/// The way to face for a press of `x` and `y`, each -1, 0 or 1. On a diagonal the
+/// logger keeps facing one of the two ways pressed if they already do, and
+/// otherwise faces along x.
+pub fn facing_for(x: f32, y: f32, now: Facing) -> Facing {
+    let along_x = if x < 0.0 {
+        Some(Facing::Left)
+    } else if x > 0.0 {
+        Some(Facing::Right)
+    } else {
+        None
+    };
+    let along_y = if y < 0.0 {
+        Some(Facing::Up)
+    } else if y > 0.0 {
+        Some(Facing::Down)
+    } else {
+        None
+    };
+    match (along_x, along_y) {
+        (Some(h), Some(v)) => {
+            if now == v {
+                v
+            } else {
+                h
+            }
+        }
+        (Some(h), None) => h,
+        (None, Some(v)) => v,
+        (None, None) => now,
+    }
+}
+
+/// One step: walk the way the arrows press, as far as solid cells and the map's
+/// edge let them.
+///
+/// The body moves in whole pixels and the camera with it, so the speeds are set
+/// for an even beat: one pixel every step along x or y, and on a diagonal one
+/// pixel every step on both axes at once (D21). When a diagonal starts, the
+/// fraction of a pixel left on y is made the same as on x, so the two axes step
+/// on the same frames and the path is a clean diagonal, not a staircase.
+pub fn step(player: &mut Player, map: &Map, input: &Input, tuning: &PlayerTuning) {
+    let (x, y) = (input.axis_x(), input.axis_y());
+    let way = (x as i32, y as i32);
+    let diagonal = way.0 != 0 && way.1 != 0;
+    if diagonal && way != player.way {
+        player.body.rem.y = player.body.rem.x * x * y;
+    }
+    player.way = way;
+    let speed = if diagonal { tuning.diagonal_speed } else { tuning.speed };
+    map.move_body(&mut player.body, vec2(x, y) * speed * DT);
+    keep_on_map(&mut player.body, map);
+    player.facing = facing_for(x, y, player.facing);
+    if way == (0, 0) {
+        player.walk = 0;
+        player.idle = player.idle.saturating_add(1);
+    } else {
+        player.walk = player.walk.saturating_add(1);
+        player.idle = 0;
+    }
+}
+
+/// Off the map nothing is solid, so the map's edge is held here: a body pushed
+/// past it is put back on it, with no fraction of a pixel left over on that axis.
+pub fn keep_on_map(body: &mut Body, map: &Map) {
+    let area = map_rect(map);
+    let (left, top) = (area.x as i32, area.y as i32);
+    let (right, bottom) = (area.right() as i32 - body.w, area.bottom() as i32 - body.h);
+    if body.x < left || body.x > right {
+        body.x = body.x.clamp(left, right);
+        body.rem.x = 0.0;
+    }
+    if body.y < top || body.y > bottom {
+        body.y = body.y.clamp(top, bottom);
+        body.rem.y = 0.0;
+    }
+}
+
+pub fn draw(player: &Player, tuning: &PlayerTuning, d: &mut DrawList) {
+    d.sprite("logger", player.feet())
+        .frame(player.frame(tuning))
+        .flip_x(player.facing == Facing::Left)
+        .tag(PLAYER_TAG, 0);
+}
+
+/// The tag of the axe while it swings.
+pub const AXE_TAG: &str = "axe";
+
+/// The axe, while a swing is under way: raised, then bitten into the tree. Facing
+/// up the axe is behind the logger, so it is drawn before them; facing down or to
+/// a side, after. `before` says which of the two calls this is.
+pub fn draw_axe(player: &Player, before: bool, d: &mut DrawList) {
+    let Some(chop) = player.chop else { return };
+    if before != (player.facing == Facing::Up) {
+        return;
+    }
+    let first = match player.facing {
+        Facing::Down => 0,
+        Facing::Up => 2,
+        Facing::Left | Facing::Right => 4,
+    };
+    d.sprite("axe", player.feet())
+        .frame(first + u32::from(chop.struck))
+        .flip_x(player.facing == Facing::Left)
+        .tag(AXE_TAG, 0);
+}
+
+/// The box the logger's head is drawn in.
+pub fn head(player: &Player, tuning: &PlayerTuning) -> Rect {
+    let feet = player.feet();
+    let drop = HEAD_DROP[player.frame(tuning) as usize % HEAD_DROP.len()] as f32;
+    Rect::new(feet.x - 4.0, feet.y - FRAME_H + drop, 8.0, HEAD_H)
+}
+
+/// The cap alone, where it is in the logger's frame: drawn over a tree that
+/// hides the logger's head.
+pub fn draw_cap(player: &Player, tuning: &PlayerTuning, d: &mut DrawList) {
+    let top = head(player, tuning);
+    let side = matches!(player.facing, Facing::Left | Facing::Right);
+    d.sprite("logger_cap", vec2(player.feet().x, top.y + 2.0))
+        .frame(u32::from(side))
+        .flip_x(player.facing == Facing::Left)
+        .tag(CAP_TAG, 0);
+}
+
+/// The logger's shadow on the ground under their feet: each pixel under it one
+/// shade darker along its ground's ramp (A100), so it stays in the palette on
+/// grass, dirt and gravel alike.
+pub fn draw_shadow(player: &Player, d: &mut DrawList) {
+    d.sprite("logger_shadow", player.feet())
+        .blend(Blend::Darker)
+        .tag(SHADOW_TAG, 0);
+}
+
+/// The body's box, in the debug layer.
+pub fn draw_debug(player: &Player, d: &mut DrawList) {
+    d.debug().rect_outline(player.body.rect(), BODY_COLOR);
+}
+
+/// The body is on the map and overlaps no solid cell.
+pub fn check(player: &Player, map: &Map) -> Result<(), String> {
+    let body = player.body;
+    if let Some((cell, kind)) = (map.cells_in(body.rect()).iter())
+        .find(|(cell, _)| map.is_solid(*cell))
+    {
+        return Err(format!(
+            "the player's body at ({}, {}) overlaps the {kind} cell {cell}",
+            body.x, body.y
+        ));
+    }
+    if !map_rect(map).contains_rect(body.rect()) {
+        return Err(format!(
+            "the player's body at ({}, {}) is off the map",
+            body.x, body.y
+        ));
+    }
+    Ok(())
+}

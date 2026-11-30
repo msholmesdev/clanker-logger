@@ -1,0 +1,16 @@
+# Where the game starts: clearing, by_tree or behind_tree (src/scenarios.rs).
+start = "clearing"
+# The clear color, seen only past the map's edge.
+bg_color = "#202838"
+
+[player]
+speed = 60.0            # pixels a second along x or y: 1 a step
+diagonal_speed = 60.0   # pixels a second along each axis on a diagonal: 1 a step (D21); only 60 or 30 keep an even beat
+walk_frame_steps = 8    # steps each frame of the walk shows
+idle_frame_steps = 40   # steps each frame of the idle breath shows
+
+[felling]
+chops = 6               # chops of the axe that fell a pine (D18)
+swing_steps = 24        # steps of one swing, raised to raised again: 0.4 s
+strike_step = 14        # the step of the swing on which the axe bites
+shake_steps = 8         # steps a tree shakes after a chop

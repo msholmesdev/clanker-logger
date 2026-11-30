@@ -1,0 +1,321 @@
+# The world's sprites: trees, the warehouse, the rails and what is scattered on
+# the ground. Every sprite but the tiles and scatter is lit from the top left.
+
+# A pine, 16 by 28, its origin at the foot of its trunk. Frame 0 is a full pine,
+# frame 1 a slimmer one; the game also flips, stretches and nudges each tree by a
+# hash of its cell, so no two neighbors look alike.
+sprite pine
+origin 8 27
+shade topleft
+outline ramp k
+.......gf.......
+......ffff......
+......ffff......
+.....ffffff.....
+.....ffffff.....
+....ffffffff....
+...ffeffffeff...
+.....ffffff.....
+....ffffffff....
+....ffffffff....
+...ffffffffff...
+...ffffffffff...
+..ffffffffffff..
+.ffeeffffffeeff.
+...ffffffffff...
+..ffffffffffff..
+..ffffffffffff..
+.ffffffffffffff.
+.ffffffffffffff.
+ffffffffffffffff
+ffffffffffffffff
+.ffffffffffffff.
+..eeeffeeffeee..
+.....eiiiie.....
+......iiii......
+......iiii......
+......iiii......
+.....iiiiii.....
+
+.......ff.......
+.......ff.......
+......ffff......
+......ffff......
+.....ffffff.....
+.....effffe.....
+......ffff......
+.....ffffff.....
+....ffffffff....
+....ffffffff....
+...ffffffffff...
+...eeffffffee...
+....ffffffff....
+...ffffffffff...
+...ffffffffff...
+..ffffffffffff..
+..ffffffffffff..
+.ffffffffffffff.
+.ffffffffffffff.
+..ffffffffffff..
+.ffffffffffffff.
+.ffffffffffffff.
+..eeeeffffeeee..
+......iiii......
+......iiii......
+......iiii......
+......iiii......
+.....iiiiii.....
+
+# The warehouse, 48 by 48: its roof, then its front wall with the door. Its
+# origin is its bottom-left corner, on the bottom-left of its footprint of 6 by
+# 4 cells, so the roof hangs over the two rows of cells behind it.
+sprite warehouse
+origin 0 48
+shade topleft
+outline ramp k
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+opppppppopppppppopppppppopppppppopppppppoppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+pppppopppppppopppppppopppppppopppppppopppppppopp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+ppopppppppopppppppopppppppopppppppopppppppoppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+pppppppopppppppopppppppopppppppopppppppopppppppo
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+ppppopppppppopppppppopppppppopppppppopppppppoppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+popppppppopppppppopppppppopppppppopppppppopppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooooooooooooooooooo
+oooooooooooooooooooooooooooooooooooooooooooooooo
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.wvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvuvnnnnnnnnnnuvvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvuvmmmmmmmmmmuvvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuvvvuw.
+.wvvvwwwwwwvvuvvvwwwwwwwwwwwwwwvvuvvvwwwwwwvvuw.
+.wvvvwttwswvvuvvvwjjjjjhhjjjjjwvvuvvvwttwswvvuw.
+.wvvvwtswswvvuvvvwjiiiihhiiiijwvvuvvvwtswswvvuw.
+.wvvvwsswswvvuvvvwijiijhhjiijiwvvuvvvwsswswvvuw.
+.wvvvwwwwwwvvuvvvwijiijhhjiijiwvvuvvvwwwwwwvvuw.
+.wvvvuvvvuvvvuvvvwijiijhhjiijiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwiijjihhijjiiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwiijjihhijjiiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwiijiihhijiiiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwiijjihhijjiiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwiijjihhijjiiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwijiijhhjiijiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwijiijhhjiijiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwijiijhhjiijiwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwjiiiihhiiiijwvvuvvvuvvvuvvvuw.
+.wvvvuvvvuvvvuvvvwjiiiihhiiiijwvvuvvvuvvvuvvvuw.
+.oooooooooooooooooooooooooooooooooooooooooooooo.
+
+# The rails, scattered over every rail cell on top of its gravel: the left rail
+# of the pair and the right one. The ties run across both.
+sprite rail_left
+.jjqojjj
+.iiqoiii
+...qo...
+...qo...
+.jjqojjj
+.iiqoiii
+...qo...
+...qo...
+
+sprite rail_right
+jjjjqoj.
+iiiiqoi.
+....qo..
+....qo..
+jjjjqoj.
+iiiiqoi.
+....qo..
+....qo..
+
+# The rails where the track crosses them, on planks.
+sprite crossing_left
+jjjqojjj
+iiiqoiii
+jjjqojjj
+hhhqohhh
+jjjqojjj
+iiiqoiii
+jjjqojjj
+hhhqohhh
+
+sprite crossing_right
+jjjjqojj
+iiiiqoii
+jjjjqojj
+hhhhqohh
+jjjjqojj
+iiiiqoii
+jjjjqojj
+hhhhqohh
+
+# Tufts of grass, three looks, their origin at the root.
+sprite tuft
+origin 2 3
+..d..
+.dd.d
+.dcd.
+.ccb.
+
+d...d
+.d.d.
+.dcd.
+..c..
+
+...d.
+.d.d.
+dcdc.
+.cb..
+
+# Flowers in the clearing, two looks.
+sprite flower
+origin 1 2
+.E.
+EwE
+.c.
+
+.w.
+wEw
+.c.
+
+# Stones on the dirt, two looks.
+sprite pebble
+origin 1 1
+nm
+lm
+
+.n
+ml
+
+# A pine's stump, left in its cell when it falls: the cut top, then the bark.
+# 6 by 5, its origin at its foot where the tree's was. Decoration only (D8).
+sprite pine_stump
+origin 3 4
+shade topleft
+outline ramp k
+.nnnn.
+nnmmnn
+innnni
+iiiiii
+iiiiii
+
+# A felled trunk lying on the ground, in pieces the game lays along it: the cut
+# butt at the stump, bark in slices 2 pixels long, three looks, and the crown's
+# tip, 8 long. Each piece points right, lit from the top, its origin on the
+# middle of its butt-side edge; the _down pieces are the same turned to point
+# down, lit from the left. The game flips them to point left or up.
+
+# The cut butt, the light wood of its end.
+sprite log_butt_across
+origin 0 3
+kk
+nj
+mi
+ni
+mh
+kk
+
+# Bark.
+sprite log_across
+origin 0 3
+kk
+jj
+ii
+ii
+hh
+kk
+
+kk
+ji
+ii
+ih
+hh
+kk
+
+kk
+jj
+hi
+ii
+hh
+kk
+
+# The crown's tip, a pixel past the trunk each side.
+sprite log_tip_across
+origin 0 4
+....g...
+kk.gfg..
+jjgffgg.
+iigfeffg
+iiffffef
+hhfeffe.
+kk.efe..
+....e...
+
+# The butt, pointing down.
+sprite log_butt_down
+origin 3 0
+knmnmk
+kjiihk
+
+# Bark, pointing down.
+sprite log_down
+origin 3 0
+kjiihk
+kjiihk
+
+kjiihk
+kiihhk
+
+kjhihk
+kjiihk
+
+# The tip, pointing down.
+sprite log_tip_down
+origin 4 0
+.kjiihk.
+.kjiihk.
+..ggff..
+.gfffee.
+gffefffe
+.ggfffe.
+..gfee..
+...gf...
+
+# Shadows, drawn darker over the ground (A100), so their color here is never
+# seen, only their shape. The light is from the top left, as every sprite is
+# shaded, so each shadow falls to the bottom right of what casts it (D20). The
+# warehouse's is its own sprite drawn a few pixels down and right.
+
+# Under a pine: round its foot, reaching right past the canopy. Its origin is
+# the pine's, the foot of its trunk.
+sprite pine_shadow
+origin 5 3
+...kkkkkkkkk....
+.kkkkkkkkkkkkkk.
+kkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkk
+.kkkkkkkkkkkkkk.
+....kkkkkkkkk...
+
+# Under a stump, its origin the stump's.
+sprite pine_stump_shadow
+origin 2 2
+.kkkkkk.
+kkkkkkkk
+.kkkkkk.

@@ -1,0 +1,298 @@
+//! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
+//! the rail line (M1 and M2 of `docs/plan.md`). The logger walks, standing trees
+//! and buildings stop them, and the camera follows. Facing a tree they chop it
+//! down with the axe, the way they face, onto the cells a ghost shows.
+//!
+//! Each system is a module with its types, its step and its draw: `player`,
+//! `trees`, `felling`, `wood`, `camera`, and `scenarios`, the starts that tests
+//! and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
+//! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
+//! window.
+
+pub mod camera;
+pub mod felling;
+pub mod player;
+pub mod scenarios;
+pub mod trees;
+pub mod wood;
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+pub use felling::FellingTuning;
+pub use player::{Facing, Player, PlayerTuning};
+pub use trees::{Look, Species, Stump, Tree};
+pub use wood::Trunk;
+
+/// The one map, in `assets/homestead.map`.
+pub const MAP: &str = "homestead";
+
+/// The tag of the warehouse's sprite, of its shadow, and of the player's.
+pub const WAREHOUSE_TAG: &str = "warehouse";
+pub const WAREHOUSE_SHADOW_TAG: &str = "warehouse_shadow";
+
+/// How far down and right of the warehouse its shadow, its own sprite drawn
+/// darker, falls (D20).
+pub const WAREHOUSE_SHADOW: Vec2 = vec2(4.0, 3.0);
+pub const PLAYER_TAG: &str = "player";
+
+/// The numbers a person tunes while watching.
+///
+/// `tuning.toml` is the only place the values live. It is embedded here as the
+/// default, `play` watches it on disk, and `sim` replaces or overrides it per run.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tuning {
+    /// Where the game starts: a scenario of `scenarios.rs`.
+    pub start: String,
+    /// The clear color, seen only past the map's edge.
+    pub bg_color: Color,
+    pub player: PlayerTuning,
+    pub felling: FellingTuning,
+}
+
+impl Default for Tuning {
+    /// The embedded `tuning.toml`. Panics if that file is not a complete tuning,
+    /// which any test that makes a world would catch.
+    fn default() -> Self {
+        match parse_tuning(include_str!("../tuning.toml")) {
+            Ok(tuning) => tuning,
+            Err(error) => panic!("tuning.toml: {error}"),
+        }
+    }
+}
+
+/// A fact the game emits during a step.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// The axe bit tree `tree`, which has now taken `chops`.
+    Chopped { tree: u32, chops: u32 },
+    /// The last chop of tree `tree` was refused: its fall `toward` is blocked.
+    FellRefused { tree: u32, toward: Facing },
+    /// Tree `tree` fell `toward` and is now trunk `trunk`, `meters` long, and a
+    /// stump.
+    TreeFelled {
+        tree: u32,
+        trunk: u32,
+        toward: Facing,
+        meters: f32,
+    },
+}
+
+/// The whole state of the game.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct World {
+    pub rng: Rng,
+    pub tuning: Tuning,
+    /// The homestead, copied from the assets at the start. Standing trees set
+    /// their trunk's cell to the solid kind `trunk` (A101).
+    pub map: Map,
+    pub ids: Ids,
+    pub player: Player,
+    /// The standing trees, in the order they came, each owning one cell of the
+    /// hidden tree grid.
+    pub trees: Vec<Tree>,
+    /// The stumps of felled trees, in the order they fell.
+    pub stumps: Vec<Stump>,
+    /// The felled trunks lying on the ground, in the order they fell.
+    pub trunks: Vec<Trunk>,
+    /// The warehouse's spawn: the bottom-left cell of its footprint.
+    pub warehouse: Cell,
+    /// The top-left of the view in the world, in whole pixels.
+    pub camera: Vec2,
+    /// The input of the last step, for the buttons newly pressed.
+    pub prev_input: Input,
+}
+
+impl World {
+    /// The bottom-left corner of the warehouse's footprint, where its sprite's
+    /// origin goes.
+    pub fn warehouse_base(&self) -> Vec2 {
+        let cell = self.map.cell_rect(self.warehouse);
+        vec2(cell.x, cell.bottom())
+    }
+
+    /// The map's area in the world.
+    pub fn map_rect(&self) -> Rect {
+        map_rect(&self.map)
+    }
+}
+
+/// A map's area in the world.
+pub fn map_rect(map: &Map) -> Rect {
+    let (x, y) = map.at();
+    let (w, h) = map.cell_size();
+    Rect::new(
+        x as f32,
+        y as f32,
+        (map.width() * w) as f32,
+        (map.height() * h) as f32,
+    )
+}
+
+/// A sprite of the world, in the order they are drawn: by the y of their foot,
+/// so what is nearer the bottom of the screen is in front.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Thing {
+    Warehouse,
+    Stump(usize),
+    Tree(usize),
+    Player,
+}
+
+impl Game for World {
+    const NAME: &'static str = "logger";
+    const TITLE: &'static str = "Logger";
+
+    /// Every file in `assets/`, by its path from that folder, embedded with
+    /// `include_bytes!`. A test fails on a file there that this list leaves out.
+    const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile {
+            name: "palette.txt",
+            bytes: include_bytes!("../assets/palette.txt"),
+        },
+        AssetFile {
+            name: "logger.sprites",
+            bytes: include_bytes!("../assets/logger.sprites"),
+        },
+        AssetFile {
+            name: "world.sprites",
+            bytes: include_bytes!("../assets/world.sprites"),
+        },
+        AssetFile {
+            name: "homestead.map",
+            bytes: include_bytes!("../assets/homestead.map"),
+        },
+    ];
+
+    type Tuning = Tuning;
+    type Event = Event;
+    type Frame = DrawList;
+
+    fn new(seed: u64, tuning: Tuning) -> Self {
+        let map = Map::load::<World>(MAP);
+        let mut ids = Ids::new();
+        let trees = trees::from_map(&map, &mut ids);
+        let start = map.spawns_of("start").next().expect("homestead.map has a start");
+        let warehouse = (map.spawns_of("warehouse").next())
+            .expect("homestead.map has a warehouse");
+        let player = Player::on_cell(&map, start);
+        let mut world = World {
+            rng: Rng::new(seed),
+            camera: camera::follow(player.feet(), &map),
+            tuning,
+            map,
+            ids,
+            player,
+            trees,
+            stumps: Vec::new(),
+            trunks: Vec::new(),
+            warehouse,
+            prev_input: Input::NONE,
+        };
+        let start = world.tuning.start.clone();
+        scenarios::build(&mut world, &start);
+        world.camera = camera::follow(world.player.feet(), &world.map);
+        world
+    }
+
+    fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
+        trees::step(&mut self.trees);
+        if !felling::step(self, input, events) {
+            player::step(&mut self.player, &self.map, input, &self.tuning.player);
+        }
+        self.camera = camera::follow(self.player.feet(), &self.map);
+        self.prev_input = *input;
+    }
+
+    fn draw(&self, d: &mut DrawList) {
+        d.clear(self.tuning.bg_color);
+        d.camera(self.camera);
+        d.tiles(&self.map).tag("map", 0);
+        let view = camera::view(self.camera);
+        // Shadows lie on the ground, under every figure, all in one run so two
+        // that overlap darken once (D20); then the trunks lying on it, which
+        // every figure stands over.
+        d.sprite("warehouse", self.warehouse_base() + WAREHOUSE_SHADOW)
+            .blend(Blend::Darker)
+            .tag(WAREHOUSE_SHADOW_TAG, 0);
+        trees::draw_shadows(&self.trees, &self.stumps, &self.map, view, d);
+        wood::draw_shadows(&self.trunks, &self.map, view, d);
+        player::draw_shadow(&self.player, d);
+        wood::draw(&self.trunks, &self.map, view, d);
+        felling::draw_ground(self, d);
+
+        let mut things: Vec<(i32, Thing)> = Vec::new();
+        things.push((self.warehouse_base().y as i32, Thing::Warehouse));
+        for (index, tree) in self.trees.iter().enumerate() {
+            let root = trees::root(&self.map, tree);
+            if trees::may_show(root, view) {
+                things.push((root.y as i32, Thing::Tree(index)));
+            }
+        }
+        for (index, stump) in self.stumps.iter().enumerate() {
+            let root = trees::stump_root(&self.map, stump);
+            if trees::may_show(root, view) {
+                things.push((root.y as i32, Thing::Stump(index)));
+            }
+        }
+        things.push((self.player.feet().y as i32, Thing::Player));
+        things.sort();
+
+        // A tree drawn after the logger whose canopy covers the middle row of
+        // their head from side to side hides them: their cap is drawn over it. A
+        // head only partly behind a tree shows itself, so it gets no cap.
+        let head = player::head(&self.player, &self.tuning.player).center();
+        let across = [head - vec2(3.0, 0.0), head, head + vec2(3.0, 0.0)];
+        let mut behind = false;
+        let mut hidden = false;
+        for (_, thing) in &things {
+            match thing {
+                Thing::Player => behind = true,
+                Thing::Tree(index) if behind => {
+                    let tree = &self.trees[*index];
+                    hidden |= across.iter().all(|&at| trees::hides(&self.map, tree, at));
+                }
+                _ => {}
+            }
+        }
+
+        for (_, thing) in things {
+            match thing {
+                Thing::Warehouse => {
+                    d.sprite("warehouse", self.warehouse_base()).tag(WAREHOUSE_TAG, 0);
+                }
+                Thing::Stump(index) => trees::draw_stump(&self.stumps[index], &self.map, d),
+                Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
+                Thing::Player => {
+                    player::draw_axe(&self.player, true, d);
+                    player::draw(&self.player, &self.tuning.player, d);
+                    player::draw_axe(&self.player, false, d);
+                }
+            }
+        }
+        if hidden {
+            player::draw_cap(&self.player, &self.tuning.player, d);
+        }
+        felling::draw(self, d);
+
+        player::draw_debug(&self.player, d);
+        felling::draw_debug(&self.player, d);
+        trees::draw_debug(&self.trees, &self.map, view, d);
+        d.camera(vec2(0.0, 0.0));
+    }
+
+    fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+    }
+
+    fn check_invariants(&self) -> Result<(), String> {
+        player::check(&self.player, &self.map)?;
+        trees::check(&self.trees, &self.map)?;
+        trees::check_stumps(&self.stumps, &self.map)?;
+        wood::check(&self.trunks, &self.map)?;
+        felling::check(self)?;
+        camera::check(self.camera, &self.map)
+    }
+}
