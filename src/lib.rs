@@ -1,15 +1,16 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M4 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M5 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
 //! down with the axe, the way they face, onto the cells a ghost shows; at a
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
-//! they carry the pieces one at a time to the warehouse's stock.
+//! they carry the pieces one at a time to the warehouse's stock. There, a menu
+//! fills orders from the stock for money, sells the rest as scrap, and has a
+//! shop.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
-//! `trees`, `felling`, `wood`, `bucking`, `haul`, `warehouse`, `camera`, `hud`
-//! (the hint bar), and
-//! `scenarios`, the starts that tests
-//! and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
+//! `trees`, `felling`, `wood`, `bucking`, `haul`, `warehouse`, `orders`, `shop`,
+//! `menu`, `camera`, `hud` (the hint bar), and `scenarios`, the starts that
+//! tests and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
@@ -18,8 +19,11 @@ pub mod camera;
 pub mod felling;
 pub mod haul;
 pub mod hud;
+pub mod menu;
+pub mod orders;
 pub mod player;
 pub mod scenarios;
+pub mod shop;
 pub mod trees;
 pub mod warehouse;
 pub mod wood;
@@ -31,6 +35,9 @@ pub use bucking::{BuckingTuning, Cut};
 pub use felling::FellingTuning;
 pub use haul::HaulTuning;
 pub use hud::HudTuning;
+pub use menu::{Menu, Tab};
+pub use orders::{Order, OrdersTuning};
+pub use shop::{Item, ShopTuning};
 pub use player::{Facing, Player, PlayerTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use warehouse::WarehouseTuning;
@@ -64,6 +71,8 @@ pub struct Tuning {
     pub bucking: BuckingTuning,
     pub haul: HaulTuning,
     pub warehouse: WarehouseTuning,
+    pub orders: OrdersTuning,
+    pub shop: ShopTuning,
     pub hud: HudTuning,
 }
 
@@ -115,6 +124,16 @@ pub enum Event {
     Delivered { piece: u32, stock: u32 },
     /// The stock is full, and piece `piece` stays carried.
     StockFull { piece: u32 },
+    /// Order `order` was filled from stock and paid `pay`; there is `money` now.
+    OrderFilled { order: u32, pay: u32, money: u32 },
+    /// The stock is `short` pieces of what order `order` asks for.
+    OrderRefused { order: u32, short: u32 },
+    /// Piece `piece` was sold from stock as scrap for `pay`; there is `money` now.
+    ScrapSold { piece: u32, pay: u32, money: u32 },
+    /// `item` was bought for `price`, leaving `money`.
+    Bought { item: Item, price: u32, money: u32 },
+    /// `item` costs `price`, more than the `money` there is.
+    PurchaseRefused { item: Item, price: u32, money: u32 },
 }
 
 /// The whole state of the game.
@@ -144,6 +163,14 @@ pub struct World {
     pub carry: Option<Piece>,
     /// The pieces in the warehouse's stock, in the order they came.
     pub stock: Vec<Piece>,
+    /// The orders on the board, a row each.
+    pub orders: Vec<Order>,
+    /// Dollars, from orders and scrap.
+    pub money: u32,
+    /// What has been bought at the shop, in the order it was.
+    pub bought: Vec<Item>,
+    /// The warehouse's menu, while it is open.
+    pub menu: Option<Menu>,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -239,24 +266,35 @@ impl Game for World {
             press: None,
             carry: None,
             stock: Vec::new(),
+            orders: Vec::new(),
+            money: 0,
+            bought: Vec::new(),
+            menu: None,
             warehouse,
             prev_input: Input::NONE,
         };
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
+        orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), &world.map);
         world
     }
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         trees::step(&mut self.trees);
-        let busy = if self.cut.is_some() {
+        orders::top_up(self);
+        let busy = if self.menu.is_some() {
+            menu::step(self, input, events);
+            true
+        } else if self.cut.is_some() {
             bucking::step(self, input, events)
         } else if self.carry.is_some() {
             haul::step_loaded(self, input, events);
             false
         } else {
-            felling::step(self, input, events) || haul::step(self, input, events)
+            felling::step(self, input, events)
+                || haul::step(self, input, events)
+                || menu::open(self, input)
         };
         if !busy {
             let heavy = haul::heavy(self);
@@ -348,6 +386,7 @@ impl Game for World {
         felling::draw_debug(&self.player, d);
         trees::draw_debug(&self.trees, &self.map, view, d);
         d.camera(vec2(0.0, 0.0));
+        menu::draw(self, d);
         hud::draw(self, d);
     }
 
@@ -364,6 +403,9 @@ impl Game for World {
         bucking::check(self)?;
         haul::check(self)?;
         warehouse::check(self)?;
+        orders::check(self)?;
+        shop::check(self)?;
+        menu::check(self)?;
         camera::check(self.camera, &self.map)
     }
 }

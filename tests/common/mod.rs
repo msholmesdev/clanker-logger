@@ -86,3 +86,45 @@ pub const RIGHT: Input = Input {
     right: true,
     ..Input::NONE
 };
+pub const A: Input = Input {
+    a: true,
+    ..Input::NONE
+};
+pub const B: Input = Input {
+    b: true,
+    ..Input::NONE
+};
+
+/// `world` after `steps` steps holding `input`, every step checked, with the
+/// events of those steps.
+pub fn held(world: &mut World, input: Input, steps: u32) -> Vec<logger::Event> {
+    let mut events = Vec::new();
+    for step in 0..steps {
+        world.step(&input, &mut events);
+        if let Err(problem) = world.check_invariants() {
+            panic!("step {step} holding {input:?}: {problem}");
+        }
+    }
+    events
+}
+
+/// A press of `input` for one step, then a step of nothing, with their events.
+pub fn press(world: &mut World, input: Input) -> Vec<logger::Event> {
+    let mut events = held(world, input, 1);
+    events.extend(held(world, Input::NONE, 1));
+    events
+}
+
+/// The tuning at `start` with the prices and rates the menu's tests count in:
+/// $10 a meter of pine on an order and $2 as scrap, a cow at $500, and a bigger
+/// warehouse, 12 pieces to 18, at $150.
+pub fn priced(start: &str) -> Tuning {
+    let mut tuning = tuning_at(start);
+    tuning.orders.pine_pay_per_m = 10;
+    tuning.orders.pine_scrap_per_m = 2;
+    tuning.shop.cow_price = 500;
+    tuning.shop.capacity_price = 150;
+    tuning.shop.capacity_add = 6;
+    tuning.warehouse.capacity = 12;
+    tuning
+}

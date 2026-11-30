@@ -1,14 +1,16 @@
 //! The hint bar (D25): one line along the bottom of the screen naming what the
 //! keys do right now, such as "Z chop" or "Z cut  hold Z lift", changing as
 //! the logger moves. Keys are named as the window and the web page read them:
-//! Z for `a` (Space works too), X for `b`, and the arrows. It shows whenever
+//! Z for `a` (Space works too), X for `b`, and the arrows. With the warehouse's
+//! menu open it names what `a` does on the row picked. It shows whenever
 //! there is something to do, unless the tuning's `hints` is off, and never
 //! covers the world's middle.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{World, bucking, felling, haul, warehouse};
+use crate::menu::{self, Offer};
+use crate::{Tab, World, bucking, felling, haul, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -57,6 +59,24 @@ fn note(text: &str) -> Hint {
 
 /// What the keys do right now, in the order shown.
 pub fn hints(world: &World) -> Vec<Hint> {
+    if let Some(open) = world.menu {
+        let mut hints = vec![match menu::offer(world) {
+            Offer::Fill => key("Z", "fill"),
+            Offer::Short(short) => note(&format!("need {short} more")),
+            Offer::Sell(pay) => key("Z", &format!("sell ${pay}")),
+            Offer::Buy => key("Z", "buy"),
+            Offer::Poor(short) => note(&format!("short ${short}")),
+            Offer::Owned => note("owned"),
+            Offer::Nothing if open.tab == Tab::Stock => note("no wood in stock"),
+            Offer::Nothing => note("nothing here"),
+        }];
+        if menu::row_count(world, open.tab) > 1 {
+            hints.push(key("^v", "pick"));
+        }
+        hints.push(key("<>", "tab"));
+        hints.push(key("X", "close"));
+        return hints;
+    }
     if let Some(cut) = world.cut {
         let mut hints = Vec::new();
         if bucking::piece_at(&world.trunks, cut.line, cut.mark).is_some() {
@@ -70,7 +90,7 @@ pub fn hints(world: &World) -> Vec<Hint> {
     if let Some(piece) = &world.carry {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
-            let (stock, capacity) = (world.stock.len(), world.tuning.warehouse.capacity);
+            let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
             if stock as u32 >= capacity {
                 hints.push(note(&format!("stock full {stock}/{capacity}")));
             } else {
@@ -107,6 +127,9 @@ pub fn hints(world: &World) -> Vec<Hint> {
         } else {
             hints.push(note("too heavy to lift"));
         }
+    }
+    if menu::can_open(world) {
+        hints.push(key("Z", "warehouse"));
     }
     hints
 }

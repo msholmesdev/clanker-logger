@@ -1,14 +1,16 @@
 //! The warehouse's stock and its drop zone (D5, D24). The drop zone is a patch of
 //! the yard right below the door, outlined on the ground. Carrying a piece in it,
-//! `a` puts the piece into stock, which holds up to the tuning's `capacity`
-//! pieces of any length; a full warehouse refuses it. The stock shows as a
-//! woodpile beside the warehouse, two stacks of `PILE_ROWS`.
+//! `a` puts the piece into stock, which holds up to its `capacity`, the tuning's
+//! and what the shop's bigger warehouse adds, in pieces of any length; a full
+//! warehouse refuses it. The stock shows as a woodpile beside the warehouse, in
+//! stacks of `PILE_ROWS`. With empty hands, `a` in the zone opens the menu
+//! (`menu`), where orders take the stock.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::wood::{self, Look};
-use crate::{Event, Facing, World};
+use crate::{Event, Facing, Item, World, shop};
 
 /// The tags of the drop zone's outline and of each piece of the woodpile, by
 /// the piece's id.
@@ -34,8 +36,14 @@ pub const PILE_GAP: f32 = 20.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WarehouseTuning {
-    /// Pieces the stock holds.
+    /// Pieces the stock holds, before the shop's bigger warehouse.
     pub capacity: u32,
+}
+
+/// Pieces the stock holds now.
+pub fn capacity(world: &World) -> u32 {
+    let more = if shop::owned(world, Item::Capacity) { world.tuning.shop.capacity_add } else { 0 };
+    world.tuning.warehouse.capacity + more
 }
 
 /// The drop zone's box in the world.
@@ -53,7 +61,7 @@ pub fn in_zone(world: &World) -> bool {
 /// Puts the piece carried into stock, or refuses it when the stock is full.
 pub fn deliver(world: &mut World, events: &mut Vec<Event>) {
     let Some(piece) = world.carry.take() else { return };
-    if world.stock.len() as u32 >= world.tuning.warehouse.capacity {
+    if world.stock.len() as u32 >= capacity(world) {
         events.push(Event::StockFull { piece: piece.id });
         world.carry = Some(piece);
         return;
@@ -90,7 +98,7 @@ pub fn draw_pile(world: &World, d: &mut DrawList) {
 
 /// The stock holds no more than its capacity.
 pub fn check(world: &World) -> Result<(), String> {
-    let capacity = world.tuning.warehouse.capacity;
+    let capacity = capacity(world);
     if world.stock.len() as u32 > capacity {
         return Err(format!("{} pieces in stock, over its {capacity}", world.stock.len()));
     }

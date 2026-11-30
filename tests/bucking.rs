@@ -392,3 +392,43 @@ fn each_piece_is_drawn_and_the_crown_only_on_the_last() {
         assert_eq!(butts, if piece.crown { 1 } else { 2 }, "piece {}: {sprites:?}", piece.id);
     }
 }
+
+#[test]
+fn cut_mode_ticks_where_a_cut_would_make_a_piece_an_order_asks_for() {
+    use logger::bucking::{ORDER_TICK_TAG, order_lengths};
+    use logger::{Order, Species};
+    let mut world = world_at("cutting");
+    let tuning = world.tuning.orders.clone();
+    let order = |id: u32, half_meters: u32| Order::new(id, Species::Pine, half_meters, 2, &tuning);
+    // Orders for 3 m, twice, 4 m, and 10 m, which would leave the crown under 2 m.
+    world.orders = vec![order(9001, 6), order(9002, 8), order(9003, 6), order(9004, 20)];
+    assert_eq!(order_lengths(&world, Species::Pine), [6, 8, 20]);
+    let trunk = world.trunks[0].clone();
+    let ticks = |world: &World| -> Vec<(u32, f32)> {
+        (draw_list(world).tagged(ORDER_TICK_TAG))
+            .map(|command| match &command.op {
+                Op::Rect { rect, .. } => (command.tag.unwrap().id, rect.x + 1.0),
+                other => panic!("an order's tick is a rect, not {other:?}"),
+            })
+            .collect()
+    };
+    // A tick above and below the trunk at 3 m and at 4 m from its butt.
+    let (at_3, at_4) = (trunk.point(&world.map, 6).x, trunk.point(&world.map, 8).x);
+    assert_eq!(ticks(&world), [(6, at_3), (6, at_3), (8, at_4), (8, at_4)]);
+    // Cut at 3 m with the mark beyond the cut, they are measured from the cut.
+    buck(&mut world, 0, 6);
+    let mut cut = world.cut.unwrap();
+    cut.mark = 8;
+    world.cut = Some(cut);
+    let (at_6, at_7) = (trunk.point(&world.map, 12).x, trunk.point(&world.map, 14).x);
+    assert_eq!(ticks(&world), [(6, at_6), (6, at_6), (8, at_7), (8, at_7)]);
+    // With the mark on the 3 m piece, a cut would only make shorter ones.
+    cut.mark = 2;
+    world.cut = Some(cut);
+    assert!(ticks(&world).is_empty());
+    // No orders, no ticks.
+    world.orders.clear();
+    cut.mark = 8;
+    world.cut = Some(cut);
+    assert!(ticks(&world).is_empty());
+}

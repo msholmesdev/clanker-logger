@@ -4,10 +4,13 @@
 use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
-use crate::{Facing, Piece, Player, World, bucking, felling, haul, map_rect, warehouse, wood};
+use crate::{
+    Facing, Menu, Order, Piece, Player, Species, Tab, World, bucking, felling, haul, map_rect,
+    warehouse, wood,
+};
 
 /// Every start there is.
-pub const STARTS: [&str; 11] = [
+pub const STARTS: [&str; 13] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -19,7 +22,13 @@ pub const STARTS: [&str; 11] = [
     "pieces",
     "carrying",
     "stock_full",
+    "at_warehouse",
+    "menu",
 ];
+
+/// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
+/// 3 m, which its stock fills, 2 of 2 m, of which it holds one, and 2 of 4 m.
+pub const WAREHOUSE_ORDERS: [(u32, u32); 3] = [(3, 6), (2, 4), (2, 8)];
 
 /// Where `pieces` cuts the trunk of `by_trunk`, in half meters from the stump:
 /// pieces of 2, 3, 3 and 3 m.
@@ -111,7 +120,7 @@ pub fn build(world: &mut World, name: &str) {
         "stock_full" => {
             build(world, "carrying");
             let carried = world.carry.clone().expect("carrying");
-            for _ in 0..world.tuning.warehouse.capacity {
+            for _ in 0..warehouse::capacity(world) {
                 world.stock.push(Piece {
                     id: world.ids.next_id(),
                     half_meters: 4,
@@ -123,6 +132,31 @@ pub fn build(world: &mut World, name: &str) {
             let feet = zone.center() + vec2(0.0, 2.0);
             world.player = Player::standing_at((feet.x as i32, feet.y as i32));
             world.player.facing = Facing::Up;
+        }
+        // In the drop zone with empty hands, facing the door, the menu shut: the
+        // stock holds the pieces of `pieces`, 2, 3, 3 and 3 m, the board the
+        // orders of `WAREHOUSE_ORDERS`, and there is no money.
+        "at_warehouse" => {
+            build(world, "pieces");
+            world.stock = world.trunks.drain(..).map(|trunk| Piece::of(&trunk)).collect();
+            let tuning = world.tuning.orders.clone();
+            world.orders = (WAREHOUSE_ORDERS.iter())
+                .map(|&(count, half_meters)| {
+                    Order::new(world.ids.next_id(), Species::Pine, half_meters, count, &tuning)
+                })
+                .collect();
+            let zone = warehouse::drop_zone(&world.map, world.warehouse);
+            let feet = zone.center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
+        // That, with the menu open on the orders.
+        "menu" => {
+            build(world, "at_warehouse");
+            world.menu = Some(Menu {
+                tab: Tab::Orders,
+                row: 0,
+            });
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

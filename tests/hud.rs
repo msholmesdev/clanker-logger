@@ -124,3 +124,38 @@ fn every_line_fits_the_screen() {
         }
     }
 }
+
+#[test]
+fn in_the_drop_zone_with_empty_hands_the_bar_offers_the_warehouse() {
+    assert_eq!(bar(&world_at("at_warehouse")), "Z warehouse");
+    // A step below the zone, it does not.
+    let mut world = world_at("at_warehouse");
+    hold(&mut world, common::DOWN, 16);
+    assert_eq!(bar(&world), "");
+}
+
+#[test]
+fn the_open_menu_names_what_a_does_on_the_row_picked() {
+    let mut world = World::new(1, common::priced("menu"));
+    // An order the stock fills, then one it is a piece short of.
+    assert_eq!(bar(&world), "Z fill  ^v pick  <> tab  X close");
+    common::press(&mut world, common::DOWN);
+    assert_eq!(bar(&world), "need 1 more  ^v pick  <> tab  X close");
+    // The stock: a 2 m piece sells for $4 as scrap.
+    common::press(&mut world, common::RIGHT);
+    assert_eq!(bar(&world), "Z sell $4  ^v pick  <> tab  X close");
+    // The shop: the cow out of reach, in reach, owned.
+    common::press(&mut world, common::RIGHT);
+    assert_eq!(bar(&world), "short $500  ^v pick  <> tab  X close");
+    world.money = 500;
+    assert_eq!(bar(&world), "Z buy  ^v pick  <> tab  X close");
+    common::press(&mut world, common::A);
+    assert_eq!(bar(&world), "owned  ^v pick  <> tab  X close");
+    // An empty stock has no row to pick.
+    world.stock.clear();
+    common::press(&mut world, common::LEFT);
+    assert_eq!(bar(&world), "no wood in stock  <> tab  X close");
+    // Shut, the bar is the world's again.
+    common::press(&mut world, common::B);
+    assert_eq!(bar(&world), "Z warehouse");
+}

@@ -65,6 +65,13 @@ pub enum Species {
 impl Species {
     pub const ALL: [Species; 1] = [Species::Pine];
 
+    /// Its name in the menu's text.
+    pub fn name(self) -> &'static str {
+        match self {
+            Species::Pine => "pine",
+        }
+    }
+
     /// The name of its spawns in the map.
     pub fn spawn(self) -> &'static str {
         match self {

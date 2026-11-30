@@ -1,0 +1,364 @@
+//! The warehouse's menu (D5, D26), worked with the buttons alone. In the drop
+//! zone with empty hands and nothing at hand, `a` opens it and the logger stands
+//! still. It has three tabs, which left and right turn through: the orders
+//! board, the stock by kind, and the shop. Up and down pick a row, and `a` acts
+//! on it: fills the order, sells one piece of that kind as scrap, or buys the
+//! item. `b` closes it. What `a` would do is `offer`, which the hint bar names.
+//!
+//! It is drawn in screen space, a panel of ink over the world, as rows of text
+//! `rows` lays out, so a test reads the same rows the frame draws.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::bucking::meters_text;
+use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
+use crate::shop::Item;
+use crate::{Event, World, felling, orders, shop, warehouse};
+
+/// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
+pub const MENU_ID: u32 = 1;
+
+/// The panel, the left edge of its text, and the columns of text across it.
+pub const PANEL: Rect = Rect::new(24.0, 16.0, 272.0, 128.0);
+pub const TEXT_LEFT: f32 = 32.0;
+pub const COLUMNS: usize = 32;
+
+/// The tops of the title, the tabs, the rule under them and the first row, and
+/// the height of a row.
+pub const TITLE_Y: f32 = 22.0;
+pub const TABS_Y: f32 = 34.0;
+pub const RULE_Y: f32 = 45.0;
+pub const ROWS_Y: f32 = 50.0;
+pub const ROW_H: f32 = 10.0;
+
+/// Text that is not the point of its row, and a price out of reach: the
+/// palette's light stone and light red.
+pub const DIM_COLOR: Color = Color::hex(0x9a9ba3);
+pub const SHORT_COLOR: Color = Color::hex(0xd4594a);
+
+/// A tab of the menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tab {
+    Orders,
+    Stock,
+    Shop,
+}
+
+impl Tab {
+    /// The tabs from left to right.
+    pub const ALL: [Tab; 3] = [Tab::Orders, Tab::Stock, Tab::Shop];
+
+    /// The tab `way` to the right of this one, round the ends.
+    pub fn turned(self, way: i32) -> Tab {
+        let count = Tab::ALL.len() as i32;
+        let index = Tab::ALL.iter().position(|&tab| tab == self).unwrap_or(0) as i32;
+        Tab::ALL[(index + way).rem_euclid(count) as usize]
+    }
+}
+
+/// The menu, while it is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Menu {
+    pub tab: Tab,
+    /// The row picked, from the top; 0 on a tab with none.
+    pub row: u32,
+}
+
+/// What `a` would do on the row picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    /// Fill the order: the stock holds its count.
+    Fill,
+    /// The order is this many pieces short.
+    Short(u32),
+    /// Sell one piece of the kind as scrap, for this much.
+    Sell(u32),
+    /// Buy the item.
+    Buy,
+    /// The item costs this much more than the money there is.
+    Poor(u32),
+    /// The item is owned already.
+    Owned,
+    /// The tab has no rows.
+    Nothing,
+}
+
+/// How many rows `tab` has.
+pub fn row_count(world: &World, tab: Tab) -> u32 {
+    match tab {
+        Tab::Orders => world.orders.len() as u32,
+        Tab::Stock => orders::kinds(&world.stock).len() as u32,
+        Tab::Shop => Item::ALL.len() as u32,
+    }
+}
+
+/// What `a` would do now, with the menu open; `Nothing` with it shut.
+pub fn offer(world: &World) -> Offer {
+    let Some(menu) = world.menu else { return Offer::Nothing };
+    let row = menu.row as usize;
+    match menu.tab {
+        Tab::Orders => match world.orders.get(row) {
+            Some(order) => match order.count - order.have(&world.stock) {
+                0 => Offer::Fill,
+                short => Offer::Short(short),
+            },
+            None => Offer::Nothing,
+        },
+        Tab::Stock => match orders::kinds(&world.stock).get(row) {
+            Some(&(species, half_meters, _)) => Offer::Sell(world.tuning.orders.scrap(species, half_meters)),
+            None => Offer::Nothing,
+        },
+        Tab::Shop => match Item::ALL.get(row) {
+            Some(&item) if shop::owned(world, item) => Offer::Owned,
+            Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
+                0 => Offer::Buy,
+                short => Offer::Poor(short),
+            },
+            None => Offer::Nothing,
+        },
+    }
+}
+
+/// Whether a fresh press of `a` would open the menu: in the drop zone, with
+/// empty hands, no tree in reach and no piece at hand.
+pub fn can_open(world: &World) -> bool {
+    world.menu.is_none()
+        && world.carry.is_none()
+        && world.cut.is_none()
+        && world.press.is_none()
+        && world.player.chop.is_none()
+        && warehouse::in_zone(world)
+        && felling::target(&world.player, &world.map, &world.trees).is_none()
+        && crate::haul::piece_at_hand(world).is_none()
+}
+
+/// Opens the menu on a fresh press of `a` where it can open, after felling and
+/// lifting have had the press. Returns whether it opened.
+pub fn open(world: &mut World, input: &Input) -> bool {
+    if !input.newly_pressed(&world.prev_input).a || !can_open(world) {
+        return false;
+    }
+    world.menu = Some(Menu {
+        tab: Tab::Orders,
+        row: 0,
+    });
+    world.player.walk = 0;
+    world.player.idle = 0;
+    true
+}
+
+/// One step with the menu open: `b` closes it, left and right turn the tabs, up
+/// and down pick a row, and `a` acts on it. Each on a fresh press. The logger
+/// stands still throughout.
+pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
+    let Some(mut menu) = world.menu else { return };
+    let pressed = input.newly_pressed(&world.prev_input);
+    world.player.idle = world.player.idle.saturating_add(1);
+    if pressed.b {
+        world.menu = None;
+        return;
+    }
+    let turn = i32::from(pressed.right) - i32::from(pressed.left);
+    if turn != 0 {
+        menu.tab = menu.tab.turned(turn);
+        menu.row = 0;
+    }
+    if pressed.up {
+        menu.row = menu.row.saturating_sub(1);
+    }
+    if pressed.down {
+        menu.row += 1;
+    }
+    menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
+    if pressed.a {
+        let row = menu.row as usize;
+        match menu.tab {
+            Tab::Orders => {
+                orders::fill(world, row, events);
+            }
+            Tab::Stock => {
+                if let Some(&(species, half_meters, _)) = orders::kinds(&world.stock).get(row) {
+                    orders::sell_scrap(world, species, half_meters, events);
+                }
+            }
+            Tab::Shop => {
+                if let Some(&item) = Item::ALL.get(row) {
+                    shop::buy(world, item, events);
+                }
+            }
+        }
+        menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
+    }
+    world.menu = Some(menu);
+}
+
+/// A run of text in a row: the column it starts at, and its color.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub col: usize,
+    pub text: String,
+    pub color: Color,
+}
+
+fn part(col: usize, text: impl Into<String>, color: Color) -> Part {
+    Part {
+        col,
+        text: text.into(),
+        color,
+    }
+}
+
+/// The rows of `tab`, each a few runs of text, without the mark on the row
+/// picked. A tab with nothing in it has one row saying so.
+pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
+    let rows: Vec<Vec<Part>> = match tab {
+        Tab::Orders => (world.orders.iter())
+            .map(|order| {
+                let have = order.have(&world.stock);
+                let wood = format!(
+                    "{} {} {} m",
+                    order.count,
+                    order.species.name(),
+                    meters_text(order.half_meters)
+                );
+                let ready = if have >= order.count { KEY_COLOR } else { DIM_COLOR };
+                vec![
+                    part(2, wood, TEXT_COLOR),
+                    part(17, format!("${}", order.pay), TEXT_COLOR),
+                    part(23, format!("have {have}/{}", order.count), ready),
+                ]
+            })
+            .collect(),
+        Tab::Stock => (orders::kinds(&world.stock).into_iter())
+            .map(|(species, half_meters, count)| {
+                let wood = format!("{count} {} {} m", species.name(), meters_text(half_meters));
+                let scrap = world.tuning.orders.scrap(species, half_meters);
+                let mut row = vec![
+                    part(2, wood, TEXT_COLOR),
+                    part(16, format!("${scrap} each"), TEXT_COLOR),
+                ];
+                if orders::wanted(&world.orders, species, half_meters) {
+                    row.push(part(26, "wanted", KEY_COLOR));
+                }
+                row
+            })
+            .collect(),
+        Tab::Shop => (Item::ALL.iter())
+            .map(|&item| {
+                let price = item.price(&world.tuning.shop);
+                let cost = if shop::owned(world, item) {
+                    part(24, "owned", DIM_COLOR)
+                } else if world.money >= price {
+                    part(24, format!("${price}"), TEXT_COLOR)
+                } else {
+                    part(24, format!("${price}"), SHORT_COLOR)
+                };
+                vec![part(2, item.name(&world.tuning.shop), TEXT_COLOR), cost]
+            })
+            .collect(),
+    };
+    if !rows.is_empty() {
+        return rows;
+    }
+    let empty = match tab {
+        Tab::Orders => "No orders.",
+        Tab::Stock => "No wood in stock.",
+        Tab::Shop => "Nothing for sale.",
+    };
+    vec![vec![part(2, empty, DIM_COLOR)]]
+}
+
+/// The title's runs: the name, and the money at the right edge.
+pub fn title(world: &World) -> Vec<Part> {
+    let money = format!("${}", world.money);
+    vec![
+        part(0, "WAREHOUSE", TEXT_COLOR),
+        part(COLUMNS.saturating_sub(money.len()), money, KEY_COLOR),
+    ]
+}
+
+/// The tabs' runs, the open one in the keys' yellow: the stock's with how full
+/// it is.
+pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
+    let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
+    let stock = format!("Stock {}/{}", world.stock.len(), warehouse::capacity(world));
+    vec![
+        part(0, "Orders", color(Tab::Orders)),
+        part(9, stock, color(Tab::Stock)),
+        part(23, "Shop", color(Tab::Shop)),
+    ]
+}
+
+/// A row's runs as one line of plain text, each at its column.
+pub fn line(parts: &[Part]) -> String {
+    let mut line = String::new();
+    for part in parts {
+        while line.len() < part.col {
+            line.push(' ');
+        }
+        line.push_str(&part.text);
+    }
+    line
+}
+
+/// The open menu as plain text, as it is drawn: the title, the tabs, and the
+/// open tab's rows, the one picked marked `>`. Empty with the menu shut.
+pub fn lines(world: &World) -> Vec<String> {
+    let Some(menu) = world.menu else { return Vec::new() };
+    let mut lines = vec![line(&title(world)), line(&tabs(world, menu.tab))];
+    let picked = (row_count(world, menu.tab) > 0).then_some(menu.row as usize);
+    for (index, row) in rows(world, menu.tab).iter().enumerate() {
+        let mark = if picked == Some(index) { ">" } else { "" };
+        lines.push(format!("{mark}{}", &line(row)[mark.len()..]));
+    }
+    lines
+}
+
+/// The menu, in screen space, under the hint bar: the panel, the title with the
+/// money, the tabs, and the open tab's rows, a `>` before the one picked.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(menu) = world.menu else { return };
+    d.rect(PANEL, BAND_COLOR).tag(HUD_TAG, MENU_ID);
+    d.rect_outline(PANEL, TEXT_COLOR).tag(HUD_TAG, MENU_ID);
+    let put = |d: &mut DrawList, y: f32, parts: &[Part]| {
+        for part in parts {
+            let at = vec2(TEXT_LEFT + 8.0 * part.col as f32, y);
+            d.text(at, part.text.as_str(), part.color).tag(HUD_TAG, MENU_ID);
+        }
+    };
+    put(d, TITLE_Y, &title(world));
+    put(d, TABS_Y, &tabs(world, menu.tab));
+    let rule = Rect::new(TEXT_LEFT, RULE_Y, 8.0 * COLUMNS as f32, 1.0);
+    d.rect(rule, DIM_COLOR).tag(HUD_TAG, MENU_ID);
+    let picked = (row_count(world, menu.tab) > 0).then_some(menu.row as usize);
+    for (index, row) in rows(world, menu.tab).iter().enumerate() {
+        let y = ROWS_Y + ROW_H * index as f32;
+        if picked == Some(index) {
+            put(d, y, &[part(0, ">", KEY_COLOR)]);
+        }
+        put(d, y, row);
+    }
+}
+
+/// The menu is open only with empty hands, cut mode shut, no press and no swing
+/// under way, and its row is one its tab has.
+pub fn check(world: &World) -> Result<(), String> {
+    let Some(menu) = world.menu else { return Ok(()) };
+    if world.carry.is_some() || world.cut.is_some() || world.press.is_some() {
+        return Err("the menu is open while carrying, cutting or pressing at a piece".to_string());
+    }
+    if world.player.chop.is_some() {
+        return Err("the menu is open during a swing".to_string());
+    }
+    let rows = row_count(world, menu.tab);
+    if menu.row > rows.saturating_sub(1) {
+        return Err(format!(
+            "the menu's row {} is past the {rows} rows of {:?}",
+            menu.row, menu.tab
+        ));
+    }
+    Ok(())
+}

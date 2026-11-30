@@ -32,19 +32,21 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 **Decided** (D5): a building on the map with a drop zone and a menu. You never walk around inside it or manage it directly. It has upgrades for its size, an orders board and the shop.
 
-- **Stock.** Wood you drop off waits here, up to the warehouse's capacity, counted in pieces of any length, 12 to start. A full warehouse refuses the drop. **Decided** (D24). Capacity is an upgrade. *Proposed*
+- **Stock.** Wood you drop off waits here, up to the warehouse's capacity, counted in pieces of any length, 12 to start. A full warehouse refuses the drop. **Decided** (D24). Capacity is an upgrade: the shop's bigger warehouse adds 6. **Decided** (D26)
 - **The drop zone** is a patch of the yard in front of the door, outlined on the ground. Carrying a piece in it, `a` puts the piece into stock, and the stock shows as a woodpile beside the warehouse. **Decided** (D24)
-- **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16)
-- **Leftovers.** Wood that fits no order, offcuts included, sells as scrap at a low rate. *Proposed*
-- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*
-- Orders never fail. One you leave unfilled rotates off when the board refreshes in the morning. *Proposed*
+- **The menu.** In the drop zone with empty hands, `a` opens it and you stand still. It has three tabs, the orders, the stock and the shop, and shows your money. Left and right turn the tabs, up and down pick a row, `a` acts on the row and `b` closes it. **Decided** (D26)
+- **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16). The board holds 3. An order is filled all at once, when the stock holds its whole count of pieces of exactly its length, and pays in full; short, it is refused. A filled order is replaced at once by a new one, of a length no other order on the board asks for. **Decided** (D26). Pine orders ask for 2 to 4 pieces of 2 to 4 m and pay $10 a meter. *Chosen for M5*
+- **Leftovers.** Any piece in stock, offcuts included, sells as scrap from the menu, one at a time, at a low rate: $2 a meter of pine, a fifth of an order's. **Decided** (D26)
+- **Money** is whole dollars, from orders and scrap, spent at the shop. **Decided** (D26)
+- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*
+- Orders never fail. One you leave unfilled rotates off when the board refreshes in the morning. *Proposed*: there are no mornings until M8, and until then only filling an order changes the board.
 
 ## Wood
 
 - Species get better farther from home. First pass: pine at the homestead, oak in the near woods, maple across the river, cedar on the far ridge. *Proposed* (D15)
 - A felled trunk has a species and a length in meters, about 6 to 14 m by species and age. *Proposed*. A meter is 4 px, and a pine is 8 to 11 m by a hash of the tree. **Decided** (D19)
 - **Bucking** cuts a trunk into pieces at points you choose. A piece is an item with a species and a length. An 11 m trunk and an order for 3 m pieces give 3 + 3 + 3 and a 2 m offcut, which is scrap. Cutting to order is a small puzzle, not a chore. **Decided** (D16)
-- Bucking controls: standing on or facing a trunk, with no tree in reach, `a` opens cut mode. The mark starts at the half meter nearest the logger, and the arrows along the trunk (left and right for one lying east to west, up and down for one lying north to south) slide it in 0.5 m steps, past cuts already made; held, they repeat. A cut takes a few swings of the axe, 3 with the axe, and holding `a` keeps swinging. `b` leaves. While the mark is out, the lengths the cut would make show beside it as text, and ticks mark each meter from the cut or end before it; the lengths of open orders join them as ticks once there are orders (M5). **Decided** (D22)
+- Bucking controls: standing on or facing a trunk, with no tree in reach, `a` opens cut mode. The mark starts at the half meter nearest the logger, and the arrows along the trunk (left and right for one lying east to west, up and down for one lying north to south) slide it in 0.5 m steps, past cuts already made; held, they repeat. A cut takes a few swings of the axe, 3 with the axe, and holding `a` keeps swinging. `b` leaves. While the mark is out, the lengths the cut would make show beside it as text, and ticks mark each meter from the cut or end before it; the lengths the orders on the board ask for join them as yellow ticks, measured from the same cut or end. **Decided** (D22)
 - A piece can be cut again, down to 0.5 m, but the crown's tip is never cut shorter than 2 m. *Chosen for M3* (D22)
 
 ## Felling
@@ -136,7 +138,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 - `a`: use. Chop, cut, pick up, drop off, get in, open the warehouse menu.
 - `b`: back. Leave a menu, put down what you carry, get out.
 - `start`: pause.
-- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift" or "Z deliver 3/12  X put down", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift"). It shows whenever there is something to do. **Decided** (D25)
+- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down" or "Z warehouse", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
 
 ## Never
 

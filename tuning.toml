@@ -29,7 +29,20 @@ heavy_kg = 40           # over this they walk at the loaded speeds: over 2 m of 
 lift_steps = 18         # steps `a` is held at a piece to lift it: 0.3 s; a shorter tap opens cut mode
 
 [warehouse]
-capacity = 12           # pieces the stock holds (D24)
+capacity = 12           # pieces the stock holds (D24), before the shop's bigger warehouse
+
+[orders]
+slots = 3                               # orders on the board (D26)
+lengths = [2.0, 2.5, 3.0, 3.5, 4.0]     # the lengths an order may ask for, in meters, by half meters
+count_min = 2                           # the fewest and most pieces an order asks for
+count_max = 4
+pine_pay_per_m = 10                     # dollars an order pays for a meter of pine
+pine_scrap_per_m = 2                    # dollars a meter of pine sells for as scrap
+
+[shop]
+cow_price = 500         # the cow and its sled (it does nothing until M6)
+capacity_price = 150    # the bigger warehouse
+capacity_add = 6        # pieces of stock it adds
 
 [hud]
 hints = true            # the bar along the bottom naming what the keys do now (D25)

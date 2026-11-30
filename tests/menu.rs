@@ -1,0 +1,302 @@
+//! The warehouse's menu (D5, D26): `a` opens it in the drop zone with empty
+//! hands, and the buttons alone turn its tabs, pick its rows, fill an order, sell
+//! scrap, buy at the shop and close it. Its rows are drawn as text in a panel.
+
+mod common;
+
+use common::{A, B, DOWN, LEFT, RIGHT, UP, body_at, draw_list, held, press, priced, world_at};
+use engine::prelude::*;
+use logger::hud::HUD_TAG;
+use logger::menu::{COLUMNS, MENU_ID, Offer, PANEL, lines, offer, row_count};
+use logger::scenarios::STARTS;
+use logger::warehouse::in_zone;
+use logger::{Event, Item, Menu, Tab, World};
+
+fn at_warehouse() -> World {
+    World::new(1, priced("at_warehouse"))
+}
+
+fn open() -> World {
+    World::new(1, priced("menu"))
+}
+
+fn menu(world: &World) -> (Tab, u32) {
+    let menu = world.menu.expect("the menu is open");
+    (menu.tab, menu.row)
+}
+
+#[test]
+fn a_in_the_drop_zone_with_empty_hands_opens_the_menu_and_b_closes_it() {
+    let mut world = at_warehouse();
+    assert!(in_zone(&world) && world.menu.is_none());
+    assert!(press(&mut world, A).is_empty());
+    assert_eq!(world.menu, Some(Menu { tab: Tab::Orders, row: 0 }));
+    // Open, the logger stands still whatever is held.
+    let stood = body_at(&world);
+    for way in [LEFT, RIGHT, UP, DOWN] {
+        held(&mut world, way, 12);
+    }
+    assert_eq!(body_at(&world), stood);
+    press(&mut world, B);
+    assert_eq!(world.menu, None);
+    // Shut, they walk again.
+    held(&mut world, DOWN, 12);
+    assert_eq!(body_at(&world), (stood.0, stood.1 + 12));
+}
+
+#[test]
+fn the_menu_opens_only_in_the_zone_and_not_while_carrying() {
+    // A cell below the zone, `a` opens nothing.
+    let mut world = world_at("clearing");
+    assert!(!in_zone(&world));
+    press(&mut world, A);
+    assert_eq!(world.menu, None);
+    // Carrying in the zone, `a` delivers; pressed again, it opens the menu.
+    let mut world = world_at("carrying");
+    held(&mut world, UP, 24);
+    assert!(in_zone(&world));
+    let events = press(&mut world, A);
+    assert!(matches!(events[..], [Event::Delivered { .. }]), "{events:?}");
+    assert_eq!(world.menu, None);
+    press(&mut world, A);
+    assert!(world.menu.is_some());
+}
+
+#[test]
+fn holding_a_from_a_delivery_does_not_open_the_menu() {
+    let mut world = world_at("carrying");
+    held(&mut world, UP, 24);
+    held(&mut world, A, 40);
+    assert_eq!(world.menu, None, "the menu waits for a fresh press");
+    assert_eq!(world.stock.len(), 1);
+}
+
+#[test]
+fn a_piece_at_hand_in_the_zone_keeps_a_for_cutting_and_lifting() {
+    let mut world = world_at("carrying");
+    held(&mut world, UP, 24);
+    held(&mut world, DOWN, 1);
+    // Put down in the zone and stepped up to, the piece is at hand: a tap is
+    // cut mode's, not the menu's.
+    let events = press(&mut world, B);
+    assert!(matches!(events[..], [Event::PutDown { .. }]), "{events:?}");
+    for _ in 0..16 {
+        if logger::haul::piece_at_hand(&world).is_some() {
+            break;
+        }
+        held(&mut world, DOWN, 1);
+    }
+    assert!(logger::haul::piece_at_hand(&world).is_some() && in_zone(&world));
+    press(&mut world, A);
+    assert_eq!(world.menu, None);
+    assert!(world.cut.is_some());
+}
+
+#[test]
+fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
+    let mut world = open();
+    assert_eq!(menu(&world), (Tab::Orders, 0));
+    // Three orders: down stops at the last, up at the first.
+    for row in [1, 2, 2] {
+        press(&mut world, DOWN);
+        assert_eq!(menu(&world), (Tab::Orders, row));
+    }
+    for row in [1, 0, 0] {
+        press(&mut world, UP);
+        assert_eq!(menu(&world), (Tab::Orders, row));
+    }
+    // Right through the tabs and round, each from its first row.
+    press(&mut world, DOWN);
+    for tab in [Tab::Stock, Tab::Shop, Tab::Orders] {
+        press(&mut world, RIGHT);
+        assert_eq!(menu(&world), (tab, 0));
+    }
+    for tab in [Tab::Shop, Tab::Stock, Tab::Orders] {
+        press(&mut world, LEFT);
+        assert_eq!(menu(&world), (tab, 0));
+    }
+    // The stock has two kinds, 2 m and 3 m, and the shop its items.
+    assert_eq!(row_count(&world, Tab::Stock), 2);
+    assert_eq!(row_count(&world, Tab::Shop), Item::ALL.len() as u32);
+    // A held arrow moves once.
+    held(&mut world, DOWN, 30);
+    assert_eq!(menu(&world), (Tab::Orders, 1));
+}
+
+#[test]
+fn the_menu_works_with_the_buttons_alone() {
+    // Open, fill the first order, sell the piece left as scrap, try the cow,
+    // buy the bigger warehouse, close: the bigger warehouse priced within reach.
+    let mut tuning = priced("at_warehouse");
+    tuning.shop.capacity_price = 90;
+    let start = World::new(1, tuning.clone());
+    let (order, butt) = (start.orders[0].id, start.stock[0].id);
+    let script = "a wait a wait right wait a wait right wait a wait down wait a wait b wait";
+    let run = Run::<World>::new(1, tuning, Script::parse_inline(script).unwrap());
+    let mut runner = run.runner();
+    while runner.frame() < run.end() {
+        runner.step();
+        if let Err(problem) = runner.state().check_invariants() {
+            panic!("frame {}: {problem}", runner.frame());
+        }
+    }
+    let events: Vec<Event> = runner.events().iter().map(|e| e.event.clone()).collect();
+    assert_eq!(
+        events,
+        [
+            Event::OrderFilled { order, pay: 90, money: 90 },
+            Event::ScrapSold { piece: butt, pay: 4, money: 94 },
+            Event::PurchaseRefused { item: Item::Cow, price: 500, money: 94 },
+            Event::Bought { item: Item::Capacity, price: 90, money: 4 },
+        ]
+    );
+    let world = runner.into_state();
+    assert_eq!(world.menu, None);
+    assert_eq!(world.money, 4);
+    assert!(world.stock.is_empty());
+    assert_eq!(world.bought, [Item::Capacity]);
+}
+
+#[test]
+fn a_acts_once_a_press_and_names_what_it_would_do() {
+    let mut world = open();
+    assert_eq!(offer(&world), Offer::Fill);
+    press(&mut world, DOWN);
+    assert_eq!(offer(&world), Offer::Short(1));
+    // A short order is refused, out loud.
+    let events = press(&mut world, A);
+    assert_eq!(events, [Event::OrderRefused { order: world.orders[1].id, short: 1 }]);
+    // Held on the stock's 3 m pieces, `a` sells one of the three.
+    press(&mut world, RIGHT);
+    press(&mut world, DOWN);
+    assert_eq!(offer(&world), Offer::Sell(6));
+    let events = held(&mut world, A, 40);
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(world.stock.len(), 3);
+    held(&mut world, Input::NONE, 1);
+    // Selling the last of a kind, the row picked moves up to one that is there.
+    press(&mut world, A);
+    press(&mut world, A);
+    assert_eq!((world.stock.len(), menu(&world)), (1, (Tab::Stock, 0)));
+    assert_eq!(offer(&world), Offer::Sell(4));
+    press(&mut world, A);
+    assert_eq!(offer(&world), Offer::Nothing);
+    assert!(press(&mut world, A).is_empty(), "nothing to sell");
+    // The shop: short of the cow by its price less the scrap's $22.
+    press(&mut world, RIGHT);
+    assert_eq!(world.money, 22);
+    assert_eq!(offer(&world), Offer::Poor(478));
+    world.money = 500;
+    assert_eq!(offer(&world), Offer::Buy);
+    press(&mut world, A);
+    assert_eq!(offer(&world), Offer::Owned);
+    assert!(press(&mut world, A).is_empty(), "owned already");
+}
+
+#[test]
+fn the_menu_reads_as_its_title_tabs_and_rows() {
+    let mut world = open();
+    let title = format!("{:<30}{}", "WAREHOUSE", "$0");
+    let tabs = format!("{:<9}{:<14}{}", "Orders", "Stock 4/12", "Shop");
+    let row = |mark: &str, wood: &str, pay: &str, have: &str| format!("{mark:<2}{wood:<15}{pay:<6}{have}");
+    assert_eq!(
+        lines(&world),
+        [
+            title.clone(),
+            tabs.clone(),
+            row(">", "3 pine 3 m", "$90", "have 3/3"),
+            row("", "2 pine 2 m", "$40", "have 1/2"),
+            row("", "2 pine 4 m", "$80", "have 0/2"),
+        ]
+    );
+    press(&mut world, RIGHT);
+    press(&mut world, DOWN);
+    assert_eq!(
+        lines(&world)[2..],
+        [
+            format!("{:<2}{:<14}{:<10}{}", "", "1 pine 2 m", "$4 each", "wanted"),
+            format!("{:<2}{:<14}{:<10}{}", ">", "3 pine 3 m", "$6 each", "wanted"),
+        ]
+    );
+    press(&mut world, RIGHT);
+    world.money = 150;
+    press(&mut world, DOWN);
+    press(&mut world, A);
+    assert_eq!(
+        lines(&world)[2..],
+        [
+            format!("{:<2}{:<22}{}", "", "Cow and sled", "$500"),
+            format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
+        ]
+    );
+    assert_eq!(lines(&world)[1], format!("{:<9}{:<14}{}", "Orders", "Stock 4/18", "Shop"));
+    // An empty stock says so.
+    world.stock.clear();
+    press(&mut world, LEFT);
+    assert_eq!(lines(&world)[2..], ["  No wood in stock."]);
+    // Shut, there is nothing to read.
+    press(&mut world, B);
+    assert!(lines(&world).is_empty());
+}
+
+/// The text commands of the menu in the frame, top to bottom then left to right.
+fn drawn(world: &World) -> Vec<(Vec2, String)> {
+    (draw_list(world).tagged(HUD_TAG))
+        .filter(|command| command.tag.is_some_and(|tag| tag.id == MENU_ID))
+        .filter_map(|command| match &command.op {
+            Op::Text { pos, text, .. } => Some((*pos, text.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_menu_is_drawn_in_its_panel_in_screen_space_under_the_hint_bar() {
+    let world = open();
+    let list = draw_list(&world);
+    let texts = drawn(&world);
+    assert!(texts.iter().any(|(_, text)| text == "3 pine 3 m"), "{texts:?}");
+    assert_eq!(texts.iter().filter(|(_, text)| text == ">").count(), 1);
+    for (pos, text) in &texts {
+        let glyphs = Rect::new(pos.x, pos.y, 8.0 * text.len() as f32, 8.0);
+        assert!(PANEL.contains_rect(glyphs), "`{text}` at {pos:?} leaves the panel");
+    }
+    // After the world, with the camera put back; the bar's commands come last.
+    let commands = list.commands();
+    let first = (commands.iter())
+        .position(|c| c.tag.is_some_and(|tag| tag.kind == HUD_TAG && tag.id == MENU_ID))
+        .expect("the menu is drawn");
+    let bar = (commands.iter())
+        .position(|c| c.tag.is_some_and(|tag| tag.kind == HUD_TAG && tag.id == 0))
+        .expect("the hint bar is drawn");
+    assert!(first < bar);
+    assert!(commands[first..].iter().all(|c| c.debug || c.tag.is_some_and(|tag| tag.kind == HUD_TAG)));
+    // Shut, nothing of it is drawn.
+    let shut = at_warehouse();
+    assert!(drawn(&shut).is_empty());
+}
+
+#[test]
+fn every_row_fits_the_panel_over_mashed_runs() {
+    for start in STARTS {
+        let mut world = World::new(5, priced(start));
+        // Money enough to buy, and a stock of every length, so every row shows.
+        world.money = 99_999;
+        let mut rng = Rng::new(11);
+        for _ in 0..300 {
+            let input = Input {
+                left: rng.chance(0.2),
+                right: rng.chance(0.2),
+                up: rng.chance(0.2),
+                down: rng.chance(0.2),
+                a: rng.chance(0.5),
+                b: rng.chance(0.05),
+                ..Input::NONE
+            };
+            held(&mut world, input, rng.range_i32(1, 6) as u32);
+            for line in lines(&world) {
+                assert!(line.len() <= COLUMNS, "{start}: `{line}` is {} glyphs", line.len());
+            }
+        }
+    }
+}

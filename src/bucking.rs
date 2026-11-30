@@ -10,7 +10,8 @@
 //! The mode is on a trunk's line, the pieces of one tree lying end to end, so
 //! one mode cuts a trunk at 3, 6 and 9 m. A piece is never cut shorter than a half meter, and
 //! the crown's tip never shorter than `CROWN_MIN`. After a cut the mark rests on
-//! it, red, and `a` does nothing until it moves.
+//! it, red, and `a` does nothing until it moves. Yellow ticks show where a cut
+//! would make a piece an order on the board asks for.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,11 +19,16 @@ use serde::{Deserialize, Serialize};
 use crate::felling::{self, BLOCKED_COLOR, CLEAR_COLOR};
 use crate::player::{Aim, Chop};
 use crate::wood::{self, Line, THICK, Trunk};
-use crate::{Event, Facing, World};
+use crate::{Event, Facing, Species, World};
 
 /// The tag of the mark, its ticks and its lengths, with the id of the tree whose
 /// line it is on.
 pub const CUT_TAG: &str = "cut";
+
+/// The tag of the ticks where a cut would make a piece an order asks for, with
+/// that length in half meters, and their color, the keys' yellow.
+pub const ORDER_TICK_TAG: &str = "cut_order";
+pub const ORDER_COLOR: Color = Color::hex(0xe8b83f);
 
 /// The shortest the piece with the crown's tip is cut, in half meters: 2 m, the
 /// length of the tip's sprite.
@@ -347,6 +353,29 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         tick += per_m;
     }
+    // Where a cut would make a piece an order asks for, measured as the meters
+    // are: a yellow tick either side of the trunk, over the mark's ends too.
+    for half_meters in order_lengths(world, trunk.species) {
+        let tick = before + half_meters;
+        if tick >= after || piece_at(&world.trunks, cut.line, tick).is_none() {
+            continue;
+        }
+        let p = trunk.point(map, tick);
+        let ends = if across {
+            [
+                Rect::new(p.x - 1.0, p.y - half - 3.0, 2.0, 3.0),
+                Rect::new(p.x - 1.0, p.y + half, 2.0, 3.0),
+            ]
+        } else {
+            [
+                Rect::new(p.x - half - 3.0, p.y - 1.0, 3.0, 2.0),
+                Rect::new(p.x + half, p.y - 1.0, 3.0, 2.0),
+            ]
+        };
+        for end in ends {
+            d.rect(end, ORDER_COLOR).tag(ORDER_TICK_TAG, half_meters);
+        }
+    }
 
     let (near, far) = (meters_text(cut.mark - before), meters_text(after - cut.mark));
     // On screen, the stump's side is left of a trunk lying right and above one
@@ -362,6 +391,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
         label(d, vec2(x, at.y - 10.0), &first_text, cut.line.tree);
         label(d, vec2(x, at.y + 2.0), &second_text, cut.line.tree);
     }
+}
+
+/// The lengths the orders on the board ask for in `species`, in half meters,
+/// shortest first, each once.
+pub fn order_lengths(world: &World, species: Species) -> Vec<u32> {
+    let mut lengths: Vec<u32> = (world.orders.iter())
+        .filter(|order| order.species == species)
+        .map(|order| order.half_meters)
+        .collect();
+    lengths.sort_unstable();
+    lengths.dedup();
+    lengths
 }
 
 /// `text` at `pos` in cream on a box of ink a pixel bigger round it.

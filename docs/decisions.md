@@ -163,3 +163,22 @@ Turned down: capacity in meters, 40 m to start.
 
 Turned down: a label over the logger's head, which covers trees and cut mode's lengths; the buttons' own names, A and B; hints that fade once an action has been done a few times.
 
+## D26. The warehouse menu: orders filled whole and replaced at once, scrap, and a shop of two
+
+**Decided** (2026-11-29, before M5), the designer's answers to four questions.
+
+- **Scrap.** Any piece in stock sells as scrap from the menu, at a low rate a meter, about a fifth of an order's, so offcuts never clog the stock.
+- **The board before there are mornings.** It always shows 3 orders, and a filled one is replaced at once by a new one drawn from the seeded `Rng`. The morning refresh (D10, *Proposed*) is added on top in M8.
+- **Filling.** All at once: an order is filled only when the stock holds its whole count, takes those pieces and pays in full. Counts stay well under the stock's 12.
+- **The shop's first items.** The cow and its sled, which is only owned until M6 builds it, and a bigger warehouse, 12 pieces to 18, so money has a use that can be felt in M5.
+
+Chosen while building it, not asked:
+
+- The menu opens with `a` in the drop zone with empty hands, when no tree is in reach and no piece is at hand (a piece lying in the zone keeps `a` for cutting and lifting). Open, the logger stands still. Three tabs, orders, stock and shop, turned with left and right, round the ends; up and down pick a row and stop at the ends; `a` acts once a press; `b` closes. The money shows in the menu only.
+- An order asks for 2 to 4 pieces of 2, 2.5, 3, 3.5 or 4 m of pine, the lengths one person carries, and no two orders on the board ask for the same length. It pays $10 a meter. A piece counts for an order by its species and its exact length, with the crown's tip or without, and the first such pieces in stock are taken.
+- Scrap is $2 a meter of pine, sold one piece a press from the stock's tab, which lists the stock by kind, shortest first, the last piece in of a kind going first. A kind an order asks for is marked "wanted" and sells all the same.
+- The cow is $500 and the bigger warehouse $150. Each is bought once; bought, it reads "owned".
+- In cut mode, a yellow tick either side of the trunk marks where a cut would make a piece an order asks for, measured from the cut or end before the mark as the meter ticks are (D22).
+- The hint bar names what `a` does on the row picked, or why it does nothing: "need 2 more", "short $380", "owned".
+
+Turned down: no scrap in M5; a hand-written list of orders in a fixed sequence, and a board that runs dry until M8; orders filled piece by piece with their progress kept on the board; a shop of the cow alone.
