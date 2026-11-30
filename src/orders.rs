@@ -3,8 +3,8 @@
 //! a pay. An order is filled all at once, from the menu, when the stock holds
 //! its whole count: the first such pieces leave the stock, the pay is added to
 //! the money, and a new order takes its row at once, drawn from the state's
-//! `Rng`, of a length no other order on the board asks for. Until days come
-//! (M8) nothing else changes the board.
+//! `Rng`, of a length no other order on the board asks for. The morning after
+//! sleep, the order that has waited longest is replaced the same way (D29).
 //!
 //! Any piece in stock sells as scrap, one at a time, at the scrap rate a meter.
 
@@ -156,6 +156,22 @@ pub fn fill(world: &mut World, index: usize, events: &mut Vec<Event>) -> bool {
         world.orders.insert(index, next);
     }
     true
+}
+
+/// The morning's bookkeeping after sleep (D29): the order that has waited
+/// longest, the lowest id, leaves the board, and a new one takes its row.
+pub fn rotate(world: &mut World, events: &mut Vec<Event>) {
+    let Some(index) = (world.orders.iter().enumerate())
+        .min_by_key(|(_, order)| order.id)
+        .map(|(index, _)| index)
+    else {
+        return;
+    };
+    let order = world.orders.remove(index);
+    events.push(Event::OrderRotated { order: order.id });
+    if let Some(next) = draw_order(world, Some(order.half_meters)) {
+        world.orders.insert(index, next);
+    }
 }
 
 /// The stock by kind: each species and length in it, shortest first, with how

@@ -22,8 +22,8 @@ pub const TREE_CELL: u32 = 2;
 /// The kind of the map cell under a standing tree's trunk.
 pub const TRUNK_KIND: &str = "trunk";
 
-/// The kind a felled tree's cell is set back to: every tree so far stands on
-/// grass. A tree planted on other ground (M9) will need to keep what it replaced.
+/// The kind a felled tree's cell is set back to: every tree stands on grass,
+/// the map's and the planted ones alike, since only grass takes a sapling (D31).
 pub const GROUND_KIND: &str = "grass";
 
 /// The tag of each tree's sprite, with its id.
@@ -238,7 +238,7 @@ pub fn stump_root(map: &Map, stump: &Stump) -> Vec2 {
 }
 
 /// Where a sprite origin with `look` goes in map cell `cell`.
-fn root_in(map: &Map, cell: Cell, look: Look) -> Vec2 {
+pub fn root_in(map: &Map, cell: Cell, look: Look) -> Vec2 {
     let rect = map.cell_rect(cell);
     vec2(
         rect.x + ROOT_X + look.nudge.0 as f32,

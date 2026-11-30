@@ -117,7 +117,7 @@ pub fn press(world: &mut World, input: Input) -> Vec<logger::Event> {
 
 /// The tuning at `start` with the prices and rates the menu's tests count in:
 /// $10 a meter of pine on an order and $2 as scrap, a cow at $500, and a bigger
-/// warehouse, 12 pieces to 18, at $150.
+/// warehouse, 12 pieces to 18, at $150, and saplings at $25 for 5.
 pub fn priced(start: &str) -> Tuning {
     let mut tuning = tuning_at(start);
     tuning.orders.pine_pay_per_m = 10;
@@ -125,6 +125,8 @@ pub fn priced(start: &str) -> Tuning {
     tuning.shop.cow_price = 500;
     tuning.shop.capacity_price = 150;
     tuning.shop.capacity_add = 6;
+    tuning.shop.saplings_price = 25;
+    tuning.shop.saplings_bundle = 5;
     tuning.warehouse.capacity = 12;
     tuning
 }

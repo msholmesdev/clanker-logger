@@ -1,7 +1,7 @@
-//! The shop (D5, D26): what the warehouse sells, each bought once with the
-//! money orders and scrap bring. The cow and its sled is the first item; it is
-//! only owned until M6 builds it. A bigger warehouse adds to the stock's
-//! capacity. A purchase without the money is refused.
+//! The shop (D5, D26): what the warehouse sells with the money orders and
+//! scrap bring. The cow and its sled, and a bigger warehouse, which adds to the
+//! stock's capacity, are each bought once; saplings, by the bundle, as often as
+//! there is money (D31). A purchase without the money is refused.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,17 +15,20 @@ pub enum Item {
     Cow,
     /// A bigger warehouse: `capacity_add` more pieces of stock.
     Capacity,
+    /// A bundle of `saplings_bundle` pine saplings, to plant (D31).
+    Saplings,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 2] = [Item::Cow, Item::Capacity];
+    pub const ALL: [Item; 3] = [Item::Cow, Item::Capacity, Item::Saplings];
 
     /// Its price.
     pub fn price(self, tuning: &ShopTuning) -> u32 {
         match self {
             Item::Cow => tuning.cow_price,
             Item::Capacity => tuning.capacity_price,
+            Item::Saplings => tuning.saplings_price,
         }
     }
 
@@ -34,7 +37,13 @@ impl Item {
         match self {
             Item::Cow => "Cow and sled".to_string(),
             Item::Capacity => format!("Bigger warehouse +{}", tuning.capacity_add),
+            Item::Saplings => format!("{} pine saplings", tuning.saplings_bundle),
         }
+    }
+
+    /// Whether it is bought once and owned, or bought again and again.
+    pub fn once(self) -> bool {
+        self != Item::Saplings
     }
 }
 
@@ -46,6 +55,9 @@ pub struct ShopTuning {
     /// The price of the bigger warehouse, and the pieces of stock it adds.
     pub capacity_price: u32,
     pub capacity_add: u32,
+    /// The price of a bundle of saplings, and the saplings in it.
+    pub saplings_price: u32,
+    pub saplings_bundle: u32,
 }
 
 /// Whether `item` has been bought.
@@ -54,7 +66,8 @@ pub fn owned(world: &World, item: Item) -> bool {
 }
 
 /// Buys `item`, taking its price from the money, or refuses for want of it.
-/// Nothing happens to one already owned. Returns whether it was bought.
+/// Nothing happens to one already owned. Saplings go into the logger's hands,
+/// the others into what is owned. Returns whether it was bought.
 pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     if owned(world, item) {
         return false;
@@ -69,7 +82,11 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         return false;
     }
     world.money -= price;
-    world.bought.push(item);
+    if item.once() {
+        world.bought.push(item);
+    } else {
+        world.saplings += world.tuning.shop.saplings_bundle;
+    }
     crate::cow::arrive(world);
     events.push(Event::Bought {
         item,
@@ -79,9 +96,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// Nothing is owned twice.
+/// Nothing is owned twice, and only what is bought once is owned.
 pub fn check(world: &World) -> Result<(), String> {
     for (index, item) in world.bought.iter().enumerate() {
+        if !item.once() {
+            return Err(format!("{item:?} is among what is owned"));
+        }
         if world.bought[..index].contains(item) {
             return Err(format!("{item:?} was bought twice"));
         }

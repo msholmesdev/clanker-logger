@@ -1,0 +1,200 @@
+# The game's sounds (D30), each played by an event (`World::sound` in
+# `src/lib.rs`). sfxr's fields: see the engine's docs/sound.md. A time `t` is
+# t² × 2.27 s, and a frequency `f` about 3528 × f² Hz. `cargo sim sound NAME`
+# draws one and prints its length and energy.
+
+# The axe bites a standing tree: a short, dull knock of low noise.
+[chop]
+wave = "noise"
+frequency = 0.22
+sustain = 0.03
+punch = 0.7
+decay = 0.16
+lowpass = 0.5
+volume = 0.3
+
+# The axe bites a trunk lying down at the cut mark: the chop a touch higher.
+[bite]
+wave = "noise"
+frequency = 0.27
+sustain = 0.03
+punch = 0.7
+decay = 0.14
+lowpass = 0.55
+volume = 0.28
+
+# A tree comes down: a long, low crash that rumbles out.
+[fell]
+wave = "noise"
+frequency = 0.1
+slide = -0.05
+attack = 0.02
+sustain = 0.32
+punch = 0.4
+decay = 0.55
+lowpass = 0.35
+volume = 0.3
+
+# A trunk is cut in two: a sharp crack.
+[split]
+wave = "noise"
+frequency = 0.42
+sustain = 0.05
+punch = 0.9
+decay = 0.22
+lowpass = 0.75
+volume = 0.3
+
+# A piece comes up into the logger's arms: a short rising grunt.
+[lift]
+wave = "square"
+duty = 0.5
+frequency = 0.17
+slide = 0.25
+sustain = 0.12
+decay = 0.18
+lowpass = 0.3
+volume = 0.3
+
+# A piece goes down on the ground or onto the sled: a soft thud.
+[thud]
+wave = "noise"
+frequency = 0.12
+sustain = 0.02
+punch = 0.6
+decay = 0.16
+lowpass = 0.3
+volume = 0.45
+
+# A sapling planted: a soft pat of earth, low and short.
+[plant]
+wave = "noise"
+frequency = 0.18
+sustain = 0.03
+punch = 0.3
+decay = 0.12
+lowpass = 0.4
+volume = 0.4
+
+# A piece goes into stock: a wooden knock, two notes falling.
+[stack]
+wave = "sine"
+frequency = 0.36
+change_amount = -0.3
+change_speed = 0.72
+sustain = 0.1
+punch = 0.5
+decay = 0.24
+volume = 0.35
+
+# Anything refused: a low, dull double buzz.
+[refused]
+wave = "square"
+duty = 0.4
+frequency = 0.2
+change_amount = -0.25
+change_speed = 0.65
+sustain = 0.15
+decay = 0.2
+lowpass = 0.45
+volume = 0.22
+
+# An order filled and paid: a bright coin, stepping up.
+[coin]
+wave = "square"
+frequency = 0.5
+change_amount = 0.45
+change_speed = 0.62
+sustain = 0.1
+punch = 0.4
+decay = 0.35
+volume = 0.22
+
+# A piece sold as scrap: a small, flat coin.
+[scrap]
+wave = "square"
+frequency = 0.44
+sustain = 0.04
+punch = 0.3
+decay = 0.18
+volume = 0.18
+
+# Something bought from the shop: a rising flourish.
+[bought]
+wave = "square"
+duty = 0.3
+frequency = 0.3
+slide = 0.22
+repeat_speed = 0.55
+sustain = 0.3
+decay = 0.35
+volume = 0.2
+
+# The cow's lead taken: a low moo that sags at the end.
+[moo]
+wave = "saw"
+frequency = 0.2
+slide = -0.12
+attack = 0.18
+sustain = 0.38
+decay = 0.3
+vibrato_depth = 0.12
+vibrato_speed = 0.3
+lowpass = 0.22
+lowpass_resonance = 0.4
+volume = 0.3
+
+# The cow's lead let go: a soft low blip, falling.
+[let_go]
+wave = "sine"
+frequency = 0.28
+slide = -0.25
+sustain = 0.08
+decay = 0.2
+volume = 0.3
+
+# The crossing's bell, rung each time its lamps change while it warns: a high
+# ding that dies away before the next.
+[bell]
+wave = "sine"
+frequency = 0.62
+sustain = 0.0
+punch = 0.6
+decay = 0.32
+volume = 0.16
+
+# The train held short of something on the track: a two-tone whistle.
+[whistle]
+wave = "square"
+duty = 0.35
+frequency = 0.46
+change_amount = -0.18
+change_speed = 0.5
+attack = 0.06
+sustain = 0.45
+decay = 0.25
+vibrato_depth = 0.04
+vibrato_speed = 0.5
+lowpass = 0.55
+volume = 0.2
+
+# The logger lies down to sleep: a soft tone sinking away.
+[sleep]
+wave = "sine"
+frequency = 0.42
+slide = -0.12
+attack = 0.12
+sustain = 0.2
+decay = 0.5
+volume = 0.22
+
+# A new day begins: a soft chime, stepping up.
+[morning]
+wave = "sine"
+frequency = 0.45
+change_amount = 0.3
+change_speed = 0.55
+attack = 0.05
+sustain = 0.18
+decay = 0.48
+volume = 0.22

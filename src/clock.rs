@@ -1,0 +1,334 @@
+//! Days and nights, and sleep (D10, D29). The clock counts the steps of the day
+//! from morning: day, dusk, night and dawn, then morning again. The light is
+//! the engine's light layer over the world: none by day, a warm evening and the
+//! night's dim blue, and a lantern round the logger, the warehouse's windows,
+//! the engine's lamp and the signals' lamps from dusk to dawn.
+//!
+//! Sleep, from the warehouse's menu from dusk until dawn, fades the world out,
+//! skips to the next morning and does the morning's bookkeeping, then fades
+//! it in. The buttons do nothing while it fades.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{Event, Facing, World, orders, planting, rail};
+
+pub const LANTERN_TAG: &str = "lantern";
+pub const WINDOW_TAG: &str = "window";
+pub const LAMP_TAG: &str = "train_lamp";
+pub const SIGNAL_LAMP_TAG: &str = "signal_lamp";
+
+/// The middles of the warehouse's two windows, from the bottom-left of its
+/// sprite.
+pub const WINDOWS: [Vec2; 2] = [vec2(8.0, -14.0), vec2(40.0, -14.0)];
+
+/// The lantern's height over the logger's feet, at their hand.
+pub const LANTERN_UP: f32 = 6.0;
+
+/// A lit signal lamp's place from the signal's foot: the left lamp or the right.
+pub const SIGNAL_LAMPS: [Vec2; 2] = [vec2(-2.5, -10.5), vec2(2.5, -10.5)];
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClockTuning {
+    /// Seconds of each part of the day, in order from morning.
+    pub day: f32,
+    pub dusk: f32,
+    pub night: f32,
+    pub dawn: f32,
+    /// The light that falls everywhere: halfway through dusk, at night, and
+    /// halfway through dawn. White, by day, changes nothing.
+    pub dusk_ambient: Color,
+    pub night_ambient: Color,
+    pub dawn_ambient: Color,
+    /// The lantern round the logger, the warehouse's windows, the engine's lamp
+    /// and the signals' lamps, each a radius in pixels and a color.
+    pub lantern_radius: f32,
+    pub lantern_color: Color,
+    pub window_radius: f32,
+    pub window_color: Color,
+    pub lamp_radius: f32,
+    pub lamp_color: Color,
+    pub signal_radius: f32,
+    pub signal_color: Color,
+    /// Seconds sleep fades the world out, and then in.
+    pub fade: f32,
+}
+
+impl ClockTuning {
+    fn steps(seconds: f32) -> u32 {
+        (seconds * 60.0).round().max(1.0) as u32
+    }
+
+    /// The steps each part starts on, from morning, and the day's length.
+    pub fn bounds(&self) -> [u32; 4] {
+        let dusk = Self::steps(self.day);
+        let night = dusk + Self::steps(self.dusk);
+        let dawn = night + Self::steps(self.night);
+        [dusk, night, dawn, dawn + Self::steps(self.dawn)]
+    }
+
+    /// Steps from morning to morning.
+    pub fn length(&self) -> u32 {
+        self.bounds()[3]
+    }
+
+    pub fn fade_steps(&self) -> u32 {
+        Self::steps(self.fade)
+    }
+}
+
+/// A part of the day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    Day,
+    Dusk,
+    Night,
+    Dawn,
+}
+
+impl Part {
+    pub fn name(self) -> &'static str {
+        match self {
+            Part::Day => "day",
+            Part::Dusk => "dusk",
+            Part::Night => "night",
+            Part::Dawn => "dawn",
+        }
+    }
+}
+
+/// The clock.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Clock {
+    /// The day's count, from 1.
+    pub day: u32,
+    /// Steps since this morning.
+    pub tick: u32,
+    /// Steps of sleep's fade, out and then in, while the logger sleeps.
+    pub sleep: Option<u32>,
+}
+
+impl Clock {
+    pub fn new() -> Clock {
+        Clock {
+            day: 1,
+            tick: 0,
+            sleep: None,
+        }
+    }
+}
+
+impl Default for Clock {
+    fn default() -> Self {
+        Clock::new()
+    }
+}
+
+/// The part of the day at `tick`, and how far through it, from 0 to 1.
+pub fn part(tuning: &ClockTuning, tick: u32) -> (Part, f32) {
+    let [dusk, night, dawn, end] = tuning.bounds();
+    let (part, from, to) = if tick < dusk {
+        (Part::Day, 0, dusk)
+    } else if tick < night {
+        (Part::Dusk, dusk, night)
+    } else if tick < dawn {
+        (Part::Night, night, dawn)
+    } else {
+        (Part::Dawn, dawn, end)
+    };
+    (part, (tick - from) as f32 / (to - from).max(1) as f32)
+}
+
+/// The part of the day now.
+pub fn now(world: &World) -> Part {
+    part(&world.tuning.clock, world.clock.tick).0
+}
+
+/// The day and, after it, its part, as the menu's title shows them: "Day 2",
+/// "Day 2 dusk".
+pub fn label(world: &World) -> String {
+    match now(world) {
+        Part::Day => format!("Day {}", world.clock.day),
+        part => format!("Day {} {}", world.clock.day, part.name()),
+    }
+}
+
+/// Whether the logger may sleep now: from dusk until dawn, not already asleep.
+pub fn can_sleep(world: &World) -> bool {
+    world.clock.sleep.is_none() && now(world) != Part::Day
+}
+
+/// Goes to sleep where it may: the menu closes and the world fades out.
+/// Returns whether it did.
+pub fn sleep(world: &mut World, events: &mut Vec<Event>) -> bool {
+    if !can_sleep(world) {
+        return false;
+    }
+    world.menu = None;
+    world.clock.sleep = Some(0);
+    events.push(Event::Slept { day: world.clock.day });
+    true
+}
+
+/// Whether the logger is asleep, when the buttons do nothing.
+pub fn asleep(world: &World) -> bool {
+    world.clock.sleep.is_some()
+}
+
+/// One step of the clock, first in the world's step: the day goes on, or the
+/// sleep's fade, which wakes to the morning's bookkeeping halfway.
+pub fn step(world: &mut World, events: &mut Vec<Event>) {
+    let fade = world.tuning.clock.fade_steps();
+    if let Some(sleep) = world.clock.sleep {
+        let sleep = sleep + 1;
+        world.clock.sleep = (sleep < 2 * fade).then_some(sleep);
+        if sleep == fade {
+            morning(world, true, events);
+        }
+        return;
+    }
+    world.clock.tick += 1;
+    if world.clock.tick >= world.tuning.clock.length() {
+        morning(world, false, events);
+    }
+}
+
+/// Morning: the next day begins, and every sapling grows a stage. After sleep,
+/// the bookkeeping: the oldest
+/// unfilled order leaves the board for a new one, the night's train and its
+/// smoke are gone, and the next is due at the first of the day's times.
+pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
+    world.clock.tick = 0;
+    world.clock.day += 1;
+    if slept {
+        orders::rotate(world, events);
+        world.rail.train = None;
+        world.rail.puffs.clear();
+        world.rail.until = world.tuning.rail.first_due();
+    }
+    events.push(Event::Morning {
+        day: world.clock.day,
+        slept,
+    });
+    // Saplings grow every morning, slept or not (D31).
+    planting::grow(world, events);
+}
+
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    let t = t.clamp(0.0, 1.0);
+    let channel = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    Color::rgb(channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b))
+}
+
+fn scale(color: Color, by: f32) -> Color {
+    mix(Color::BLACK, color, by)
+}
+
+/// The light that falls everywhere at `tick`, before sleep's fade: white by day.
+pub fn ambient(tuning: &ClockTuning, tick: u32) -> Color {
+    let (part, t) = part(tuning, tick);
+    let halves = |a: Color, mid: Color, b: Color| {
+        if t < 0.5 { mix(a, mid, t * 2.0) } else { mix(mid, b, t * 2.0 - 1.0) }
+    };
+    match part {
+        Part::Day => Color::WHITE,
+        Part::Dusk => halves(Color::WHITE, tuning.dusk_ambient, tuning.night_ambient),
+        Part::Night => tuning.night_ambient,
+        Part::Dawn => halves(tuning.night_ambient, tuning.dawn_ambient, Color::WHITE),
+    }
+}
+
+/// Whether the lamps are lit at `tick`: from halfway through dusk to halfway
+/// through dawn.
+pub fn lamps_lit(tuning: &ClockTuning, tick: u32) -> bool {
+    match part(tuning, tick) {
+        (Part::Day, _) => false,
+        (Part::Dusk, t) => t >= 0.5,
+        (Part::Night, _) => true,
+        (Part::Dawn, t) => t < 0.5,
+    }
+}
+
+/// How bright the world is through sleep's fade, from 1 down to 0 and back.
+pub fn brightness(world: &World) -> f32 {
+    let fade = world.tuning.clock.fade_steps() as f32;
+    match world.clock.sleep {
+        None => 1.0,
+        Some(sleep) => ((sleep as f32 - fade).abs() / fade).min(1.0),
+    }
+}
+
+/// The light layer over the world, after the smoke and before the hint bar: the
+/// ambient, then the lamps while they are lit. Nothing by day, awake.
+pub fn draw_lights(world: &World, d: &mut DrawList) {
+    let tuning = &world.tuning.clock;
+    let bright = brightness(world);
+    let ambient = scale(ambient(tuning, world.clock.tick), bright);
+    if ambient == Color::WHITE {
+        return;
+    }
+    d.lights(ambient);
+    if !lamps_lit(tuning, world.clock.tick) {
+        return;
+    }
+    let at = world.player.feet() - vec2(0.0, LANTERN_UP);
+    d.light(at, tuning.lantern_radius, scale(tuning.lantern_color, bright))
+        .bands(4)
+        .dither()
+        .tag(LANTERN_TAG, 0);
+    for (index, window) in WINDOWS.iter().enumerate() {
+        d.light(world.warehouse_base() + *window, tuning.window_radius, scale(tuning.window_color, bright))
+            .bands(3)
+            .dither()
+            .tag(WINDOW_TAG, index as u32);
+    }
+    if let Some(train) = &world.rail.train
+        && train.bells == 0
+    {
+        let x = rail::track(&world.map).center().x;
+        let (y, way) = match train.heading {
+            Facing::Up => (train.nose as f32, -std::f32::consts::FRAC_PI_2),
+            _ => (train.nose as f32, std::f32::consts::FRAC_PI_2),
+        };
+        d.light(vec2(x, y), tuning.lamp_radius, scale(tuning.lamp_color, bright))
+            .bands(4)
+            .dither()
+            .cone(way, 0.45)
+            .tag(LAMP_TAG, 0);
+    }
+    for (index, cell) in world.map.spawns_of(rail::SIGNAL_SPAWN).enumerate() {
+        let frame = rail::signal_frame(&world.rail, index);
+        if frame == 0 {
+            continue;
+        }
+        let rect = world.map.cell_rect(cell);
+        let foot = vec2(rect.center().x, rect.bottom() - 1.0);
+        let lamp = foot + SIGNAL_LAMPS[frame as usize - 1];
+        d.light(lamp, tuning.signal_radius, scale(tuning.signal_color, bright))
+            .bands(2)
+            .tag(SIGNAL_LAMP_TAG, index as u32);
+    }
+}
+
+pub fn check(world: &World) -> Result<(), String> {
+    let clock = &world.clock;
+    let tuning = &world.tuning.clock;
+    if clock.day == 0 {
+        return Err("the clock is on day 0; days count from 1".to_string());
+    }
+    if clock.tick >= tuning.length() {
+        return Err(format!("the clock's tick {} is past the day's {}", clock.tick, tuning.length()));
+    }
+    if let Some(sleep) = clock.sleep
+        && sleep >= 2 * tuning.fade_steps()
+    {
+        return Err(format!("sleep's fade is at {sleep}, past its {}", 2 * tuning.fade_steps()));
+    }
+    if clock.sleep.is_some() && world.menu.is_some() {
+        return Err("the menu is open while the logger sleeps".to_string());
+    }
+    Ok(())
+}

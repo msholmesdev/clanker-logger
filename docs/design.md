@@ -15,7 +15,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 ## Pillars
 
 1. **You do it yourself.** Nothing is automated. You drive the truck and steer the tractor into the tree. Progress shows as more wood a trip and more map in reach, not as less to do. **Decided** (D3)
-2. **Nothing fights you.** No physics, no upkeep timers, no failure state. A trunk lands where the preview said, stumps never block, and staying out late is not punished. **Decided** for physics, the preview and stumps (D2, D17, D8); **Proposed** for the rest (D10, D12)
+2. **Nothing fights you.** No physics, no upkeep timers, no failure state. A trunk lands where the preview said, stumps never block, and staying out late is not punished. **Decided** for physics, the preview, stumps and staying out late (D2, D17, D8, D29); **Proposed** for upkeep (D12)
 3. **Reach is the progression.** The good timber is far away. Each upgrade opens ground you could already see. **Proposed** (D15)
 4. **One place, known well.** A single handmade map, with its gates in fixed places: the ford, the broken bridge, the rail line. **Decided** (D4, D6, D7)
 
@@ -39,7 +39,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **Leftovers.** Any piece in stock, offcuts included, sells as scrap from the menu, one at a time, at a low rate: $2 a meter of pine, a fifth of an order's. **Decided** (D26)
 - **Money** is whole dollars, from orders and scrap, spent at the shop. **Decided** (D26)
 - **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*
-- Orders never fail. One you leave unfilled rotates off when the board refreshes in the morning. *Proposed*: there are no mornings until M8, and until then only filling an order changes the board.
+- Orders never fail. The unfilled order that has waited longest rotates off in the bookkeeping of a morning you sleep to, and a new one takes its row. **Decided** (D29)
 
 ## Wood
 
@@ -63,7 +63,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **The sled** takes what you cannot lift, one log at a time: leading the cow, holding `a` at a piece over your limit puts it on the sled, a whole trunk too. With an empty sled you walk at full speed; with a log on it, at half speed, as with a heavy piece in your arms. `b` puts the log down in front of you, where the ghost shows, anywhere, the yard included, to be bucked there, and `a` in the drop zone puts it into stock whole. **Decided** (D27). The cow keeps 16 px of trail behind you and the sled 14 behind it. *Chosen for M6*
 - *Proposed* (D12): the cow takes the ford, when the river is built (M12), and needs no feeding.
 - **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
-- **The passing train.** **Decided** (D28): the line that crosses the homestead carries a train every 3 minutes, the first 30 s after the start, north and south by turns, to look at only. Bells ring at the crossing a few seconds before it comes, and from then until it has passed no one steps onto the track; the train stops short of anyone, the cow or the sled already on it and waits until they are clear. It trails smoke that drifts west over the woods, seen from the yard. Days (M8) will give it a timetable.
+- **The passing train.** **Decided** (D28): the line that crosses the homestead carries a train every 3 minutes, the first 30 s after the start, north and south by turns, to look at only. Bells ring at the crossing a few seconds before it comes, and from then until it has passed no one steps onto the track; the train stops short of anyone, the cow or the sled already on it and waits until they are clear. It trails smoke that drifts west over the woods, seen from the yard. With days (D29) it passes at the same five times each day.
 - **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
 - Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. **Decided** (D2, D27)
 
@@ -110,28 +110,37 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 
 - The ford is there from the start, so you see the far bank's timber before you can haul much of it. Repairing the bridge buys throughput, not access. *Proposed* (D6)
 - A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
-- Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. *Proposed* (D9)
+- Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. **Decided** (D31)
 
 ## Planting
 
-*Proposed* (D9):
+**Decided** (D31), settling D9 for M9:
 
-- Buy saplings and plant them on a hidden grid, one tree a cell. Each sprite is moved a few pixels at random and varies in size and tint, so it reads as a forest, not rows.
-- A taken or too-close cell is refused when you try, shown by a red ghost outline. Nothing is punished later.
-- A sapling grows one stage each morning. One planted early is ready many days later.
+- Buy saplings at the warehouse's shop, 5 to a bundle, and plant them on the hidden tree grid, one tree a cell, in the cell ahead of the logger. Each is moved a few pixels and stretched by a hash of its cell, as the map's pines are, so a planting reads as a forest, not rows.
+- Only grass takes a sapling. A taken or too-close cell is refused when you try, shown by a red ghost outline. A stump does not take its cell: planting clears it. Nothing is punished later.
+- A sapling grows a stage every morning, slept or not: a sprout, a seedling, a sapling, a young pine, and on the 4th morning a full pine to fell. A sapling is solid from the day it is planted.
 
 ## Day and night
 
-*Proposed* (D10, D11):
+**Decided** (D29), settling D10 for M8:
 
-- The light changes through the day. Nothing is lost by staying up.
-- Sleeping, at the warehouse or a cabin, skips to morning and does the day's bookkeeping: saplings grow, the orders board refreshes, the game saves. You want to sleep for tomorrow's board, not because a bar ran out.
-- Night shrinks what you see to a lantern's circle on foot. Headlights for the vehicles are a purchase.
+- A day is 15 minutes from dawn to dawn: about 10 of day, 1 of dusk, 3 of night and 1 of dawn. The light changes through it. Nothing is lost by staying up.
+- Night is dim blue, not black. The logger's lantern lights itself at dusk, about 6 cells round them, and the warehouse's windows glow. Nothing is hidden; work goes on.
+- Sleeping, from a row of the warehouse menu offered from dusk until dawn, skips to the next morning and does the day's bookkeeping: the unfilled order that has waited longest leaves the board and a new one takes its row. You want to sleep for tomorrow's board, not because a bar ran out. Morning comes without sleep too, with no bookkeeping.
+- Saving waits for the engine: the shipped player cannot write a file. When it can, sleep is where the game saves.
+
+*Proposed* (D11):
+
+- Headlights for the vehicles are a purchase.
 - A cabin is a second place to sleep and save, and a small stash for logs near far timber. Where to build it, by the good wood or by the rail line, is the player's call.
 
 ## Look
 
 - Lit from the top left. Buildings, trees, stumps, lying trunks and the logger cast shadows on the ground, down and right, each a shade darker along the ground's colors. **Decided** (D20)
+
+## Sound
+
+- Short sound effects, one for each thing that happens, made by the engine's synthesizer from `assets/sounds.toml`: the axe's chop and its bite at a cut mark, a tree's crash, a trunk's crack in two, a lift, a thud put down or onto the sled, a knock into stock, a coin for an order and a small one for scrap, a flourish for a purchase, a moo when the cow's lead is taken, the crossing's bell as its lamps change, a whistle when the train is held, and soft tones for sleep and morning. Every refusal makes the same low buzz. No music yet, and no sound of walking. **Decided** (D30)
 
 ## Controls
 
@@ -149,7 +158,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 - Stumps, debris or offcuts that block travel. (D8)
 - Workers or vehicles that work without you. (D3)
 - Stamina, hunger, upkeep timers, or a failure state for being far from home. *Proposed* (D10, D12)
-- Growth that quietly stalls because of a choice the player could not see. *Proposed* (D9)
+- Growth that quietly stalls because of a choice the player could not see. **Decided** (D31)
 
 ## Open questions
 
@@ -158,6 +167,6 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 3. Does the tractor also buck, or do you still cut to length by hand after it fells?
 4. Answered (D27): you lead the cow on foot, and it follows your trail.
 5. Map size: how many screens across. (A meter of trunk is 4 px: D19.)
-6. The size of a tree's grid cell: 16 px, two map cells, as M1 builds it. It is easy to change before planting (M9) and hard after.
-7. Sound and music.
+6. Answered (D31): a tree's grid cell is 16 px, two map cells, as M1 built it, and planting (M9) is built on it.
+7. Answered (D30): sound effects for what happens; music is still open.
 8. Answered (D28): bells, then the track is closed, and the train waits for anyone already on it.

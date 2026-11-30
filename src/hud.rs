@@ -1,7 +1,8 @@
 //! The hint bar (D25): one line along the bottom of the screen naming what the
 //! keys do right now, such as "Z chop" or "Z cut  hold Z lift", changing as
 //! the logger moves. Keys are named as the window and the web page read them:
-//! Z for `a` (Space works too), X for `b`, and the arrows. With the warehouse's
+//! Z for `a` (Space works too), X for `b`, and the arrows. With saplings in hand
+//! it says "Z plant 4", or why the cell ahead takes none. With the warehouse's
 //! menu open it names what `a` does on the row picked. It shows whenever
 //! there is something to do, unless the tuning's `hints` is off, and never
 //! covers the world's middle.
@@ -10,6 +11,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
+use crate::planting::{self, Refusal};
 use crate::{Tab, World, bucking, cow, felling, haul, warehouse};
 
 /// The tag of everything the bar draws.
@@ -60,6 +62,9 @@ fn note(text: &str) -> Hint {
 /// What the keys do right now, in the order shown, and that the track is
 /// closed while the logger is held off it (D28).
 pub fn hints(world: &World) -> Vec<Hint> {
+    if crate::clock::asleep(world) {
+        return Vec::new();
+    }
     let mut hints = keys(world);
     if world.menu.is_none() && world.rail.held_back {
         hints.push(note("train passing"));
@@ -77,6 +82,8 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Buy => key("Z", "buy"),
             Offer::Poor(short) => note(&format!("short ${short}")),
             Offer::Owned => note("owned"),
+            Offer::Sleep => key("Z", "sleep"),
+            Offer::NotTired => note("not till dusk"),
             Offer::Nothing if open.tab == Tab::Stock => note("no wood in stock"),
             Offer::Nothing => note("nothing here"),
         }];
@@ -142,6 +149,16 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if menu::can_open(world) {
         hints.push(key("Z", "warehouse"));
+    }
+    if let Some(spot) = planting::spot(world) {
+        hints.push(match spot.refused {
+            None => key("Z", &format!("plant {}", world.saplings)),
+            Some(Refusal::Ground) => note("plant on grass"),
+            Some(Refusal::Taken { .. }) => note("cell taken"),
+            Some(Refusal::TooClose { .. }) => note("too close to plant"),
+            Some(Refusal::Trunk { .. }) => note("wood in the way"),
+            Some(Refusal::Cow) => note("cow in the way"),
+        });
     }
     if let Some(log) = cow::led_load(world) {
         if haul::put_spot(world).is_some_and(|spot| haul::put_blocker(world, &spot).is_none()) {

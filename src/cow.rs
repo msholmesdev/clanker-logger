@@ -363,6 +363,14 @@ pub fn in_the_way(world: &World, cells: &[Cell]) -> Option<Cell> {
     (cells.iter().copied()).find(|&cell| boxes.iter().any(|rect| world.map.cell_rect(cell).overlaps(*rect)))
 }
 
+/// Whether the cow, its sled or the trail it walks is on `cell`: no sapling
+/// goes there, which would stand where the cow must pass (D31).
+pub fn on_cell(world: &World, cell: Cell) -> bool {
+    let Some(cow) = world.cow.as_ref() else { return false };
+    let rect = world.map.cell_rect(cell);
+    in_the_way(world, &[cell]).is_some() || cow.trail.iter().any(|&at| body_at(at).overlaps(rect))
+}
+
 /// The middle of the sled on the ground.
 fn sled_middle(cow: &Cow, tuning: &CowTuning) -> Vec2 {
     cow.sled_rect(tuning).center()

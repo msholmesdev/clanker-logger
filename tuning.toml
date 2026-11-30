@@ -43,6 +43,8 @@ pine_scrap_per_m = 2                    # dollars a meter of pine sells for as s
 cow_price = 500         # the cow and its sled (D27)
 capacity_price = 150    # the bigger warehouse
 capacity_add = 6        # pieces of stock it adds
+saplings_price = 25     # a bundle of pine saplings (D31)
+saplings_bundle = 5     # saplings in a bundle
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)
@@ -64,6 +66,27 @@ smoke_life = 9.0        # seconds a puff lasts
 smoke_drift = 40.0      # pixels a second a puff drifts west
 smoke_rise = 6.0        # pixels a second a puff rises
 smoke_size = 7.0        # the widest a puff grows, in pixels of radius
+
+[clock]
+day = 600.0             # seconds of each part of the day, from morning: 15 minutes in all (D29)
+dusk = 60.0
+night = 180.0
+dawn = 60.0
+dusk_ambient = "#ffc8a0"    # the light everywhere halfway through dusk: a warm evening
+night_ambient = "#5a6eb4"   # at night: dim blue, readable
+dawn_ambient = "#ffd2c8"    # halfway through dawn
+lantern_radius = 48.0   # pixels round the logger: 6 cells
+lantern_color = "#ffc882"
+window_radius = 16.0    # the warehouse's windows
+window_color = "#ffbe6e"
+lamp_radius = 64.0      # the engine's lamp, a cone ahead of it
+lamp_color = "#fff0b4"
+signal_radius = 7.0     # a signal's lit lamp
+signal_color = "#ff5040"
+fade = 1.0              # seconds sleep fades the world out, and then in
+
+[planting]
+grow_mornings = 4       # mornings from planting to a pine to fell, a stage each (D31)
 
 [hud]
 hints = true            # the bar along the bottom naming what the keys do now (D25)

@@ -11,6 +11,9 @@ kind water solid
 # Under each standing tree's trunk (A101). Its tile is nothing, so the grass, the
 # lowest ground, shows through, and the tree's sprite is drawn over it.
 kind trunk solid
+# Under each sapling (D31), solid from the day it is planted, so nothing is on
+# its cell when it grows into a pine; like a trunk, its tile is nothing.
+kind sapling solid
 
 # Ground from the lowest up. Grass lies under the whole map, the trunks too.
 # Where two kinds meet, every kind ranked between them may show along the edge,
@@ -25,6 +28,7 @@ ground rail op cells 4
 ground water rs noise 12 edge 2 8
 
 tile trunk .
+tile sapling .
 
 scatter grass tuft 45 spacing 6 clump 20
 scatter grass flower 25 spacing 14 clump 40
@@ -51,6 +55,8 @@ legend | = rail
 legend = = rail
 legend ~ = water
 legend t = trunk + pine
+# No sapling at the start; the game plants them (D31).
+legend y = sapling
 .tt...t..t.tt...t.....t..,,.....t.t....t.t.......t..t..........t...t......t.::||::.t......t....t..t.
 ....t.........t...t.t....,,..t.t.....t....t.t..t...t...t.t.tt..........t....::||::.....tt...t.......
 .t......t...t..t.........,,.........t..t...t........t.t..t..t.t.t...........::||::..t..t.t.....t.t..

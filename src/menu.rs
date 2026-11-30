@@ -1,9 +1,9 @@
 //! The warehouse's menu (D5, D26), worked with the buttons alone. In the drop
 //! zone with empty hands and nothing at hand, `a` opens it and the logger stands
-//! still. It has three tabs, which left and right turn through: the orders
-//! board, the stock by kind, and the shop. Up and down pick a row, and `a` acts
-//! on it: fills the order, sells one piece of that kind as scrap, or buys the
-//! item. `b` closes it. What `a` would do is `offer`, which the hint bar names.
+//! still. It has four tabs, which left and right turn through: the orders
+//! board, the stock by kind, the shop, and sleep (D29). Up and down pick a row,
+//! and `a` acts on it: fills the order, sells one piece of that kind as scrap,
+//! buys the item, or sleeps till morning. `b` closes it. What `a` would do is `offer`, which the hint bar names.
 //!
 //! It is drawn in screen space, a panel of ink over the world, as rows of text
 //! `rows` lays out, so a test reads the same rows the frame draws.
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
 use crate::shop::Item;
-use crate::{Event, World, felling, orders, shop, warehouse};
+use crate::{Event, World, clock, felling, orders, shop, warehouse};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -44,11 +44,12 @@ pub enum Tab {
     Orders,
     Stock,
     Shop,
+    Sleep,
 }
 
 impl Tab {
     /// The tabs from left to right.
-    pub const ALL: [Tab; 3] = [Tab::Orders, Tab::Stock, Tab::Shop];
+    pub const ALL: [Tab; 4] = [Tab::Orders, Tab::Stock, Tab::Shop, Tab::Sleep];
 
     /// The tab `way` to the right of this one, round the ends.
     pub fn turned(self, way: i32) -> Tab {
@@ -82,6 +83,10 @@ pub enum Offer {
     Poor(u32),
     /// The item is owned already.
     Owned,
+    /// Sleep till morning.
+    Sleep,
+    /// It is day: no sleep till dusk.
+    NotTired,
     /// The tab has no rows.
     Nothing,
 }
@@ -92,6 +97,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
         Tab::Orders => world.orders.len() as u32,
         Tab::Stock => orders::kinds(&world.stock).len() as u32,
         Tab::Shop => Item::ALL.len() as u32,
+        Tab::Sleep => 1,
     }
 }
 
@@ -119,6 +125,8 @@ pub fn offer(world: &World) -> Offer {
             },
             None => Offer::Nothing,
         },
+        Tab::Sleep if clock::can_sleep(world) => Offer::Sleep,
+        Tab::Sleep => Offer::NotTired,
     }
 }
 
@@ -191,6 +199,12 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                     shop::buy(world, item, events);
                 }
             }
+            Tab::Sleep => {
+                // Asleep, the menu is shut.
+                if clock::sleep(world, events) {
+                    return;
+                }
+            }
         }
         menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
     }
@@ -261,6 +275,8 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 vec![part(2, item.name(&world.tuning.shop), TEXT_COLOR), cost]
             })
             .collect(),
+        Tab::Sleep if clock::can_sleep(world) => vec![vec![part(2, "Sleep till morning", TEXT_COLOR)]],
+        Tab::Sleep => vec![vec![part(2, "Sleep after dusk", DIM_COLOR)]],
     };
     if !rows.is_empty() {
         return rows;
@@ -269,15 +285,18 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
         Tab::Orders => "No orders.",
         Tab::Stock => "No wood in stock.",
         Tab::Shop => "Nothing for sale.",
+        Tab::Sleep => "",
     };
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
 
-/// The title's runs: the name, and the money at the right edge.
+/// The title's runs: the name, the day and its part, and the money at the
+/// right edge.
 pub fn title(world: &World) -> Vec<Part> {
     let money = format!("${}", world.money);
     vec![
         part(0, "WAREHOUSE", TEXT_COLOR),
+        part(11, clock::label(world), DIM_COLOR),
         part(COLUMNS.saturating_sub(money.len()), money, KEY_COLOR),
     ]
 }
@@ -289,8 +308,9 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
     let stock = format!("Stock {}/{}", world.stock.len(), warehouse::capacity(world));
     vec![
         part(0, "Orders", color(Tab::Orders)),
-        part(9, stock, color(Tab::Stock)),
-        part(23, "Shop", color(Tab::Shop)),
+        part(8, stock, color(Tab::Stock)),
+        part(21, "Shop", color(Tab::Shop)),
+        part(27, "Sleep", color(Tab::Sleep)),
     ]
 }
 

@@ -107,11 +107,11 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
     }
     // Right through the tabs and round, each from its first row.
     press(&mut world, DOWN);
-    for tab in [Tab::Stock, Tab::Shop, Tab::Orders] {
+    for tab in [Tab::Stock, Tab::Shop, Tab::Sleep, Tab::Orders] {
         press(&mut world, RIGHT);
         assert_eq!(menu(&world), (tab, 0));
     }
-    for tab in [Tab::Shop, Tab::Stock, Tab::Orders] {
+    for tab in [Tab::Sleep, Tab::Shop, Tab::Stock, Tab::Orders] {
         press(&mut world, LEFT);
         assert_eq!(menu(&world), (tab, 0));
     }
@@ -196,8 +196,8 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
 #[test]
 fn the_menu_reads_as_its_title_tabs_and_rows() {
     let mut world = open();
-    let title = format!("{:<30}{}", "WAREHOUSE", "$0");
-    let tabs = format!("{:<9}{:<14}{}", "Orders", "Stock 4/12", "Shop");
+    let title = format!("{:<11}{:<19}{}", "WAREHOUSE", "Day 1", "$0");
+    let tabs = format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/12", "Shop", "Sleep");
     let row = |mark: &str, wood: &str, pay: &str, have: &str| format!("{mark:<2}{wood:<15}{pay:<6}{have}");
     assert_eq!(
         lines(&world),
@@ -227,9 +227,10 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
         [
             format!("{:<2}{:<22}{}", "", "Cow and sled", "$500"),
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
+            format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
         ]
     );
-    assert_eq!(lines(&world)[1], format!("{:<9}{:<14}{}", "Orders", "Stock 4/18", "Shop"));
+    assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));
     // An empty stock says so.
     world.stock.clear();
     press(&mut world, LEFT);

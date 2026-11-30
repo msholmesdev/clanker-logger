@@ -225,3 +225,55 @@ Chosen while building it, not asked:
 - Starts `train_due` (the logger on the road four cells west of the rails, a train south due in a second), `on_track` (that, standing on the rails at the crossing) and `cow_on_track` (that, leading the cow, which stands on the rails behind them).
 
 Turned down: a train that just waits, with no warning, which lets the logger hold it for ever with nothing to say the track is closing; a train drawn over whatever is on the track; one that nudges people off it; a train every 90 s or every 6 minutes; moving the line into the view from the yard, which reshapes the clearing.
+
+## D29. Days of 15 minutes, a dim blue night with a lantern, and sleep from the menu
+
+**Decided** (2026-11-30, before M8), the designer's answers to four questions. It settles D10 for M8.
+
+- **The day.** 15 minutes from dawn to dawn: about 10 of day, 1 of dusk, 3 of night and 1 of dawn. A train passes every 3 minutes, five a day, at the same times each day.
+- **Night.** Dim blue, not black: the world stays readable, darker and bluer. The logger's lantern lights itself at dusk, about 6 cells round them, and the warehouse's windows glow. Nothing is hidden at night; it is a mood, and work goes on.
+- **Sleep.** A row in the warehouse's menu, offered from dusk until dawn, skips to the next morning. That morning's bookkeeping takes the unfilled order that has waited longest off the board and a new one takes its row. Sleep is an offer: morning comes without it, with no bookkeeping.
+- **Saving.** Left out. The shipped player writes no file, so the game cannot save until the engine can; when it can, sleep is where it saves. `cargo play --resume` covers development.
+
+Chosen while building it, not asked:
+
+- The clock is steps of the day, from morning: day, dusk, night, dawn, then morning again and the day's count goes up. The game starts on the morning of day 1.
+- The light is the engine's light layer over the world, under the hint bar and the menu. By day there is none. Through dusk the ambient goes from white through a warm evening to the night's blue, and through dawn back again, a step at a time. The lantern is a warm light of 4 bands, dithered, 48 px round the logger, lit from halfway through dusk to halfway through dawn; the warehouse's two windows and the engine's lamp, a cone ahead of it, are lit then too, and a signal's lamp glows red when it is lit.
+- The menu has a fourth tab, Sleep, with one row: "Sleep till morning" from dusk until dawn, and dimmed "Sleep after dusk" by day, when `a` does nothing and the hint bar says "not till dusk". The menu's title shows the day and the part of it, "Day 2 dusk".
+- Sleeping closes the menu and fades the world out over a second, during which the buttons do nothing; the morning's bookkeeping runs, and the world fades in over a second. A train out on the line, and its smoke, are gone by morning, and the next train is due at the first of the day's times.
+- The oldest unfilled order is the one with the lowest id. Its replacement is drawn as a filled order's is: from the `Rng`, of a length no other order on the board asks for.
+
+Turned down: a day of 10 or 24 minutes; a night nearly black outside the lantern, which hides the work; a night of color alone with no lantern; sleep at any hour with a whole new board each morning; a bed in the yard; holding M8 until the engine can save.
+
+## D30. Sound effects, one for each thing that happens, and no music yet
+
+**Decided** (2026-11-30, after M8), at the designer's ask: "add sounds". It answers Open question 7 for sound effects; music stays open.
+
+Chosen while building it, not asked:
+
+- Sounds follow events, as the engine plays them (`Game::sound`), so the game's step is unchanged and a test of an event covers its sound. The names live in `src/sound.rs`, the sounds in `assets/sounds.toml`, each set by hand from sfxr's fields rather than a preset's draw, so each is a material: noise for wood, low and dull for the axe, lower and long for a falling tree, sharp for a crack; square for coins and the buzz; sine for the bell and the day's tones; a saw through a low-pass for the moo.
+- Every refusal (a blocked fall, too heavy, nowhere to put down, stock full, an order short, too dear) is one low buzz, so a refusal is known by ear.
+- The crossing's bell rings each time its lamps change while it warns (a new `Bell` event, about three times a second for the 5 s, 15 rings), not the whole time the train is out, so a logger holding the train on the rails is not rung at. Each ring dies away in 0.23 s, before the next.
+- The train leaving and the order rotated off in the night are silent: the first comes as the train runs off the map, the second under the morning's chime.
+- Every sound is under a second and peaks under 0.95, so none clips, and all of them can overlap.
+
+Turned down for now: music, which the engine plays only as one-shot sounds; footsteps, which would be an event each step; a sound for moving through the menu, which has no event; a train's rumble, which would need a sound that follows the train.
+
+## D31. Saplings by the bundle, planted ahead of the logger, a full pine in 4 mornings
+
+**Decided** (2026-11-30, before M9), the designer's answers to three questions. It settles D9 for M9.
+
+- **Saplings.** The shop sells them by the bundle, 5 for $25, as often as there is money. The count in hand shows in the hint bar, and `a` plants one ahead of the logger.
+- **Growth.** 4 stages over 4 mornings: planted, a sprout; then a seedling, a sapling, a young pine; and on the 4th morning a full pine to fell, about an hour of play.
+- **When.** Every morning, slept or not. Staying up costs nothing (D29); growth is not sleep's bookkeeping.
+
+Chosen while building it, not asked:
+
+- A sapling's trunk is in the map cell just ahead of the logger's feet, the first that their feet do not overlap, and its tree cell is the one that holds it. Its look, the nudge, flip and stretch it will have as a pine, comes from a hash of that cell, as the map's pines' do.
+- Only grass takes a sapling. A cell is refused, with the ghost red and the same buzz as every refusal, when it is not grass, when its tree cell already holds a tree or sapling, when one of the 8 cells round it holds a standing trunk or sapling (too close), when a felled trunk or piece lies on it, or when the cow, its sled or its trail is on it.
+- A stump does not take its tree cell: planting there clears it, so a felled clearing can be replanted without a grinder (D8).
+- A sapling is solid from the day it is planted, a cell of the solid kind `sapling` that draws nothing under its sprite, so nothing is on it when it grows into a pine, and no tree falls on it.
+- With saplings in hand and nothing else for `a` to do, the ghost shows on the cell ahead, cream or red, as the felling ghost does; with none, nothing shows.
+- Planting is instant: no swing and no wait.
+
+Turned down: saplings one at a time, or free; 3 or 7 mornings; growth only after sleep; refusing stumps' cells; saplings that are not solid until grown, which could grow under the logger or a trunk.

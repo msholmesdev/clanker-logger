@@ -1,33 +1,37 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M6 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M9 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
 //! down with the axe, the way they face, onto the cells a ghost shows; at a
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
 //! shop. The shop's cow, led, follows their trail with a sled that takes a
-//! whole trunk.
+//! whole trunk, and its saplings, planted, grow each morning into pines.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
 //! `trees`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `shop`, `menu`, `camera`, `hud` (the hint bar), and `scenarios`, the starts that
+//! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! (the hint bar), and `scenarios`, the starts that
 //! tests and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
 pub mod bucking;
 pub mod camera;
+pub mod clock;
 pub mod cow;
 pub mod felling;
 pub mod haul;
 pub mod hud;
 pub mod menu;
 pub mod orders;
+pub mod planting;
 pub mod player;
 pub mod rail;
 pub mod scenarios;
 pub mod shop;
 pub mod smoke;
+pub mod sound;
 pub mod trees;
 pub mod warehouse;
 pub mod wood;
@@ -36,12 +40,14 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 pub use bucking::{BuckingTuning, Cut};
+pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
 pub use felling::FellingTuning;
 pub use haul::HaulTuning;
 pub use hud::HudTuning;
 pub use menu::{Menu, Tab};
 pub use orders::{Order, OrdersTuning};
+pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
 pub use player::{Facing, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
@@ -81,6 +87,8 @@ pub struct Tuning {
     pub shop: ShopTuning,
     pub cow: CowTuning,
     pub rail: RailTuning,
+    pub clock: ClockTuning,
+    pub planting: PlantingTuning,
     pub hud: HudTuning,
 }
 
@@ -150,10 +158,26 @@ pub enum Event {
     Loaded { trunk: u32, kg: u32 },
     /// A train running `heading` is due: the signals flash and the track closes.
     TrainDue { heading: Facing },
+    /// The crossing's lamps changed while it warns of a train: the bell rings.
+    Bell,
     /// The train stopped short of something on the track.
     TrainHeld,
     /// The train running `heading` has left the map, and the track is open.
     TrainPassed { heading: Facing },
+    /// The logger went to sleep on day `day`.
+    Slept { day: u32 },
+    /// Day `day` began, after sleep or not.
+    Morning { day: u32, slept: bool },
+    /// Order `order`, the one that had waited longest, left the board in the
+    /// morning's bookkeeping.
+    OrderRotated { order: u32 },
+    /// Sapling `sapling` was planted in `cell`, leaving `left` in hand.
+    Planted { sapling: u32, cell: Cell, left: u32 },
+    /// `cell` takes no sapling, `why`, and none was planted.
+    PlantRefused { cell: Cell, why: planting::Refusal },
+    /// Sapling `tree` grew into a standing tree, with the same id, in the
+    /// morning.
+    TreeGrown { tree: u32 },
 }
 
 /// The whole state of the game.
@@ -171,6 +195,11 @@ pub struct World {
     pub trees: Vec<Tree>,
     /// The stumps of felled trees, in the order they fell.
     pub stumps: Vec<Stump>,
+    /// The saplings planted and growing, in the order they were planted, each
+    /// owning one cell of the tree grid as a tree does.
+    pub planted: Vec<Sapling>,
+    /// Saplings bought and not yet planted.
+    pub saplings: u32,
     /// The felled trunks and the pieces bucked from them, lying on the ground:
     /// in the order the trees fell, each trunk's pieces in order along it.
     pub trunks: Vec<Trunk>,
@@ -195,6 +224,8 @@ pub struct World {
     pub cow: Option<Cow>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
+    /// The day's count, the step of the day, and sleep.
+    pub clock: Clock,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -235,6 +266,7 @@ pub fn map_rect(map: &Map) -> Rect {
 enum Thing {
     Warehouse,
     Stump(usize),
+    Sapling(usize),
     Tree(usize),
     Cow,
     Player,
@@ -273,6 +305,10 @@ impl Game for World {
             name: "homestead.map",
             bytes: include_bytes!("../assets/homestead.map"),
         },
+        AssetFile {
+            name: "sounds.toml",
+            bytes: include_bytes!("../assets/sounds.toml"),
+        },
     ];
 
     type Tuning = Tuning;
@@ -297,6 +333,8 @@ impl Game for World {
             player,
             trees,
             stumps: Vec::new(),
+            planted: Vec::new(),
+            saplings: 0,
             trunks: Vec::new(),
             cut: None,
             press: None,
@@ -308,6 +346,7 @@ impl Game for World {
             menu: None,
             cow: None,
             rail,
+            clock: Clock::new(),
             warehouse,
             prev_input: Input::NONE,
         };
@@ -320,6 +359,12 @@ impl Game for World {
     }
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
+        // Asleep, the buttons do nothing; the last step's buttons are still the
+        // ones held, so a button held through sleep is not pressed anew after it.
+        let held = *input;
+        let asleep = clock::asleep(self);
+        let input = if asleep { &Input::NONE } else { input };
+        clock::step(self, events);
         trees::step(&mut self.trees);
         orders::top_up(self);
         let busy = if self.menu.is_some() {
@@ -335,6 +380,7 @@ impl Game for World {
                 || haul::step(self, input, events)
                 || cow::press(self, input, events)
                 || menu::open(self, input)
+                || planting::press(self, input, events)
         };
         self.rail.held_back = false;
         if !busy {
@@ -344,9 +390,12 @@ impl Game for World {
             self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
         cow::step(self);
-        rail::step(self, events);
+        // The line keeps to the clock, which stands still through sleep's fade.
+        if !asleep {
+            rail::step(self, events);
+        }
         self.camera = camera::follow(self.player.feet(), &self.map);
-        self.prev_input = *input;
+        self.prev_input = held;
     }
 
     fn draw(&self, d: &mut DrawList) {
@@ -362,6 +411,7 @@ impl Game for World {
             .blend(Blend::Darker)
             .tag(WAREHOUSE_SHADOW_TAG, 0);
         trees::draw_shadows(&self.trees, &self.stumps, &self.map, view, d);
+        planting::draw_shadows(self, view, d);
         wood::draw_shadows(&self.trunks, &self.map, view, d);
         cow::draw_shadow(self, d);
         rail::draw_shadows(self, view, d);
@@ -371,6 +421,7 @@ impl Game for World {
         cow::draw_ground(self, d);
         felling::draw_ground(self, d);
         haul::draw_ground(self, d);
+        planting::draw_ground(self, d);
 
         let mut things: Vec<(i32, Thing)> = Vec::new();
         things.push((self.warehouse_base().y as i32, Thing::Warehouse));
@@ -384,6 +435,12 @@ impl Game for World {
             let root = trees::stump_root(&self.map, stump);
             if trees::may_show(root, view) {
                 things.push((root.y as i32, Thing::Stump(index)));
+            }
+        }
+        for (index, young) in self.planted.iter().enumerate() {
+            let root = planting::root(&self.map, young);
+            if trees::may_show(root, view) {
+                things.push((root.y as i32, Thing::Sapling(index)));
             }
         }
         if let Some(cow) = &self.cow {
@@ -422,6 +479,7 @@ impl Game for World {
                     d.sprite("warehouse", self.warehouse_base()).tag(WAREHOUSE_TAG, 0);
                 }
                 Thing::Stump(index) => trees::draw_stump(&self.stumps[index], &self.map, d),
+                Thing::Sapling(index) => planting::draw(&self.planted[index], &self.map, d),
                 Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
                 Thing::Cow => cow::draw(self, d),
                 Thing::Rail(index) => rail::draw_one(self, index, d),
@@ -440,7 +498,9 @@ impl Game for World {
         felling::draw(self, d);
         bucking::draw(self, d);
         haul::draw(self, d);
+        planting::draw_ghost(self, d);
         smoke::draw(self, d);
+        clock::draw_lights(self, d);
 
         player::draw_debug(&self.player, d);
         felling::draw_debug(&self.player, d);
@@ -460,6 +520,7 @@ impl Game for World {
         player::check(&self.player, &self.map)?;
         trees::check(&self.trees, &self.map)?;
         trees::check_stumps(&self.stumps, &self.map)?;
+        planting::check(self)?;
         wood::check(&self.trunks, &self.map)?;
         felling::check(self)?;
         bucking::check(self)?;
@@ -470,6 +531,11 @@ impl Game for World {
         menu::check(self)?;
         cow::check(self)?;
         rail::check(self)?;
+        clock::check(self)?;
         camera::check(self.camera, &self.map)
+    }
+
+    fn sound(event: &Event) -> Option<&'static str> {
+        sound::of(event)
     }
 }

@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, bucking, cow, felling, haul,
-    map_rect, rail, warehouse, wood,
+    map_rect, planting, rail, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 19] = [
+pub const STARTS: [&str; 24] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -30,6 +30,11 @@ pub const STARTS: [&str; 19] = [
     "train_due",
     "on_track",
     "cow_on_track",
+    "evening",
+    "night",
+    "night_train",
+    "planting",
+    "grove",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -210,11 +215,93 @@ pub fn build(world: &mut World, name: &str) {
             cow::arrive(world);
             lead_behind(world);
         }
+        // `at_warehouse` as dusk begins: the menu's sleep is offered.
+        "evening" => {
+            build(world, "at_warehouse");
+            world.clock.tick = world.tuning.clock.bounds()[0];
+        }
+        // The clearing in the middle of the night, the lantern lit.
+        "night" => {
+            let [_, night, dawn, _] = world.tuning.clock.bounds();
+            world.clock.tick = (night + dawn) / 2;
+        }
+        // `train_due` in the middle of the night: the engine's lamp and the
+        // signals' lamps.
+        "night_train" => {
+            build(world, "train_due");
+            build(world, "night");
+        }
+        // On grass in the clearing with a bundle of saplings, facing up at a
+        // cell that takes one, where the pine it grows into could fall north.
+        "planting" => {
+            world.saplings = world.tuning.shop.saplings_bundle;
+            world.player = plant_spot(world, Facing::Up).expect("a spot to plant");
+        }
+        // That, with a row of four saplings planted east of the cell ahead,
+        // every other cell, one at each stage, the youngest nearest.
+        "grove" => {
+            build(world, "planting");
+            let ahead = planting::ahead(&world.player, &world.map).expect("the cell ahead");
+            for stage in 0..GROVE {
+                let cell = Cell::new(ahead.col + 2 * (stage + 1), ahead.row);
+                assert!(planting::refusal(world, cell).is_none(), "the grove's cell {cell} takes no sapling");
+                planting::plant(world, cell, &mut Vec::new());
+                world.saplings += 1;
+                if let Some(young) = world.planted.last_mut() {
+                    young.stage = stage.min(world.tuning.planting.grow_mornings.saturating_sub(1));
+                }
+            }
+        }
         other => panic!(
             "no start `{other}`; the starts are {}",
             STARTS.join(", ")
         ),
     }
+}
+
+/// The saplings `grove` plants, one at each stage.
+pub const GROVE: u32 = 4;
+
+/// The logger standing on a cell nearest the map's start, facing `toward` at
+/// the cell ahead of them, which takes a sapling, in the open, where a pine
+/// grown there could fall `toward`; and, for `grove`, with the four cells every
+/// other one east of it taking saplings too. Ties go to reading order.
+pub fn plant_spot(world: &World, toward: Facing) -> Option<Player> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    let mut cells: Vec<Cell> = (0..world.map.height())
+        .flat_map(|row| (0..world.map.width()).map(move |col| Cell::new(col, row)))
+        .collect();
+    cells.sort_by_key(|&cell| (distance(cell), cell.row, cell.col));
+    let mut trial = world.clone();
+    trial.saplings = trial.saplings.max(1);
+    cells.into_iter().find_map(|cell| {
+        let mut player = Player::on_cell(&world.map, cell);
+        player.facing = toward;
+        if !can_stand(world, &player) || !in_the_open(world, &player, Cell::new(u32::MAX, u32::MAX)) {
+            return None;
+        }
+        trial.player = player.clone();
+        let spot = planting::spot(&trial).filter(|spot| spot.refused.is_none())?;
+        let tree = crate::Tree {
+            id: 0,
+            species: Species::Pine,
+            trunk: spot.cell,
+            look: crate::Look::of(spot.cell),
+            chops: 0,
+            shake: 0,
+        };
+        let fall = felling::preview(&tree, toward, &world.map, &world.trunks, &player);
+        let row = (0..GROVE).all(|k| {
+            let at = Cell::new(spot.cell.col + 2 * (k + 1), spot.cell.row);
+            at.col < world.map.width() && planting::refusal(world, at).is_none()
+        });
+        (fall.blocked.is_none() && row).then_some(player)
+    })
 }
 
 /// Steps until the train of `train_due` and `on_track` is due.

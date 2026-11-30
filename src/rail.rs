@@ -258,6 +258,10 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     train.age += 1;
     if train.bells > 0 {
         train.bells -= 1;
+        // The bell rings as the lamps change; `TrainDue` rang the first.
+        if train.bells > 0 && train.age.is_multiple_of(FLASH_STEPS) {
+            events.push(Event::Bell);
+        }
         return;
     }
     let south = train.heading == Facing::Down;
