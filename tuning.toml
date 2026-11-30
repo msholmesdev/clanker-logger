@@ -1,5 +1,5 @@
 # Where the game starts: a start of src/scenarios.rs, such as clearing, ready_to_fell or by_trunk.
-start = "clearing"
+start = "cow_owned"
 # The clear color, seen only past the map's edge.
 bg_color = "#202838"
 
@@ -40,9 +40,14 @@ pine_pay_per_m = 10                     # dollars an order pays for a meter of p
 pine_scrap_per_m = 2                    # dollars a meter of pine sells for as scrap
 
 [shop]
-cow_price = 500         # the cow and its sled (it does nothing until M6)
+cow_price = 500         # the cow and its sled (D27)
 capacity_price = 150    # the bigger warehouse
 capacity_add = 6        # pieces of stock it adds
+
+[cow]
+gap = 16                # pixels of trail between the logger's feet and the cow's (D27)
+sled_gap = 14           # pixels of trail from the cow's feet back to the middle of the sled
+walk_frame_steps = 10   # steps each frame of the cow's walk shows
 
 [hud]
 hints = true            # the bar along the bottom naming what the keys do now (D25)

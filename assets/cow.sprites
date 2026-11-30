@@ -1,0 +1,111 @@
+# The cow and its sled (D27). The cow is cream with ink patches, lit from the
+# top left as every figure is.
+
+# From the side, facing right, 16 by 11, its origin between its feet: standing,
+# then a stride. The game flips it to face left.
+sprite cow_side
+origin 8 11
+shade topleft
+outline ramp k
+
+part side_body
+.............q.q
+............wwww
+.wwkkwwwwwwwwwkw
+wwkkkkwwwwkwwwzz
+kwwkkwwwwkkkww..
+kwwwwwwwwwkkww..
+.wwwwkwwwwwwww..
+.wwwwwwwwwwww...
+
+part side_stand
+.ww.zz....ww....
+.ww.......ww....
+.kk.......kk....
+
+part side_stride
+.ww.zz....ww....
+ww.w.....ww.w...
+k..k.....k..k...
+
+pose side_stand 0 8 side_body 0 0
+pose side_stride 0 8 side_body 0 0
+
+# From the front and from behind, 10 by 12, its origin between its feet: facing
+# down standing and stepping, then facing up.
+sprite cow_front
+origin 5 12
+shade topleft
+outline ramp k
+
+part front_body
+q........q
+.qwwwwwwq.
+zwwwwwwwwz
+.wkwwwwkw.
+.wwwwwwww.
+kwwzzzzwwk
+wwwzkkzwww
+wkwwzzwwww
+wwwwwwwkww
+
+part back_body
+.q......q.
+.wwwwwwww.
+zwwwwwwwwz
+wwwkkwwwww
+wwkkkkwwww
+wwwkkwwwkw
+wwwwwwwkkw
+wwwwkwwwww
+wwwwkwwwww
+
+part front_stand
+.ww....ww.
+.ww....ww.
+.kk....kk.
+
+part front_step
+.ww....ww.
+.kk....ww.
+.......kk.
+
+pose front_stand 0 9 front_body 0 0
+pose front_step 0 9 front_body 0 0
+pose front_stand 0 9 back_body 0 0
+pose front_step 0 9 back_body 0 0
+
+# The cow's shadow, drawn darker over the ground (A100): under it from the
+# side, then from the front or behind. Its origin is between the cow's feet.
+sprite cow_shadow
+origin 7 1
+..kkkkkkkkkkkkkk
+.kkkkkkkkkkkkkkk
+..kkkkkkkkkkkkk.
+
+....kkkkkkkkk...
+...kkkkkkkkkk...
+....kkkkkkkk....
+
+# The sled, flat on the ground, 8 by 8, its origin its middle: two runners and
+# the bars across them, pointing right, then pointing down. A log lies along it
+# and leaves the runners showing.
+sprite sled
+origin 4 4
+jjjjjjjj
+.h..h...
+.h..h...
+.h..h...
+.h..h...
+.h..h...
+.h..h...
+iiiiiiii
+
+j......i
+jhhhhhhi
+j......i
+j......i
+jhhhhhhi
+j......i
+j......i
+j......i

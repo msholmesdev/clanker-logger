@@ -5,7 +5,8 @@
 //!
 //! The ghost is the trunk's box on the ground, shown whenever a tree is in reach.
 //! It is red when the fall is blocked: by a cell off the map, a solid cell (a
-//! standing tree, a building, water), the rail line, another trunk or the logger.
+//! standing tree, a building, water), the rail line, another trunk, the logger,
+//! or the cow and its sled.
 //! Then the last chop is refused; the chops before it still land.
 
 use engine::prelude::*;
@@ -53,6 +54,8 @@ pub enum Blocker {
     Trunk { cell: Cell, trunk: u32 },
     /// The logger's own body.
     Logger { cell: Cell },
+    /// The cow or its sled.
+    Cow { cell: Cell },
 }
 
 /// Where a tree would fall one way: the box the trunk would lie in, its cells,
@@ -153,11 +156,20 @@ pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
     trees.iter().position(|tree| tree.trunk == cell)
 }
 
+/// Where `tree` would fall `toward` in `world`: its `preview`, which the cow
+/// and its sled block too.
+pub fn fall(world: &World, tree: &Tree, toward: Facing) -> Preview {
+    let mut fall = preview(tree, toward, &world.map, &world.trunks, &world.player);
+    if fall.blocked.is_none() {
+        fall.blocked = crate::cow::in_the_way(world, &fall.cells).map(|cell| Blocker::Cow { cell });
+    }
+    fall
+}
+
 /// The preview of the tree in reach, the way the logger faces.
 pub fn ghost(world: &World) -> Option<Preview> {
     let index = target(&world.player, &world.map, &world.trees)?;
-    let tree = &world.trees[index];
-    Some(preview(tree, world.player.facing, &world.map, &world.trunks, &world.player))
+    Some(fall(world, &world.trees[index], world.player.facing))
 }
 
 /// One step of felling: the swing under way goes on, its chop lands on its
@@ -186,14 +198,11 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         return false;
     };
     let tree = &world.trees[index];
-    if tree.chops + 1 >= tuning.chops {
-        let fall = preview(tree, world.player.facing, &world.map, &world.trunks, &world.player);
-        if fall.blocked.is_some() {
-            if input.newly_pressed(&world.prev_input).a {
-                events.push(Event::FellRefused { tree: tree.id, toward: world.player.facing });
-            }
-            return false;
+    if tree.chops + 1 >= tuning.chops && fall(world, tree, world.player.facing).blocked.is_some() {
+        if input.newly_pressed(&world.prev_input).a {
+            events.push(Event::FellRefused { tree: tree.id, toward: world.player.facing });
         }
+        return false;
     }
     world.player.chop = Some(Chop {
         at: Aim::Tree(tree.id),
@@ -213,12 +222,9 @@ fn strike(world: &mut World, id: u32, tuning: &FellingTuning, events: &mut Vec<E
     };
     let toward = world.player.facing;
     let tree = &world.trees[index];
-    if tree.chops + 1 >= tuning.chops {
-        let fall = preview(tree, toward, &world.map, &world.trunks, &world.player);
-        if fall.blocked.is_some() {
-            events.push(Event::FellRefused { tree: id, toward });
-            return;
-        }
+    if tree.chops + 1 >= tuning.chops && fall(world, tree, toward).blocked.is_some() {
+        events.push(Event::FellRefused { tree: id, toward });
+        return;
     }
     let tree = &mut world.trees[index];
     tree.chops += 1;

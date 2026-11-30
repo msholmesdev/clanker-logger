@@ -79,6 +79,8 @@ Turned down: needing to sleep, or a stamina bar. It is a timer that punishes you
 
 **Proposed.** The cow is slow, but it goes where vehicles cannot: the dense woods and the ford.
 
+Settled in part by D27 (2026-11-29): it is slow only with a log on its sled, and it goes through the dense woods because it follows your trail and collides with nothing. The ford waits for the river (M12) and stays *Proposed*, as does that it needs no feeding.
+
 Turned down: a cow that needs feeding. It is a stamina bar by another name, the same upkeep D10 turns down.
 
 ## D13. Every tool keeps a use
@@ -182,3 +184,23 @@ Chosen while building it, not asked:
 - The hint bar names what `a` does on the row picked, or why it does nothing: "need 2 more", "short $380", "owned".
 
 Turned down: no scrap in M5; a hand-written list of orders in a fixed sequence, and a board that runs dry until M8; orders filled piece by piece with their progress kept on the board; a shop of the cow alone.
+
+## D27. The cow is led, follows your trail, and is slow only with a log
+
+**Decided** (2026-11-29, before M6), the designer's answers to four questions. It answers Open question 4 and settles D12 in part and D2's rule for towed things.
+
+- **Moving it.** You lead it. The cow follows the exact trail you walked, the sled behind it. Neither collides with anything, so they cannot snag on trees, and you can walk through them. You take the lead at the cow and can let go to leave it standing.
+- **Its speed.** Slow when loaded: leading it with an empty sled you walk at full speed, and with a log on the sled at half speed, the same as carrying a heavy piece. The trip out is not a slog, and a tree comes home in one slow trip where carrying takes four.
+- **The ford.** Left to M12. The homestead has no river, so M6 builds the cow in the homestead woods only, and the cow crosses the ford when the river is built.
+- **Whole logs.** You put the log down off the sled anywhere, the yard included, and buck it there, a few steps from the door. It can also go into stock whole from the drop zone, as one piece, where for now it only sells as scrap.
+
+Chosen while building it, not asked:
+
+- Bought, the cow stands in the yard left of the door. `a` at it takes the lead, with empty hands, no tree in reach and no piece at hand, which have `a` first. `b` with empty hands and an empty sled lets go. Leading, you still chop, cut, carry and open the menu.
+- The sled takes what you cannot lift. Leading the cow, holding `a` at a piece over your limit (over 4 m of pine) puts it on the sled, a whole trunk too; a piece you can lift goes in your arms as before. So the cow changes nothing about carrying by hand, a sled's load is always a heavy one, and you can bring a log on the sled and a piece in your arms at once. The sled holds one log and has no weight limit.
+- `b` puts the sled's log down as a piece carried is put down: from the cell under your feet, the way you face, where the ghost shows, refused where it is blocked. It does not drop where the sled is, which you cannot aim. A piece in your arms is put down or delivered before the sled's log. With a log on the sled, `b` unloads before it lets go, so a loaded cow is never left standing.
+- The cow keeps 16 px of trail behind you and the sled 14 behind the cow. The log is drawn from the sled toward where the sled was the log's length ago, so it swings round a turn behind the sled. That is drawing only: on a turn among trees it can show across a tree's foot, under the tree.
+- No tree falls on the cow or its sled: they block a fall as the logger's own body does.
+- The hint bar says "Z lead cow", "hold Z load sled", "X let go", and "hauling 11 m" when the log has no room to be put down.
+
+Turned down: walking beside the cow, or driving it as a first vehicle, each needing collision of its own, so it could be stopped where you are not; a cow slow whenever it is led; a stream with a ford added to the homestead now; orders for whole logs once you own the cow; a drop zone that refuses a whole log. Not asked, and turned down while building: an empty sled taking any piece, since a light piece on the sled would slow you where carrying it would not.

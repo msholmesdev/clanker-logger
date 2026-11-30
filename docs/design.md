@@ -32,7 +32,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 **Decided** (D5): a building on the map with a drop zone and a menu. You never walk around inside it or manage it directly. It has upgrades for its size, an orders board and the shop.
 
-- **Stock.** Wood you drop off waits here, up to the warehouse's capacity, counted in pieces of any length, 12 to start. A full warehouse refuses the drop. **Decided** (D24). Capacity is an upgrade: the shop's bigger warehouse adds 6. **Decided** (D26)
+- **Stock.** Wood you drop off waits here, up to the warehouse's capacity, counted in pieces of any length, 12 to start. A full warehouse refuses the drop. **Decided** (D24). Capacity is an upgrade: the shop's bigger warehouse adds 6. **Decided** (D26). A whole log off the sled goes in as one piece, where for now it only sells as scrap. **Decided** (D27)
 - **The drop zone** is a patch of the yard in front of the door, outlined on the ground. Carrying a piece in it, `a` puts the piece into stock, and the stock shows as a woodpile beside the warehouse. **Decided** (D24)
 - **The menu.** In the drop zone with empty hands, `a` opens it and you stand still. It has three tabs, the orders, the stock and the shop, and shows your money. Left and right turn the tabs, up and down pick a row, `a` acts on the row and `b` closes it. **Decided** (D26)
 - **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16). The board holds 3. An order is filled all at once, when the stock holds its whole count of pieces of exactly its length, and pays in full; short, it is refused. A filled order is replaced at once by a new one, of a length no other order on the board asks for. **Decided** (D26). Pine orders ask for 2 to 4 pieces of 2 to 4 m and pay $10 a meter. *Chosen for M5*
@@ -52,17 +52,19 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 ## Felling
 
 - A tree takes a number of chops; the tool sets how many and how fast. With the axe a pine takes 6, each press of `a` one swing of about 0.4 s, and holding `a` keeps swinging. **Decided** (D18)
-- While you face a tree in reach, a ghost shows where the trunk will land: the grid cells it will cover in the direction you face. If any of them holds a standing tree, a building, water, another felled trunk or the rail line, or is off the map or under the logger, that direction is blocked: the ghost turns red and the last chop is refused, so you pick another side. The chops before it still land. A tree never hangs up, rolls or lands somewhere you did not choose. **Decided** (D17)
+- While you face a tree in reach, a ghost shows where the trunk will land: the grid cells it will cover in the direction you face. If any of them holds a standing tree, a building, water, another felled trunk or the rail line, or is off the map or under the logger, the cow or its sled, that direction is blocked: the ghost turns red and the last chop is refused, so you pick another side. The chops before it still land. A tree never hangs up, rolls or lands somewhere you did not choose. **Decided** (D17)
 - The trunk lies on the grid, one cell wide, its butt at the stump, and a stump stays in the tree's cell. A stump is decoration only and has no collision. **Decided** (D8)
 
 ## Hauling
 
 - **By hand.** **Decided** as the start: you cut the trunk smaller so you can carry it. **Decided** (D23): one piece at a time, on the shoulder, up to a weight limit; a piece weighs its length times its species' weight a meter, so a pine piece of up to 4 m lifts, and heavier species carry shorter. Over half the limit (a pine piece over 2 m) you walk at half speed, 30 px/s, the one slower speed that keeps the even beat (D21).
 - At a piece, a tap of `a` opens cut mode and holding `a` (0.3 s) lifts it, so every piece can still be cut. Too heavy, the lift is refused. Carrying, `a` in the drop zone delivers and `b` puts the piece down on the ground in front of you, the way you face, where a ghost shows it will lie; red, it is blocked as a fall is, and refused. With your hands full you do not chop or cut. **Decided** (D23)
-- **Cow and sled.** **Decided**: the cow pulls a full log. *Proposed*: it is slow, but it goes where vehicles cannot, the dense woods and the ford. It needs no feeding. (D12)
+- **Cow and sled.** **Decided**: the cow pulls a full log. **Decided** (D27): you lead it. Bought, it stands in the yard; `a` at it takes its lead, and it follows the exact trail you walked, the sled behind it, colliding with nothing, so it goes through the dense woods and you walk through it. `b`, with empty hands and an empty sled, lets go, and it stands where it is. Leading it you still chop, cut and carry.
+- **The sled** takes what you cannot lift, one log at a time: leading the cow, holding `a` at a piece over your limit puts it on the sled, a whole trunk too. With an empty sled you walk at full speed; with a log on it, at half speed, as with a heavy piece in your arms. `b` puts the log down in front of you, where the ghost shows, anywhere, the yard included, to be bucked there, and `a` in the drop zone puts it into stock whole. **Decided** (D27). The cow keeps 16 px of trail behind you and the sled 14 behind it. *Chosen for M6*
+- *Proposed* (D12): the cow takes the ford, when the river is built (M12), and needs no feeding.
 - **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
 - **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
-- Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. *Proposed* (D2)
+- Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. **Decided** (D2, D27)
 
 ## Cutting tools
 
@@ -138,7 +140,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 - `a`: use. Chop, cut, pick up, drop off, get in, open the warehouse menu.
 - `b`: back. Leave a menu, put down what you carry, get out.
 - `start`: pause.
-- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down" or "Z warehouse", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
+- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down", "Z warehouse", "Z lead cow", "hold Z load sled" or "X let go", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
 
 ## Never
 
@@ -153,7 +155,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 1. How do logs get onto the truck? A loader attachment, a crane at the landing, or does the truck carry only bucked pieces while the cow drags whole logs?
 2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber.
 3. Does the tractor also buck, or do you still cut to length by hand after it fells?
-4. Do you lead the cow on foot, or walk beside it with the sled behind?
+4. Answered (D27): you lead the cow on foot, and it follows your trail.
 5. Map size: how many screens across. (A meter of trunk is 4 px: D19.)
 6. The size of a tree's grid cell: 16 px, two map cells, as M1 builds it. It is easy to change before planting (M9) and hard after.
 7. Sound and music.

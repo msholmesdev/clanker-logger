@@ -123,7 +123,8 @@ pub fn offer(world: &World) -> Offer {
 }
 
 /// Whether a fresh press of `a` would open the menu: in the drop zone, with
-/// empty hands, no tree in reach and no piece at hand.
+/// empty hands, no tree in reach, no piece at hand, and no cow to lead or sled
+/// to unload first.
 pub fn can_open(world: &World) -> bool {
     world.menu.is_none()
         && world.carry.is_none()
@@ -133,6 +134,7 @@ pub fn can_open(world: &World) -> bool {
         && warehouse::in_zone(world)
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
+        && crate::cow::offer(world).is_none()
 }
 
 /// Opens the menu on a fresh press of `a` where it can open, after felling and

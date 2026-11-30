@@ -1,21 +1,23 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M5 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M6 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
 //! down with the axe, the way they face, onto the cells a ghost shows; at a
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
-//! shop.
+//! shop. The shop's cow, led, follows their trail with a sled that takes a
+//! whole trunk.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
-//! `trees`, `felling`, `wood`, `bucking`, `haul`, `warehouse`, `orders`, `shop`,
-//! `menu`, `camera`, `hud` (the hint bar), and `scenarios`, the starts that
+//! `trees`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
+//! `shop`, `menu`, `camera`, `hud` (the hint bar), and `scenarios`, the starts that
 //! tests and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
 pub mod bucking;
 pub mod camera;
+pub mod cow;
 pub mod felling;
 pub mod haul;
 pub mod hud;
@@ -32,6 +34,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 pub use bucking::{BuckingTuning, Cut};
+pub use cow::{Cow, CowTuning};
 pub use felling::FellingTuning;
 pub use haul::HaulTuning;
 pub use hud::HudTuning;
@@ -73,6 +76,7 @@ pub struct Tuning {
     pub warehouse: WarehouseTuning,
     pub orders: OrdersTuning,
     pub shop: ShopTuning,
+    pub cow: CowTuning,
     pub hud: HudTuning,
 }
 
@@ -134,6 +138,12 @@ pub enum Event {
     Bought { item: Item, price: u32, money: u32 },
     /// `item` costs `price`, more than the `money` there is.
     PurchaseRefused { item: Item, price: u32, money: u32 },
+    /// The logger took the cow's lead.
+    LeadTaken,
+    /// The logger let go of the cow's lead.
+    LeadDropped,
+    /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
+    Loaded { trunk: u32, kg: u32 },
 }
 
 /// The whole state of the game.
@@ -171,6 +181,8 @@ pub struct World {
     pub bought: Vec<Item>,
     /// The warehouse's menu, while it is open.
     pub menu: Option<Menu>,
+    /// The cow and its sled, once bought.
+    pub cow: Option<Cow>,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -212,6 +224,7 @@ enum Thing {
     Warehouse,
     Stump(usize),
     Tree(usize),
+    Cow,
     Player,
 }
 
@@ -233,6 +246,10 @@ impl Game for World {
         AssetFile {
             name: "world.sprites",
             bytes: include_bytes!("../assets/world.sprites"),
+        },
+        AssetFile {
+            name: "cow.sprites",
+            bytes: include_bytes!("../assets/cow.sprites"),
         },
         AssetFile {
             name: "homestead.map",
@@ -270,11 +287,13 @@ impl Game for World {
             money: 0,
             bought: Vec::new(),
             menu: None,
+            cow: None,
             warehouse,
             prev_input: Input::NONE,
         };
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
+        cow::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), &world.map);
         world
@@ -294,12 +313,14 @@ impl Game for World {
         } else {
             felling::step(self, input, events)
                 || haul::step(self, input, events)
+                || cow::press(self, input, events)
                 || menu::open(self, input)
         };
         if !busy {
             let heavy = haul::heavy(self);
             player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
         }
+        cow::step(self);
         self.camera = camera::follow(self.player.feet(), &self.map);
         self.prev_input = *input;
     }
@@ -318,9 +339,11 @@ impl Game for World {
             .tag(WAREHOUSE_SHADOW_TAG, 0);
         trees::draw_shadows(&self.trees, &self.stumps, &self.map, view, d);
         wood::draw_shadows(&self.trunks, &self.map, view, d);
+        cow::draw_shadow(self, d);
         player::draw_shadow(&self.player, d);
         wood::draw(&self.trunks, &self.map, view, d);
         warehouse::draw_pile(self, d);
+        cow::draw_ground(self, d);
         felling::draw_ground(self, d);
         haul::draw_ground(self, d);
 
@@ -337,6 +360,9 @@ impl Game for World {
             if trees::may_show(root, view) {
                 things.push((root.y as i32, Thing::Stump(index)));
             }
+        }
+        if let Some(cow) = &self.cow {
+            things.push((cow.at().1, Thing::Cow));
         }
         things.push((self.player.feet().y as i32, Thing::Player));
         things.sort();
@@ -366,6 +392,7 @@ impl Game for World {
                 }
                 Thing::Stump(index) => trees::draw_stump(&self.stumps[index], &self.map, d),
                 Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
+                Thing::Cow => cow::draw(self, d),
                 Thing::Player => {
                     player::draw_axe(&self.player, true, d);
                     haul::draw_load(self, true, d);
@@ -385,6 +412,7 @@ impl Game for World {
         player::draw_debug(&self.player, d);
         felling::draw_debug(&self.player, d);
         trees::draw_debug(&self.trees, &self.map, view, d);
+        cow::draw_debug(self, d);
         d.camera(vec2(0.0, 0.0));
         menu::draw(self, d);
         hud::draw(self, d);
@@ -406,6 +434,7 @@ impl Game for World {
         orders::check(self)?;
         shop::check(self)?;
         menu::check(self)?;
+        cow::check(self)?;
         camera::check(self.camera, &self.map)
     }
 }

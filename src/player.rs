@@ -87,6 +87,16 @@ impl Facing {
         }
     }
 
+    /// The way behind it.
+    pub fn back(self) -> Facing {
+        match self {
+            Facing::Down => Facing::Up,
+            Facing::Up => Facing::Down,
+            Facing::Left => Facing::Right,
+            Facing::Right => Facing::Left,
+        }
+    }
+
     /// Whether it lies along x.
     pub fn is_across(self) -> bool {
         matches!(self, Facing::Left | Facing::Right)

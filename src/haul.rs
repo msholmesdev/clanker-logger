@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, Blocker, CLEAR_COLOR};
 use crate::wood::{self, Look, Piece, Trunk};
-use crate::{Event, Facing, Species, World, bucking, warehouse};
+use crate::{Event, Facing, Species, World, bucking, cow, warehouse};
 
 /// The tag of the piece being carried, and of the ghost of where it would lie.
 pub const LOAD_TAG: &str = "load";
@@ -52,10 +52,12 @@ impl HaulTuning {
     }
 }
 
-/// Whether the logger carries a load heavy enough to slow them.
+/// Whether the logger walks at the loaded speeds: carrying a heavy piece, or
+/// leading the cow with a log on its sled (D27).
 pub fn heavy(world: &World) -> bool {
     let tuning = &world.tuning.haul;
     (world.carry.as_ref()).is_some_and(|piece| tuning.kg(piece.species, piece.half_meters) > tuning.heavy_kg)
+        || cow::hauling(world)
 }
 
 /// The index of the piece at hand, under the logger's feet or in reach in front
@@ -121,13 +123,23 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// Lifts the piece at `index` onto the logger, unless it is over the limit.
+/// Lifts the piece at `index` onto the logger. One over the limit goes onto the
+/// sled of a cow they lead, if it is empty (D27), and otherwise stays down.
 pub fn lift(world: &mut World, index: usize, events: &mut Vec<Event>) {
     let tuning = &world.tuning.haul;
     let trunk = &world.trunks[index];
     let kg = tuning.kg(trunk.species, trunk.half_meters);
     if kg > tuning.limit_kg {
-        events.push(Event::LiftRefused { trunk: trunk.id, kg });
+        if !cow::can_load(world) {
+            events.push(Event::LiftRefused { trunk: trunk.id, kg });
+            return;
+        }
+        let trunk = world.trunks.remove(index);
+        events.push(Event::Loaded { trunk: trunk.id, kg });
+        if let Some(cow) = world.cow.as_mut() {
+            cow.load = Some(Piece::of(&trunk));
+        }
+        world.press = None;
         return;
     }
     let trunk = world.trunks.remove(index);
@@ -147,10 +159,16 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     }
 }
 
-/// Where the piece carried would lie, put down now: from the edge of the cell
-/// under the middle of the logger's feet, the way they face.
+/// The piece `b` would put down: the one carried, or else the log on the sled
+/// of a cow being led.
+pub fn put_piece(world: &World) -> Option<&Piece> {
+    world.carry.as_ref().or_else(|| cow::led_load(world))
+}
+
+/// Where that piece would lie, put down now: from the edge of the cell under
+/// the middle of the logger's feet, the way they face.
 pub fn put_spot(world: &World) -> Option<Trunk> {
-    let piece = world.carry.as_ref()?;
+    let piece = put_piece(world)?;
     let base = world.map.cell_at(world.player.body.rect().center())?;
     Some(piece.lying(base, world.player.facing))
 }
@@ -162,7 +180,8 @@ pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
     felling::blocker(&world.map, &trunk.cells(&world.map), count, &world.trunks, None)
 }
 
-/// Puts the piece carried down at `put_spot`, or refuses where it is blocked.
+/// Puts the piece carried, or else the sled's log, down at `put_spot`, or
+/// refuses where it is blocked.
 pub fn put_down(world: &mut World, events: &mut Vec<Event>) {
     let Some(trunk) = put_spot(world) else { return };
     if put_blocker(world, &trunk).is_some() {
@@ -171,7 +190,11 @@ pub fn put_down(world: &mut World, events: &mut Vec<Event>) {
     }
     events.push(Event::PutDown { trunk: trunk.id });
     world.trunks.push(trunk);
-    world.carry = None;
+    if world.carry.take().is_none()
+        && let Some(cow) = world.cow.as_mut()
+    {
+        cow.load = None;
+    }
 }
 
 /// The piece carried, in the logger's arms, lying across them the way they face
@@ -211,7 +234,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
 
 /// A press of `a` only with empty hands and cut mode shut; nothing carried
 /// over the limit; no swing with full hands; and every piece, lying, carried or
-/// in stock, has an id of its own.
+/// in stock or on the sled, has an id of its own.
 pub fn check(world: &World) -> Result<(), String> {
     if world.press.is_some() && (world.carry.is_some() || world.cut.is_some()) {
         return Err("a press of `a` at a piece with full hands or in cut mode".to_string());
@@ -229,6 +252,7 @@ pub fn check(world: &World) -> Result<(), String> {
     let mut ids: Vec<u32> = world.trunks.iter().map(|trunk| trunk.id).collect();
     ids.extend(world.carry.iter().map(|piece| piece.id));
     ids.extend(world.stock.iter().map(|piece| piece.id));
+    ids.extend(world.cow.iter().filter_map(|cow| cow.load.as_ref()).map(|piece| piece.id));
     ids.sort_unstable();
     if let Some(pair) = ids.windows(2).find(|pair| pair[0] == pair[1]) {
         return Err(format!("two pieces have the id {}", pair[0]));

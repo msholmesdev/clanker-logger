@@ -70,6 +70,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     }
     world.money -= price;
     world.bought.push(item);
+    crate::cow::arrive(world);
     events.push(Event::Bought {
         item,
         price,

@@ -5,12 +5,12 @@ use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
 use crate::{
-    Facing, Menu, Order, Piece, Player, Species, Tab, World, bucking, felling, haul, map_rect,
-    warehouse, wood,
+    Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, bucking, cow, felling, haul,
+    map_rect, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 13] = [
+pub const STARTS: [&str; 16] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -24,6 +24,9 @@ pub const STARTS: [&str; 13] = [
     "stock_full",
     "at_warehouse",
     "menu",
+    "cow_owned",
+    "leading",
+    "hauling",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -158,10 +161,62 @@ pub fn build(world: &mut World, name: &str) {
                 row: 0,
             });
         }
+        // The clearing with the cow bought: it stands in the yard, left of the
+        // door, its lead not taken.
+        "cow_owned" => {
+            world.bought.push(Item::Cow);
+            cow::arrive(world);
+        }
+        // `by_trunk` leading the cow, which stands behind the logger, its
+        // sled empty: holding `a` at the trunk loads it.
+        "leading" => {
+            build(world, "by_trunk");
+            world.bought.push(Item::Cow);
+            cow::arrive(world);
+            lead_behind(world);
+        }
+        // That, with the 11 m trunk on the sled.
+        "hauling" => {
+            build(world, "leading");
+            haul::lift(world, 0, &mut Vec::new());
+            assert!(cow::hauling(world), "the trunk goes on the sled");
+        }
         other => panic!(
             "no start `{other}`; the starts are {}",
             STARTS.join(", ")
         ),
+    }
+}
+
+/// Puts the cow's lead in the logger's hand, the cow `gap` behind them and the
+/// sled behind it, on a straight trail of free points: behind the way they
+/// face if there is room, or else to a side. With no room any way, the cow
+/// stands at their feet.
+pub fn lead_behind(world: &mut World) {
+    let tuning = world.tuning.cow.clone();
+    let feet = cow::feet(world);
+    let long = (tuning.gap + tuning.sled_gap) as i32;
+    let behind = world.player.facing.back();
+    let trail = ([behind].into_iter().chain(Facing::ALL))
+        .map(|way| {
+            let (dx, dy) = way.delta();
+            let trail: Vec<cow::Point> =
+                (0..=long).rev().map(|k| (feet.0 + dx * k, feet.1 + dy * k)).collect();
+            (way, trail)
+        })
+        .find(|(_, trail)| trail.iter().all(|&at| cow::free(&world.map, at)));
+    let Some(cow) = world.cow.as_mut() else { return };
+    cow.led = true;
+    match trail {
+        Some((way, trail)) => {
+            cow.place = tuning.sled_gap as usize;
+            cow.trail = trail;
+            cow.facing = way.back();
+        }
+        None => {
+            cow.place = 0;
+            cow.trail = vec![feet];
+        }
     }
 }
 

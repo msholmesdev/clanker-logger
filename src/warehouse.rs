@@ -58,14 +58,17 @@ pub fn in_zone(world: &World) -> bool {
     drop_zone(&world.map, world.warehouse).contains(world.player.body.rect().center())
 }
 
-/// Puts the piece carried into stock, or refuses it when the stock is full.
+/// Puts the piece carried, or else the log on the sled of a cow being led, into
+/// stock, or refuses it when the stock is full.
 pub fn deliver(world: &mut World, events: &mut Vec<Event>) {
-    let Some(piece) = world.carry.take() else { return };
+    let Some(id) = crate::haul::put_piece(world).map(|piece| piece.id) else { return };
     if world.stock.len() as u32 >= capacity(world) {
-        events.push(Event::StockFull { piece: piece.id });
-        world.carry = Some(piece);
+        events.push(Event::StockFull { piece: id });
         return;
     }
+    let carried = world.carry.take();
+    let sled = if carried.is_some() { None } else { world.cow.as_mut().and_then(|cow| cow.load.take()) };
+    let Some(piece) = carried.or(sled) else { return };
     events.push(Event::Delivered {
         piece: piece.id,
         stock: world.stock.len() as u32 + 1,

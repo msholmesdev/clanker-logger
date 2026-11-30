@@ -1,0 +1,511 @@
+//! The cow and its sled (D12, D27). Bought at the shop, the cow stands in the
+//! yard. `a` at it takes its lead, and then it follows the logger: it walks the
+//! trail of pixels their feet were on, `gap` of them behind, and the sled is
+//! `sled_gap` further back on the same trail. Neither collides with anything,
+//! so they cannot snag, and the logger walks through them. `b`, with empty
+//! hands and an empty sled, lets go, and the cow stands where it is.
+//!
+//! The sled takes what the logger cannot lift: leading the cow, holding `a` at a
+//! piece over the hand's limit puts it on the sled, a whole trunk too
+//! (`haul::lift`). Loaded, the logger walks at the loaded speeds. `b` puts the
+//! log down in front of them, where the ghost shows, as a piece carried
+//! (`haul::put_down`), and `a` in the drop zone puts it into stock
+//! (`warehouse::deliver`).
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::player::{BODY_H, BODY_W};
+use crate::wood::{PX_PER_M, Piece};
+use crate::{Event, Facing, Item, World, felling, haul, map_rect, shop, warehouse};
+
+/// The tags of the cow, its shadow, the sled, the log on it by the piece's id,
+/// and the lead.
+pub const COW_TAG: &str = "cow";
+pub const COW_SHADOW_TAG: &str = "cow_shadow";
+pub const SLED_TAG: &str = "sled";
+pub const SLED_LOAD_TAG: &str = "sled_load";
+pub const LEAD_TAG: &str = "lead";
+
+/// The map's spawn the cow arrives on, when bought.
+pub const SPAWN: &str = "cow";
+
+/// Pixels of trail kept behind the sled: more than the longest log, which trails
+/// from the sled toward where it was that far back.
+pub const KEEP: usize = 64;
+
+/// The logger's feet more than this many pixels from the trail's end, in a
+/// step, is not a walk: the cow is stood at their feet and the trail begins
+/// again.
+pub const JUMP: usize = 16;
+
+/// A point of the trail: where the logger's feet were, in whole pixels.
+pub type Point = (i32, i32);
+
+/// The colors of the lead and the traces, and of a log on the sled across its
+/// width: ink, the bark's three shades, ink.
+const ROPE_COLOR: Color = Color::hex(0xa08257);
+const TRACE_COLOR: Color = Color::hex(0x36262a);
+const LOG_COLORS: [Color; 6] = [
+    Color::hex(0x1a1c2c),
+    Color::hex(0x85603f),
+    Color::hex(0x5c3f2f),
+    Color::hex(0x5c3f2f),
+    Color::hex(0x36262a),
+    Color::hex(0x1a1c2c),
+];
+/// The cut wood of a log's end, the same four rows.
+const CUT_COLORS: [Color; 4] = [
+    Color::hex(0xa08257),
+    Color::hex(0x7d6449),
+    Color::hex(0xa08257),
+    Color::hex(0x7d6449),
+];
+/// Pixels of a crown piece's end that are its tip, the sprite's length.
+const TIP: f32 = 8.0;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CowTuning {
+    /// Pixels of trail between the logger's feet and the cow's.
+    pub gap: u32,
+    /// Pixels of trail between the cow's feet and the middle of the sled.
+    pub sled_gap: u32,
+    /// Steps each frame of the cow's walk shows.
+    pub walk_frame_steps: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cow {
+    /// The trail, oldest first: every point a place the logger's feet were, each
+    /// a pixel from the last. It ends at the logger's feet while the cow is led
+    /// and at the cow's while it stands.
+    pub trail: Vec<Point>,
+    /// The cow's place on the trail, an index into it.
+    pub place: usize,
+    /// The way it last walked.
+    pub facing: Facing,
+    /// Whether the logger holds its lead.
+    pub led: bool,
+    /// Steps it has walked, or 0 while it stands.
+    pub walk: u32,
+    /// The log on the sled, if any.
+    pub load: Option<Piece>,
+}
+
+impl Cow {
+    /// The cow standing with its feet at `at`, facing right, the sled behind it
+    /// to the left.
+    pub fn standing_at(at: Point, tuning: &CowTuning) -> Cow {
+        let back = tuning.sled_gap as i32;
+        Cow {
+            trail: (0..=back).map(|k| (at.0 - back + k, at.1)).collect(),
+            place: back as usize,
+            facing: Facing::Right,
+            led: false,
+            walk: 0,
+            load: None,
+        }
+    }
+
+    /// The point between the cow's feet.
+    pub fn at(&self) -> Point {
+        self.trail[self.place.min(self.trail.len() - 1)]
+    }
+
+    /// The sled's place on the trail.
+    fn sled_place(&self, tuning: &CowTuning) -> usize {
+        self.place.saturating_sub(tuning.sled_gap as usize)
+    }
+
+    /// The sled's point on the trail: where the logger's feet were.
+    pub fn sled(&self, tuning: &CowTuning) -> Point {
+        self.trail[self.sled_place(tuning)]
+    }
+
+    /// The box the cow is touched in, round its feet: where `a` takes its lead
+    /// and where no tree falls.
+    pub fn touch(&self) -> Rect {
+        let (x, y) = self.at();
+        Rect::new(x as f32 - 7.0, y as f32 - 7.0, 14.0, 8.0)
+    }
+
+    /// The sled's box on the ground: the box the logger's body had there.
+    pub fn sled_rect(&self, tuning: &CowTuning) -> Rect {
+        body_at(self.sled(tuning))
+    }
+
+    /// The pixels of trail between the cow and its end.
+    pub fn rope(&self) -> usize {
+        self.trail.len() - 1 - self.place
+    }
+
+    /// The frame of its sprite: two a facing, the second a stride.
+    pub fn frame(&self, tuning: &CowTuning) -> u32 {
+        let stride = (self.walk / tuning.walk_frame_steps.max(1)) % 2;
+        let first = if self.facing == Facing::Up { 2 } else { 0 };
+        first + if self.walk > 0 { stride } else { 0 }
+    }
+}
+
+/// The box the logger's body has with their feet at `at`.
+pub fn body_at(at: Point) -> Rect {
+    Rect::new(
+        (at.0 - BODY_W / 2) as f32,
+        (at.1 - BODY_H) as f32,
+        BODY_W as f32,
+        BODY_H as f32,
+    )
+}
+
+/// The logger's feet as a point of the trail.
+pub fn feet(world: &World) -> Point {
+    let feet = world.player.feet();
+    (feet.x as i32, feet.y as i32)
+}
+
+/// Whether the logger could stand with their feet at `at`: on the map, on no
+/// solid cell. Every point of the trail is such a place.
+pub fn free(map: &Map, at: Point) -> bool {
+    let body = body_at(at);
+    map_rect(map).contains_rect(body) && !map.blocks(body)
+}
+
+/// The pixels from `from` to `to`, `to` the last and `from` left out: both axes
+/// at once and then the longer one alone, or along x first, or along y first.
+fn pixels(from: Point, to: Point, order: u8) -> Vec<Point> {
+    let mut at = from;
+    let mut out = Vec::new();
+    while at != to {
+        let (dx, dy) = ((to.0 - at.0).signum(), (to.1 - at.1).signum());
+        at = match order {
+            1 if dx != 0 => (at.0 + dx, at.1),
+            2 if dy != 0 => (at.0, at.1 + dy),
+            _ => (at.0 + dx, at.1 + dy),
+        };
+        out.push(at);
+    }
+    out
+}
+
+/// A way from `from` to `to` over free points only, no longer than `JUMP`, if
+/// one of the three of `pixels` is.
+pub fn way(map: &Map, from: Point, to: Point) -> Option<Vec<Point>> {
+    (0..3)
+        .map(|order| pixels(from, to, order))
+        .find(|path| path.len() <= JUMP && path.iter().all(|&at| free(map, at)))
+}
+
+/// Stands the cow in the yard, on the map's `cow` spawn, once it is owned.
+pub fn arrive(world: &mut World) {
+    if world.cow.is_some() || !shop::owned(world, Item::Cow) {
+        return;
+    }
+    let cell = (world.map.spawns_of(SPAWN).next()).expect("homestead.map has a cow");
+    let rect = world.map.cell_rect(cell);
+    let at = (rect.center().x as i32, rect.bottom() as i32);
+    world.cow = Some(Cow::standing_at(at, &world.tuning.cow));
+}
+
+/// The cow led with a log on its sled: the logger walks at the loaded speeds.
+pub fn hauling(world: &World) -> bool {
+    led_load(world).is_some()
+}
+
+/// The log on the sled of a cow being led.
+pub fn led_load(world: &World) -> Option<&Piece> {
+    world.cow.as_ref().filter(|cow| cow.led).and_then(|cow| cow.load.as_ref())
+}
+
+/// Whether the sled of a cow being led is empty, and so takes a log.
+pub fn can_load(world: &World) -> bool {
+    world.cow.as_ref().is_some_and(|cow| cow.led && cow.load.is_none())
+}
+
+/// Whether `b` would let go of the lead: the cow led, the sled and the logger's
+/// hands empty.
+pub fn can_let_go(world: &World) -> bool {
+    can_load(world) && world.carry.is_none()
+}
+
+/// What `a` does with the cow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    /// Take the lead of the cow at hand.
+    Take,
+    /// Put the sled's log into stock, from the drop zone.
+    Deliver,
+}
+
+/// What a fresh press of `a` would do with the cow, if anything: with empty
+/// hands, no tree in reach and no piece at hand, which have the press first.
+pub fn offer(world: &World) -> Option<Offer> {
+    let cow = world.cow.as_ref()?;
+    let idle = world.menu.is_none()
+        && world.carry.is_none()
+        && world.cut.is_none()
+        && world.press.is_none()
+        && world.player.chop.is_none()
+        && felling::target(&world.player, &world.map, &world.trees).is_none()
+        && haul::piece_at_hand(world).is_none();
+    if !idle {
+        return None;
+    }
+    if cow.led {
+        return (cow.load.is_some() && warehouse::in_zone(world)).then_some(Offer::Deliver);
+    }
+    let touch = cow.touch();
+    let at_hand = touch.overlaps(world.player.body.rect()) || touch.overlaps(felling::reach(&world.player));
+    (at_hand && way(&world.map, cow.at(), feet(world)).is_some()).then_some(Offer::Take)
+}
+
+/// The cow's part of a step with empty hands, after felling and lifting have
+/// had the buttons: a fresh `a` takes the lead of the cow at hand, or in the
+/// drop zone delivers the sled's log; a fresh `b`, leading, puts the log down,
+/// or lets go with the sled empty. Returns whether it used `a`.
+pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    let pressed = input.newly_pressed(&world.prev_input);
+    if pressed.a {
+        match offer(world) {
+            Some(Offer::Deliver) => {
+                warehouse::deliver(world, events);
+                return true;
+            }
+            Some(Offer::Take) => {
+                take(world, events);
+                return true;
+            }
+            None => {}
+        }
+    }
+    if pressed.b && hauling(world) {
+        haul::put_down(world, events);
+    } else if pressed.b && can_let_go(world) {
+        let_go(world, events);
+    }
+    false
+}
+
+/// Takes the lead: the trail runs on from the cow to the logger's feet.
+pub fn take(world: &mut World, events: &mut Vec<Event>) {
+    let to = feet(world);
+    let Some(cow) = world.cow.as_mut() else { return };
+    let Some(path) = way(&world.map, cow.at(), to) else { return };
+    cow.trail.truncate(cow.place + 1);
+    cow.trail.extend(path);
+    cow.led = true;
+    events.push(Event::LeadTaken);
+}
+
+/// Lets go of the lead: the cow stands where it is, and the trail ends there.
+pub fn let_go(world: &mut World, events: &mut Vec<Event>) {
+    let Some(cow) = world.cow.as_mut() else { return };
+    cow.trail.truncate(cow.place + 1);
+    cow.led = false;
+    cow.walk = 0;
+    events.push(Event::LeadDropped);
+}
+
+/// One step of the cow, after the logger's: led, the trail grows to their feet
+/// and the cow walks along it until it is `gap` behind them, the sled after it.
+pub fn step(world: &mut World) {
+    arrive(world);
+    let to = feet(world);
+    let walking = world.player.walk > 0;
+    let tuning = world.tuning.cow.clone();
+    let Some(cow) = world.cow.as_mut() else { return };
+    if !cow.led {
+        cow.walk = 0;
+        return;
+    }
+    let last = *cow.trail.last().expect("a trail has a point");
+    if to != last {
+        match way(&world.map, last, to) {
+            Some(path) => cow.trail.extend(path),
+            // Not a walk: the cow is where the logger is, and the trail begins.
+            None => {
+                cow.trail = vec![to];
+                cow.place = 0;
+            }
+        }
+    }
+    let mut moved = false;
+    while cow.rope() > tuning.gap as usize {
+        let from = cow.at();
+        cow.place += 1;
+        let (dx, dy) = (cow.at().0 - from.0, cow.at().1 - from.1);
+        cow.facing = match (dx.signum(), dy.signum()) {
+            (1, _) => Facing::Right,
+            (-1, _) => Facing::Left,
+            (_, 1) => Facing::Down,
+            (_, -1) => Facing::Up,
+            _ => cow.facing,
+        };
+        moved = true;
+    }
+    cow.walk = if moved || (walking && cow.rope() >= tuning.gap as usize) {
+        cow.walk.saturating_add(1)
+    } else {
+        0
+    };
+    let keep = tuning.sled_gap as usize + KEEP;
+    if cow.place > keep {
+        cow.trail.drain(..cow.place - keep);
+        cow.place = keep;
+    }
+}
+
+/// The first of `cells` the cow or its sled is on: no tree falls there.
+pub fn in_the_way(world: &World, cells: &[Cell]) -> Option<Cell> {
+    let cow = world.cow.as_ref()?;
+    let boxes = [cow.touch(), cow.sled_rect(&world.tuning.cow)];
+    (cells.iter().copied()).find(|&cell| boxes.iter().any(|rect| world.map.cell_rect(cell).overlaps(*rect)))
+}
+
+/// The middle of the sled on the ground.
+fn sled_middle(cow: &Cow, tuning: &CowTuning) -> Vec2 {
+    cow.sled_rect(tuning).center()
+}
+
+/// Whether the trail runs along x at the sled, which the sled lies along.
+fn sled_across(cow: &Cow, tuning: &CowTuning) -> bool {
+    let place = cow.sled_place(tuning);
+    let ahead = cow.trail[(place + 4).min(cow.place)];
+    let here = cow.trail[place];
+    if ahead == here {
+        return cow.facing.is_across();
+    }
+    (ahead.0 - here.0).abs() >= (ahead.1 - here.1).abs()
+}
+
+/// The way a log on the sled lies from its butt, on the sled, to its tip:
+/// toward where the sled was the log's length ago, so it swings round a turn
+/// behind the sled. A unit vector.
+pub fn load_way(cow: &Cow, piece: &Piece, tuning: &CowTuning) -> Vec2 {
+    let place = cow.sled_place(tuning);
+    let long = (piece.half_meters * PX_PER_M / 2) as usize;
+    let (here, back) = (cow.trail[place], cow.trail[place.saturating_sub(long)]);
+    let way = vec2((back.0 - here.0) as f32, (back.1 - here.1) as f32);
+    if way == Vec2::ZERO {
+        let (dx, dy) = cow.facing.delta();
+        return vec2(-dx as f32, -dy as f32);
+    }
+    way.normalized()
+}
+
+/// The cow's shadow, with the others.
+pub fn draw_shadow(world: &World, d: &mut DrawList) {
+    let Some(cow) = &world.cow else { return };
+    let (x, y) = cow.at();
+    d.sprite("cow_shadow", vec2(x as f32, y as f32))
+        .frame(u32::from(!cow.facing.is_across()))
+        .blend(Blend::Darker)
+        .tag(COW_SHADOW_TAG, 0);
+}
+
+/// What lies on the ground: the lead from the logger's hand to the cow's head,
+/// the traces from the cow back to the sled, the sled, and the log on it. Every
+/// figure stands over them.
+pub fn draw_ground(world: &World, d: &mut DrawList) {
+    let Some(cow) = &world.cow else { return };
+    let tuning = &world.tuning.cow;
+    let (x, y) = cow.at();
+    let at = vec2(x as f32, y as f32);
+    let sled = sled_middle(cow, tuning);
+    d.line(sled, at - vec2(0.0, 2.0), TRACE_COLOR).tag(SLED_TAG, 0);
+    d.sprite("sled", sled)
+        .frame(u32::from(!sled_across(cow, tuning)))
+        .tag(SLED_TAG, 0);
+    if let Some(piece) = &cow.load {
+        draw_load(cow, piece, tuning, d);
+    }
+    if cow.led {
+        let (dx, dy) = cow.facing.delta();
+        let head = at + vec2(dx as f32 * 7.0, dy as f32 * 3.0 - 6.0);
+        d.line(head, world.player.feet() - vec2(0.0, 6.0), ROPE_COLOR).tag(LEAD_TAG, 0);
+    }
+}
+
+/// The log on the sled, its butt on the sled's middle, lying `load_way`: its
+/// width in lines a pixel apart, a cut end's light wood on each end, or the
+/// crown's tip, turned, on the last.
+fn draw_load(cow: &Cow, piece: &Piece, tuning: &CowTuning, d: &mut DrawList) {
+    let butt = sled_middle(cow, tuning);
+    let way = load_way(cow, piece, tuning);
+    let long = (piece.half_meters * PX_PER_M / 2) as f32;
+    let bark = if piece.crown { (long - TIP + 2.0).max(1.0) } else { long };
+    let end = butt + way * (bark - 1.0);
+    // Lines side by side fill the width with no gap when they are a pixel apart
+    // across the log's shorter axis.
+    let across = way.x.abs() >= way.y.abs();
+    let side = |row: usize| {
+        let off = row as f32 - 3.0;
+        if across { vec2(0.0, off) } else { vec2(off, 0.0) }
+    };
+    for (row, color) in LOG_COLORS.iter().enumerate() {
+        d.line(butt + side(row), end + side(row), *color).tag(SLED_LOAD_TAG, piece.id);
+    }
+    for (row, color) in CUT_COLORS.iter().enumerate() {
+        let at = butt + side(row + 1);
+        d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
+            .tag(SLED_LOAD_TAG, piece.id);
+        if !piece.crown {
+            let at = end + side(row + 1);
+            d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
+                .tag(SLED_LOAD_TAG, piece.id);
+        }
+    }
+    if piece.crown {
+        d.sprite("log_tip_across", butt + way * (long - TIP).max(0.0))
+            .rotate(way.angle())
+            .tag(SLED_LOAD_TAG, piece.id);
+    }
+}
+
+/// The cow, standing among the figures by the y of its feet.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(cow) = &world.cow else { return };
+    let (x, y) = cow.at();
+    let name = if cow.facing.is_across() { "cow_side" } else { "cow_front" };
+    d.sprite(name, vec2(x as f32, y as f32))
+        .frame(cow.frame(&world.tuning.cow))
+        .flip_x(cow.facing == Facing::Left)
+        .tag(COW_TAG, 0);
+}
+
+/// The trail and the sled's box, in the debug layer.
+pub fn draw_debug(world: &World, d: &mut DrawList) {
+    let Some(cow) = &world.cow else { return };
+    d.debug().rect_outline(cow.touch(), Color::YELLOW);
+    d.debug().rect_outline(cow.sled_rect(&world.tuning.cow), Color::LIME);
+}
+
+/// A cow there is has been bought; its place is on its trail, whose every point
+/// is a place the logger could stand, so the cow and the sled are on no solid
+/// cell; the trail ends at the logger's feet when led and at the cow's when not.
+pub fn check(world: &World) -> Result<(), String> {
+    let Some(cow) = &world.cow else { return Ok(()) };
+    if !shop::owned(world, Item::Cow) {
+        return Err("a cow that was never bought".to_string());
+    }
+    if cow.trail.is_empty() || cow.place >= cow.trail.len() {
+        return Err(format!("the cow is at {} of a trail of {}", cow.place, cow.trail.len()));
+    }
+    if let Some(at) = cow.trail.iter().find(|&&at| !free(&world.map, at)) {
+        return Err(format!("the cow's trail crosses ({}, {}), where nothing can stand", at.0, at.1));
+    }
+    if let Some(pair) = (cow.trail.windows(2))
+        .find(|pair| (pair[1].0 - pair[0].0).abs() > 1 || (pair[1].1 - pair[0].1).abs() > 1)
+    {
+        return Err(format!("the cow's trail jumps from {:?} to {:?}", pair[0], pair[1]));
+    }
+    let last = *cow.trail.last().expect("the trail has a point");
+    if cow.led && last != feet(world) {
+        return Err(format!("the lead ends at {last:?}, not at the logger's feet"));
+    }
+    if !cow.led && cow.rope() != 0 {
+        return Err(format!("a cow standing with {} pixels of lead out", cow.rope()));
+    }
+    Ok(())
+}

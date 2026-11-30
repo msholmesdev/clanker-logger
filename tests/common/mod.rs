@@ -128,3 +128,84 @@ pub fn priced(start: &str) -> Tuning {
     tuning.warehouse.capacity = 12;
     tuning
 }
+
+/// The middle of the logger's feet box, where they stand to be in a cell.
+fn stand_in(world: &World, cell: Cell) -> (i32, i32) {
+    let rect = world.map.cell_rect(cell);
+    (rect.x as i32 + 4, rect.y as i32 + 6)
+}
+
+/// The cells from the logger's to `to`, over cells that are not solid, the
+/// fewest there are: the logger's cell left out, `to` the last.
+pub fn path(world: &World, to: Cell) -> Vec<Cell> {
+    let map = &world.map;
+    let from = map.cell_at(world.player.body.rect().center()).expect("the logger is on the map");
+    let index = |cell: Cell| (cell.row * map.width() + cell.col) as usize;
+    let mut came: Vec<Option<Cell>> = vec![None; (map.width() * map.height()) as usize];
+    let mut queue = std::collections::VecDeque::from([from]);
+    came[index(from)] = Some(from);
+    while let Some(cell) = queue.pop_front() {
+        if cell == to {
+            break;
+        }
+        for (dx, dy) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+            let (col, row) = (i64::from(cell.col) + dx, i64::from(cell.row) + dy);
+            if col < 0 || row < 0 || col >= i64::from(map.width()) || row >= i64::from(map.height()) {
+                continue;
+            }
+            let next = Cell::new(col as u32, row as u32);
+            if !map.is_solid(next) && came[index(next)].is_none() {
+                came[index(next)] = Some(cell);
+                queue.push_back(next);
+            }
+        }
+    }
+    assert!(came[index(to)].is_some(), "no way from {from} to {to}");
+    let mut cells = vec![to];
+    while *cells.last().unwrap() != from {
+        cells.push(came[index(*cells.last().unwrap())].unwrap());
+    }
+    cells.pop();
+    cells.reverse();
+    cells
+}
+
+/// Walks the logger with the arrows until their feet are at `feet`, a straight
+/// or diagonal way that must be free; every step checked, and `each` called
+/// after it. Returns the events.
+pub fn walk_feet(world: &mut World, feet: (i32, i32), each: &mut dyn FnMut(&World)) -> Vec<logger::Event> {
+    let mut events = Vec::new();
+    for _ in 0..400 {
+        let now = world.player.feet();
+        let (dx, dy) = (feet.0 - now.x as i32, feet.1 - now.y as i32);
+        if (dx, dy) == (0, 0) {
+            return events;
+        }
+        let input = Input {
+            left: dx < 0,
+            right: dx > 0,
+            up: dy < 0,
+            down: dy > 0,
+            ..Input::NONE
+        };
+        world.step(&input, &mut events);
+        if let Err(problem) = world.check_invariants() {
+            panic!("walking to {feet:?}: {problem}");
+        }
+        each(world);
+    }
+    panic!("the logger did not reach {feet:?}; they are at {:?}", world.player.feet());
+}
+
+/// Walks the logger to the middle of `to`, cell by cell round what is solid,
+/// then stands a step. Returns the events.
+pub fn walk_to(world: &mut World, to: Cell, each: &mut dyn FnMut(&World)) -> Vec<logger::Event> {
+    let here = world.map.cell_at(world.player.body.rect().center()).expect("on the map");
+    let mut events = walk_feet(world, stand_in(world, here), each);
+    for cell in path(world, to) {
+        events.extend(walk_feet(world, stand_in(world, cell), each));
+    }
+    events.extend(held(world, Input::NONE, 1));
+    each(world);
+    events
+}
