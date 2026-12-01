@@ -6,7 +6,10 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{PLAYER_TAG, map_rect};
+use crate::map_rect;
+
+/// The tag of the logger's sprite.
+pub const PLAYER_TAG: &str = "player";
 
 /// The box the map stops, round the feet, in whole pixels.
 pub const BODY_W: i32 = 6;

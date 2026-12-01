@@ -17,6 +17,14 @@ use crate::{Event, Facing, Item, World, shop};
 pub const ZONE_TAG: &str = "drop_zone";
 pub const PILE_TAG: &str = "stock";
 
+/// The tags of the warehouse's sprite and of its shadow.
+pub const WAREHOUSE_TAG: &str = "warehouse";
+pub const WAREHOUSE_SHADOW_TAG: &str = "warehouse_shadow";
+
+/// How far down and right of the warehouse its shadow, its own sprite drawn
+/// darker, falls (D20).
+pub const WAREHOUSE_SHADOW: Vec2 = vec2(4.0, 3.0);
+
 /// The drop zone in cells from the warehouse's spawn, its footprint's
 /// bottom-left cell: right below the door, 4 cells wide and 2 deep.
 pub const ZONE_CELLS: (u32, u32, u32, u32) = (1, 1, 4, 2);
@@ -86,6 +94,19 @@ pub fn draw_zone(world: &World, d: &mut DrawList) {
 
 /// How far below the zone's top its outline's top edge is drawn.
 pub const ZONE_INSET: f32 = 3.0;
+
+/// The warehouse's sprite, its origin at its base.
+pub fn draw(world: &World, d: &mut DrawList) {
+    d.sprite("warehouse", world.warehouse_base()).tag(WAREHOUSE_TAG, 0);
+}
+
+/// The warehouse's shadow: its own sprite, `WAREHOUSE_SHADOW` down and right,
+/// drawn darker with the other shadows.
+pub fn draw_shadow(world: &World, d: &mut DrawList) {
+    d.sprite("warehouse", world.warehouse_base() + WAREHOUSE_SHADOW)
+        .blend(Blend::Darker)
+        .tag(WAREHOUSE_SHADOW_TAG, 0);
+}
 
 /// The stock as a woodpile beside the warehouse, flat on the ground: each piece
 /// lying across, butts to the left, stacked upward in stacks of `PILE_ROWS`.

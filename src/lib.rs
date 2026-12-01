@@ -11,15 +11,18 @@
 //! Each system is a module with its types, its step and its draw: `player`,
 //! `trees`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
 //! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
-//! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts that
-//! tests and `sim` begin from. Its tuning is `tuning.toml`, its asset files are in `assets/`, and its
-//! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
+//! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
+//! that tests and `sim` begin from; `draw` puts their drawing in order. Its
+//! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
+//! in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
 pub mod bucking;
 pub mod camera;
 pub mod clock;
 pub mod cow;
+pub mod draw;
+pub mod event;
 pub mod felling;
 pub mod haul;
 pub mod hud;
@@ -43,6 +46,7 @@ use serde::{Deserialize, Serialize};
 pub use bucking::{BuckingTuning, Cut};
 pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
+pub use event::Event;
 pub use felling::FellingTuning;
 pub use haul::HaulTuning;
 pub use hud::HudTuning;
@@ -50,24 +54,15 @@ pub use menu::{Menu, Tab};
 pub use orders::{Order, OrdersTuning};
 pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
-pub use player::{Facing, Player, PlayerTuning};
+pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
 pub use trees::{Look, Species, Stump, Tree};
-pub use warehouse::WarehouseTuning;
+pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
 pub use wood::{Piece, Trunk};
 
 /// The one map, in `assets/homestead.map`.
 pub const MAP: &str = "homestead";
-
-/// The tag of the warehouse's sprite, of its shadow, and of the player's.
-pub const WAREHOUSE_TAG: &str = "warehouse";
-pub const WAREHOUSE_SHADOW_TAG: &str = "warehouse_shadow";
-
-/// How far down and right of the warehouse its shadow, its own sprite drawn
-/// darker, falls (D20).
-pub const WAREHOUSE_SHADOW: Vec2 = vec2(4.0, 3.0);
-pub const PLAYER_TAG: &str = "player";
 
 /// The numbers a person tunes while watching.
 ///
@@ -103,83 +98,6 @@ impl Default for Tuning {
             Err(error) => panic!("tuning.toml: {error}"),
         }
     }
-}
-
-/// A fact the game emits during a step.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Event {
-    /// The axe bit tree `tree`, which has now taken `chops`.
-    Chopped { tree: u32, chops: u32 },
-    /// The last chop of tree `tree` was refused: its fall `toward` is blocked.
-    FellRefused { tree: u32, toward: Facing },
-    /// Tree `tree` fell `toward` and is now trunk `trunk`, `meters` long, and a
-    /// stump.
-    TreeFelled {
-        tree: u32,
-        trunk: u32,
-        toward: Facing,
-        meters: f32,
-    },
-    /// The axe bit at the cut mark on trunk `trunk`, `bites` times now.
-    CutStruck { trunk: u32, bites: u32 },
-    /// Trunk `trunk` was cut in two: `into` the butt side, which keeps its id,
-    /// and the tip side, `meters` long each.
-    Bucked {
-        trunk: u32,
-        into: [u32; 2],
-        meters: [f32; 2],
-    },
-    /// The logger lifted piece `trunk`, which weighs `kg`.
-    Lifted { trunk: u32, kg: u32 },
-    /// Piece `trunk`, which weighs `kg`, is over the limit and stays down.
-    LiftRefused { trunk: u32, kg: u32 },
-    /// The logger put piece `trunk` down on the ground.
-    PutDown { trunk: u32 },
-    /// Piece `trunk` would lie where it is blocked, and stays carried.
-    PutDownRefused { trunk: u32 },
-    /// Piece `piece` went into stock, which now holds `stock` pieces.
-    Delivered { piece: u32, stock: u32 },
-    /// The stock is full, and piece `piece` stays carried.
-    StockFull { piece: u32 },
-    /// Order `order` was filled from stock and paid `pay`; there is `money` now.
-    OrderFilled { order: u32, pay: u32, money: u32 },
-    /// The stock is `short` pieces of what order `order` asks for.
-    OrderRefused { order: u32, short: u32 },
-    /// Piece `piece` was sold from stock as scrap for `pay`; there is `money` now.
-    ScrapSold { piece: u32, pay: u32, money: u32 },
-    /// `item` was bought for `price`, leaving `money`.
-    Bought { item: Item, price: u32, money: u32 },
-    /// `item` costs `price`, more than the `money` there is.
-    PurchaseRefused { item: Item, price: u32, money: u32 },
-    /// The logger took the cow's lead.
-    LeadTaken,
-    /// The logger let go of the cow's lead.
-    LeadDropped,
-    /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
-    Loaded { trunk: u32, kg: u32 },
-    /// A train running `heading` is due: the signals flash and the track closes.
-    TrainDue { heading: Facing },
-    /// The crossing's lamps changed while it warns of a train: the bell rings.
-    Bell,
-    /// The train stopped short of something on the track.
-    TrainHeld,
-    /// The train running `heading` has left the map, and the track is open.
-    TrainPassed { heading: Facing },
-    /// The logger went to sleep on day `day`.
-    Slept { day: u32 },
-    /// Day `day` began, after sleep or not.
-    Morning { day: u32, slept: bool },
-    /// Order `order`, the one that had waited longest, left the board in the
-    /// morning's bookkeeping.
-    OrderRotated { order: u32 },
-    /// Sapling `sapling` was planted in `cell`, leaving `left` in hand.
-    Planted { sapling: u32, cell: Cell, left: u32 },
-    /// `cell` takes no sapling, `why`, and none was planted.
-    PlantRefused { cell: Cell, why: planting::Refusal },
-    /// Sapling `tree` grew into a standing tree, with the same id, in the
-    /// morning.
-    TreeGrown { tree: u32 },
 }
 
 /// The whole state of the game.
@@ -260,20 +178,6 @@ pub fn map_rect(map: &Map) -> Rect {
         (map.width() * w) as f32,
         (map.height() * h) as f32,
     )
-}
-
-/// A sprite of the world, in the order they are drawn: by the y of their foot,
-/// so what is nearer the bottom of the screen is in front.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Thing {
-    Warehouse,
-    Stump(usize),
-    Sapling(usize),
-    Tree(usize),
-    Cow,
-    Player,
-    /// A car of the train or a signal: an index into `rail::drawables`.
-    Rail(usize),
 }
 
 impl Game for World {
@@ -401,117 +305,7 @@ impl Game for World {
     }
 
     fn draw(&self, d: &mut DrawList) {
-        d.clear(self.tuning.bg_color);
-        d.camera(self.camera);
-        d.tiles(&self.map).tag("map", 0);
-        warehouse::draw_zone(self, d);
-        let view = camera::view(self.camera);
-        // Shadows lie on the ground, under every figure, all in one run so two
-        // that overlap darken once (D20); then the trunks lying on it, which
-        // every figure stands over.
-        d.sprite("warehouse", self.warehouse_base() + WAREHOUSE_SHADOW)
-            .blend(Blend::Darker)
-            .tag(WAREHOUSE_SHADOW_TAG, 0);
-        trees::draw_shadows(&self.trees, &self.stumps, &self.map, view, d);
-        planting::draw_shadows(self, view, d);
-        wood::draw_shadows(&self.trunks, &self.map, view, d);
-        cow::draw_shadow(self, d);
-        rail::draw_shadows(self, view, d);
-        player::draw_shadow(&self.player, d);
-        wood::draw(&self.trunks, &self.map, view, d);
-        warehouse::draw_pile(self, d);
-        cow::draw_ground(self, d);
-        felling::draw_ground(self, d);
-        haul::draw_ground(self, d);
-        planting::draw_ground(self, d);
-
-        let mut things: Vec<(i32, Thing)> = Vec::new();
-        things.push((self.warehouse_base().y as i32, Thing::Warehouse));
-        for (index, tree) in self.trees.iter().enumerate() {
-            let root = trees::root(&self.map, tree);
-            if trees::may_show(root, view) {
-                things.push((root.y as i32, Thing::Tree(index)));
-            }
-        }
-        for (index, stump) in self.stumps.iter().enumerate() {
-            let root = trees::stump_root(&self.map, stump);
-            if trees::may_show(root, view) {
-                things.push((root.y as i32, Thing::Stump(index)));
-            }
-        }
-        for (index, young) in self.planted.iter().enumerate() {
-            let root = planting::root(&self.map, young);
-            if trees::may_show(root, view) {
-                things.push((root.y as i32, Thing::Sapling(index)));
-            }
-        }
-        if let Some(cow) = &self.cow {
-            things.push((cow.at().1, Thing::Cow));
-        }
-        things.push((self.player.feet().y as i32, Thing::Player));
-        for (index, (foot, at, ..)) in rail::drawables(self).into_iter().enumerate() {
-            let tall = (foot as f32 - at.y).max(0.0);
-            if Rect::new(at.x - 10.0, foot as f32 - tall - 32.0, 30.0, tall + 36.0).overlaps(view) {
-                things.push((foot, Thing::Rail(index)));
-            }
-        }
-        things.sort();
-
-        // A tree drawn after the logger whose canopy covers the middle row of
-        // their head from side to side hides them: their cap is drawn over it. A
-        // head only partly behind a tree shows itself, so it gets no cap.
-        let head = player::head(&self.player, &self.tuning.player).center();
-        let across = [head - vec2(3.0, 0.0), head, head + vec2(3.0, 0.0)];
-        let mut behind = false;
-        let mut hidden = false;
-        for (_, thing) in &things {
-            match thing {
-                Thing::Player => behind = true,
-                Thing::Tree(index) if behind => {
-                    let tree = &self.trees[*index];
-                    hidden |= across.iter().all(|&at| trees::hides(&self.map, tree, at));
-                }
-                _ => {}
-            }
-        }
-
-        for (_, thing) in things {
-            match thing {
-                Thing::Warehouse => {
-                    d.sprite("warehouse", self.warehouse_base()).tag(WAREHOUSE_TAG, 0);
-                }
-                Thing::Stump(index) => trees::draw_stump(&self.stumps[index], &self.map, d),
-                Thing::Sapling(index) => planting::draw(&self.planted[index], &self.map, d),
-                Thing::Tree(index) => trees::draw(&self.trees[index], &self.map, d),
-                Thing::Cow => cow::draw(self, d),
-                Thing::Rail(index) => rail::draw_one(self, index, d),
-                Thing::Player => {
-                    player::draw_axe(&self.player, true, d);
-                    haul::draw_load(self, true, d);
-                    player::draw(&self.player, &self.tuning.player, d);
-                    player::draw_axe(&self.player, false, d);
-                    haul::draw_load(self, false, d);
-                }
-            }
-        }
-        if hidden {
-            player::draw_cap(&self.player, &self.tuning.player, d);
-        }
-        felling::draw(self, d);
-        bucking::draw(self, d);
-        haul::draw(self, d);
-        planting::draw_ghost(self, d);
-        smoke::draw(self, d);
-        clock::draw_lights(self, d);
-
-        player::draw_debug(&self.player, d);
-        felling::draw_debug(&self.player, d);
-        trees::draw_debug(&self.trees, &self.map, view, d);
-        cow::draw_debug(self, d);
-        rail::draw_debug(self, d);
-        d.camera(vec2(0.0, 0.0));
-        menu::draw(self, d);
-        hud::draw(self, d);
+        draw::world(self, d);
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {

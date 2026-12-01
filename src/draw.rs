@@ -1,0 +1,160 @@
+//! The world's frame, in the order it is drawn: the ground; every shadow in one
+//! `Blend::Darker` run, so two that overlap darken once (D20); what lies flat on
+//! the ground, the trunks, the woodpile and the ghosts' light; then every
+//! standing sprite sorted by the y of its foot, so what is nearer the bottom of
+//! the screen is in front, and the logger's cap over a tree that hides them;
+//! then the ghosts' outlines, the smoke and the night's light over the figures;
+//! the debug layer; and last, in screen space, the menu and the hint bar.
+//!
+//! Each system draws its own parts; this module only puts them in order.
+
+use engine::prelude::*;
+
+use crate::{
+    World, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
+    trees, warehouse, wood,
+};
+
+/// A sprite of the world, sorted with the rest by the y of its foot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Thing {
+    Warehouse,
+    Stump(usize),
+    Sapling(usize),
+    Tree(usize),
+    Cow,
+    Player,
+    /// A car of the train or a signal: an index into `rail::drawables`.
+    Rail(usize),
+}
+
+/// The whole frame.
+pub fn world(world: &World, d: &mut DrawList) {
+    d.clear(world.tuning.bg_color);
+    d.camera(world.camera);
+    let view = camera::view(world.camera);
+    ground(world, view, d);
+    let things = things(world, view);
+    figures(world, &things, d);
+    if hidden(world, &things) {
+        player::draw_cap(&world.player, &world.tuning.player, d);
+    }
+    felling::draw(world, d);
+    bucking::draw(world, d);
+    haul::draw(world, d);
+    planting::draw_ghost(world, d);
+    smoke::draw(world, d);
+    clock::draw_lights(world, d);
+    debug(world, view, d);
+    d.camera(vec2(0.0, 0.0));
+    menu::draw(world, d);
+    hud::draw(world, d);
+}
+
+/// The map, the drop zone, the shadows, and what lies flat on the ground under
+/// every figure.
+fn ground(world: &World, view: Rect, d: &mut DrawList) {
+    d.tiles(&world.map).tag("map", 0);
+    warehouse::draw_zone(world, d);
+    warehouse::draw_shadow(world, d);
+    trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
+    planting::draw_shadows(world, view, d);
+    wood::draw_shadows(&world.trunks, &world.map, view, d);
+    cow::draw_shadow(world, d);
+    rail::draw_shadows(world, view, d);
+    player::draw_shadow(&world.player, d);
+    wood::draw(&world.trunks, &world.map, view, d);
+    warehouse::draw_pile(world, d);
+    cow::draw_ground(world, d);
+    felling::draw_ground(world, d);
+    haul::draw_ground(world, d);
+    planting::draw_ground(world, d);
+}
+
+/// The standing sprites that may show in `view`, each with the y of its foot,
+/// in the order they are drawn.
+fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
+    let mut things: Vec<(i32, Thing)> = Vec::new();
+    things.push((world.warehouse_base().y as i32, Thing::Warehouse));
+    for (index, tree) in world.trees.iter().enumerate() {
+        let root = trees::root(&world.map, tree);
+        if trees::may_show(root, view) {
+            things.push((root.y as i32, Thing::Tree(index)));
+        }
+    }
+    for (index, stump) in world.stumps.iter().enumerate() {
+        let root = trees::stump_root(&world.map, stump);
+        if trees::may_show(root, view) {
+            things.push((root.y as i32, Thing::Stump(index)));
+        }
+    }
+    for (index, young) in world.planted.iter().enumerate() {
+        let root = planting::root(&world.map, young);
+        if trees::may_show(root, view) {
+            things.push((root.y as i32, Thing::Sapling(index)));
+        }
+    }
+    if let Some(cow) = &world.cow {
+        things.push((cow.at().1, Thing::Cow));
+    }
+    things.push((world.player.feet().y as i32, Thing::Player));
+    for (index, (foot, at, ..)) in rail::drawables(world).into_iter().enumerate() {
+        let tall = (foot as f32 - at.y).max(0.0);
+        if Rect::new(at.x - 10.0, foot as f32 - tall - 32.0, 30.0, tall + 36.0).overlaps(view) {
+            things.push((foot, Thing::Rail(index)));
+        }
+    }
+    things.sort();
+    things
+}
+
+/// Whether a tree drawn after the logger covers the middle row of their head
+/// from side to side, which hides them, so their cap is drawn over it. A head
+/// only partly behind a tree shows itself, so it gets no cap.
+fn hidden(world: &World, things: &[(i32, Thing)]) -> bool {
+    let head = player::head(&world.player, &world.tuning.player).center();
+    let across = [head - vec2(3.0, 0.0), head, head + vec2(3.0, 0.0)];
+    let mut behind = false;
+    let mut hidden = false;
+    for (_, thing) in things {
+        match thing {
+            Thing::Player => behind = true,
+            Thing::Tree(index) if behind => {
+                let tree = &world.trees[*index];
+                hidden |= across.iter().all(|&at| trees::hides(&world.map, tree, at));
+            }
+            _ => {}
+        }
+    }
+    hidden
+}
+
+/// The standing sprites, in order.
+fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
+    for &(_, thing) in things {
+        match thing {
+            Thing::Warehouse => warehouse::draw(world, d),
+            Thing::Stump(index) => trees::draw_stump(&world.stumps[index], &world.map, d),
+            Thing::Sapling(index) => planting::draw(&world.planted[index], &world.map, d),
+            Thing::Tree(index) => trees::draw(&world.trees[index], &world.map, d),
+            Thing::Cow => cow::draw(world, d),
+            Thing::Rail(index) => rail::draw_one(world, index, d),
+            Thing::Player => {
+                player::draw_axe(&world.player, true, d);
+                haul::draw_load(world, true, d);
+                player::draw(&world.player, &world.tuning.player, d);
+                player::draw_axe(&world.player, false, d);
+                haul::draw_load(world, false, d);
+            }
+        }
+    }
+}
+
+/// The boxes the debug layer shows.
+fn debug(world: &World, view: Rect, d: &mut DrawList) {
+    player::draw_debug(&world.player, d);
+    felling::draw_debug(&world.player, d);
+    trees::draw_debug(&world.trees, &world.map, view, d);
+    cow::draw_debug(world, d);
+    rail::draw_debug(world, d);
+}

@@ -1,0 +1,84 @@
+//! The facts the game emits during a step, which `sim` writes out, tests read,
+//! and `sound` and `save` answer to.
+
+use engine::prelude::*;
+use serde::Serialize;
+
+use crate::{Facing, Item, planting};
+
+/// A fact the game emits during a step.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// The axe bit tree `tree`, which has now taken `chops`.
+    Chopped { tree: u32, chops: u32 },
+    /// The last chop of tree `tree` was refused: its fall `toward` is blocked.
+    FellRefused { tree: u32, toward: Facing },
+    /// Tree `tree` fell `toward` and is now trunk `trunk`, `meters` long, and a
+    /// stump.
+    TreeFelled {
+        tree: u32,
+        trunk: u32,
+        toward: Facing,
+        meters: f32,
+    },
+    /// The axe bit at the cut mark on trunk `trunk`, `bites` times now.
+    CutStruck { trunk: u32, bites: u32 },
+    /// Trunk `trunk` was cut in two: `into` the butt side, which keeps its id,
+    /// and the tip side, `meters` long each.
+    Bucked {
+        trunk: u32,
+        into: [u32; 2],
+        meters: [f32; 2],
+    },
+    /// The logger lifted piece `trunk`, which weighs `kg`.
+    Lifted { trunk: u32, kg: u32 },
+    /// Piece `trunk`, which weighs `kg`, is over the limit and stays down.
+    LiftRefused { trunk: u32, kg: u32 },
+    /// The logger put piece `trunk` down on the ground.
+    PutDown { trunk: u32 },
+    /// Piece `trunk` would lie where it is blocked, and stays carried.
+    PutDownRefused { trunk: u32 },
+    /// Piece `piece` went into stock, which now holds `stock` pieces.
+    Delivered { piece: u32, stock: u32 },
+    /// The stock is full, and piece `piece` stays carried.
+    StockFull { piece: u32 },
+    /// Order `order` was filled from stock and paid `pay`; there is `money` now.
+    OrderFilled { order: u32, pay: u32, money: u32 },
+    /// The stock is `short` pieces of what order `order` asks for.
+    OrderRefused { order: u32, short: u32 },
+    /// Piece `piece` was sold from stock as scrap for `pay`; there is `money` now.
+    ScrapSold { piece: u32, pay: u32, money: u32 },
+    /// `item` was bought for `price`, leaving `money`.
+    Bought { item: Item, price: u32, money: u32 },
+    /// `item` costs `price`, more than the `money` there is.
+    PurchaseRefused { item: Item, price: u32, money: u32 },
+    /// The logger took the cow's lead.
+    LeadTaken,
+    /// The logger let go of the cow's lead.
+    LeadDropped,
+    /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
+    Loaded { trunk: u32, kg: u32 },
+    /// A train running `heading` is due: the signals flash and the track closes.
+    TrainDue { heading: Facing },
+    /// The crossing's lamps changed while it warns of a train: the bell rings.
+    Bell,
+    /// The train stopped short of something on the track.
+    TrainHeld,
+    /// The train running `heading` has left the map, and the track is open.
+    TrainPassed { heading: Facing },
+    /// The logger went to sleep on day `day`.
+    Slept { day: u32 },
+    /// Day `day` began, after sleep or not.
+    Morning { day: u32, slept: bool },
+    /// Order `order`, the one that had waited longest, left the board in the
+    /// morning's bookkeeping.
+    OrderRotated { order: u32 },
+    /// Sapling `sapling` was planted in `cell`, leaving `left` in hand.
+    Planted { sapling: u32, cell: Cell, left: u32 },
+    /// `cell` takes no sapling, `why`, and none was planted.
+    PlantRefused { cell: Cell, why: planting::Refusal },
+    /// Sapling `tree` grew into a standing tree, with the same id, in the
+    /// morning.
+    TreeGrown { tree: u32 },
+}
