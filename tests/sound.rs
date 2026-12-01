@@ -96,11 +96,28 @@ fn every_sound_is_short_and_none_clips() {
         let samples = sound.sound();
         let peak = samples.samples.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
         assert!(peak < 0.95, "`{}` peaks at {peak}", sound.name);
-        assert!(samples.seconds() < 1.0, "`{}` lasts {} s", sound.name, samples.seconds());
+        // The longest is a tree coming down, 1.8 s.
+        assert!(samples.seconds() < 2.0, "`{}` lasts {} s", sound.name, samples.seconds());
     }
-    // The bell dies away before the lamps change and it rings again.
-    let bell = assets().sound("bell").expect("a bell").sound();
-    assert!(bell.seconds() < FLASH_STEPS as f32 / 60.0, "the bell lasts {} s", bell.seconds());
+    // The bell rings on under the next strike, as a bell does, but it is down
+    // to a tenth before the lamps change and it rings again.
+    let bell = assets().sound("bell").expect("a bell").sound().makeup();
+    let ring = FLASH_STEPS as f32 / 60.0;
+    assert!(bell.rise + bell.fall < ring, "the bell is at a tenth after {} s", bell.rise + bell.fall);
+}
+
+#[test]
+fn the_blows_on_wood_sound_of_wood_and_not_of_hiss() {
+    // What the owner heard as a blow on wood, of the chop (the engine's
+    // docs/sound-design.md): half the energy between 200 and 600 Hz, no third
+    // of an octave holding near half, which rings hollow, and quickly down.
+    for name in ["chop", "bite", "thud", "stack"] {
+        let makeup = assets().sound(name).expect(name).sound().makeup();
+        let half = makeup.half_hz.expect("a pitch");
+        assert!((200.0..600.0).contains(&half), "`{name}`: half under {half} Hz");
+        assert!(makeup.bands[0].0 < 0.45, "`{name}`: {makeup}");
+        assert!(makeup.fall < 0.1, "`{name}`: {makeup}");
+    }
 }
 
 #[test]

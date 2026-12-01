@@ -1,136 +1,152 @@
-# The game's sounds (D30), each played by an event (`World::sound` in
-# `src/lib.rs`). sfxr's fields: see the engine's docs/sound.md. A time `t` is
-# t² × 2.27 s, and a frequency `f` about 3528 × f² Hz. `cargo sim sound NAME`
-# draws one and prints its length and energy.
-
-# The axe bites a standing tree: a short, dull knock of low noise.
+# The game's sounds (D30), each played by an event (`sound::of` in
+# `src/sound.rs`). Each is layers (the engine's A112): a preset named for a
+# thing (`chop`, `knock`, `crack`, `thud`, `drag`, `tree_fall`, `bar`), moved
+# by `pitch` and `stretch`, or voices of its own (`modes`, `noise`, `thump`,
+# `grains`), at the `energy` the sfxr sound it replaced had, where it can hold
+# it. `vary = 1.0` on what happens over and over: each play is one of four
+# blows. See the engine's docs/sound.md and docs/sound-design.md.
+# `cargo sim sound NAME` writes one and prints what it is made of.
+# The axe bites a standing tree.
 [chop]
-wave = "noise"
-frequency = 0.22
-sustain = 0.03
-punch = 0.7
-decay = 0.16
-lowpass = 0.5
-volume = 0.3
+preset = "chop"
+energy = -30.8
+vary = 1.0
 
-# The axe bites a trunk lying down at the cut mark: the chop a touch higher.
+# The axe bites a trunk lying down at the cut mark: a touch higher, less mass.
 [bite]
-wave = "noise"
-frequency = 0.27
-sustain = 0.03
-punch = 0.7
-decay = 0.14
-lowpass = 0.55
-volume = 0.28
+preset = "knock"
+pitch = 1.2
+energy = -32.5
+vary = 1.0
 
-# A tree comes down: a long, low crash that rumbles out.
+[[bite.layer]]
+kind = "grains"
+at = 0.004
+count = 5
+over = 0.03
+hz = [1500, 4000]
+each = [0.05, 0.15]
+
+# A tree comes down. The sfxr sound held -16.7 dB as one burst of noise; this
+# one's blows cannot hold that under full scale.
 [fell]
-wave = "noise"
-frequency = 0.1
-slide = -0.05
-attack = 0.02
-sustain = 0.32
-punch = 0.4
-decay = 0.55
-lowpass = 0.35
-volume = 0.3
+preset = "tree_fall"
+energy = -22
 
-# A trunk is cut in two: a sharp crack.
+# A trunk is cut in two.
 [split]
-wave = "noise"
-frequency = 0.42
-sustain = 0.05
-punch = 0.9
-decay = 0.22
-lowpass = 0.75
-volume = 0.3
+preset = "crack"
+energy = -31.5
+vary = 1.0
 
-# A piece comes up into the logger's arms: a short rising grunt.
+# A piece comes up into the logger's arms.
 [lift]
-wave = "square"
-duty = 0.5
-frequency = 0.17
-slide = 0.25
-sustain = 0.12
-decay = 0.18
-lowpass = 0.3
-volume = 0.3
+preset = "drag"
+energy = -25
 
-# A piece goes down on the ground or onto the sled: a soft thud.
+# A piece goes down on the ground or onto the sled.
 [thud]
-wave = "noise"
-frequency = 0.12
-sustain = 0.02
-punch = 0.6
-decay = 0.16
-lowpass = 0.3
-volume = 0.45
+preset = "thud"
+energy = -28.2
+vary = 1.0
 
-# A sapling planted: a soft pat of earth, low and short.
+# A sapling planted: a soft pat of earth, no wood in it.
 [plant]
-wave = "noise"
-frequency = 0.18
-sustain = 0.03
-punch = 0.3
-decay = 0.12
-lowpass = 0.4
-volume = 0.4
+energy = -30.7
+vary = 1.0
 
-# A piece goes into stock: a wooden knock, two notes falling.
+[[plant.layer]]
+kind = "noise"
+filter = "band"
+hz = 420
+q = 0.8
+attack = 0.003
+decay = 0.025
+seconds = 0.15
+
+[[plant.layer]]
+kind = "thump"
+hz = [190, 120]
+decay = 0.03
+level = 0.08
+
+# A piece goes into stock: wood on wood, twice, the second lower.
 [stack]
-wave = "sine"
-frequency = 0.36
-change_amount = -0.3
-change_speed = 0.72
-sustain = 0.1
-punch = 0.5
-decay = 0.24
-volume = 0.35
+energy = -25
+vary = 1.0
 
-# Anything refused: a low, dull double buzz.
+[[stack.layer]]
+preset = "knock"
+pitch = 1.5
+
+[[stack.layer]]
+preset = "knock"
+at = 0.07
+pitch = 1.25
+level = 0.6
+
+# Anything refused: two dull notes on a damped bar, falling.
 [refused]
-wave = "square"
-duty = 0.4
-frequency = 0.2
-change_amount = -0.25
-change_speed = 0.65
-sustain = 0.15
-decay = 0.2
-lowpass = 0.45
-volume = 0.22
+energy = -24.2
 
-# An order filled and paid: a bright coin, stepping up.
+[[refused.layer]]
+kind = "noise"
+filter = "band"
+hz = 1200
+q = 1.5
+decay = 0.002
+seconds = 0.008
+level = 0.3
+notes = [[0.0, 1200], [0.12, 1200]]
+
+[[refused.layer]]
+kind = "modes"
+hz = 330
+modes = [[1.0, 1.0, 0.08], [3.98, 0.28, 0.025], [9.9, 0.1, 0.01]]
+notes = [[0.0, 330], [0.12, 247]]
+
+# An order filled and paid: two notes on a wooden bar and a small bell.
 [coin]
-wave = "square"
-frequency = 0.5
-change_amount = 0.45
-change_speed = 0.62
-sustain = 0.1
-punch = 0.4
-decay = 0.35
-volume = 0.22
+preset = "bar"
+energy = -21.9
 
-# A piece sold as scrap: a small, flat coin.
+# A piece sold as scrap: one small note.
 [scrap]
-wave = "square"
-frequency = 0.44
-sustain = 0.04
-punch = 0.3
-decay = 0.18
-volume = 0.18
+energy = -30.1
 
-# Something bought from the shop: a rising flourish.
+[[scrap.layer]]
+kind = "modes"
+hz = 784
+modes = [[1.0, 1.0, 0.06], [3.98, 0.28, 0.02]]
+
+# Something bought from the shop: three notes rising, the bell on the last.
 [bought]
-wave = "square"
-duty = 0.3
-frequency = 0.3
-slide = 0.22
-repeat_speed = 0.55
-sustain = 0.3
-decay = 0.35
-volume = 0.2
+energy = -19.5
 
-# The cow's lead taken: a low moo that sags at the end.
+[[bought.layer]]
+kind = "noise"
+filter = "band"
+hz = 2500
+q = 1.5
+decay = 0.0015
+seconds = 0.008
+level = 0.25
+notes = [[0.0, 2500], [0.1, 2500], [0.2, 2500]]
+
+[[bought.layer]]
+kind = "modes"
+hz = 523.25
+modes = [[1.0, 1.0, 0.16], [3.98, 0.28, 0.05], [9.9, 0.1, 0.02]]
+notes = [[0.0, 523.25], [0.1, 659.25], [0.2, 783.99]]
+
+[[bought.layer]]
+kind = "modes"
+at = 0.2
+hz = 3136
+modes = [[1.0, 1.0, 0.14], [2.76, 0.3, 0.06]]
+level = 0.12
+
+# The cow's lead taken. sfxr's, as it was: an animal wants a recording.
 [moo]
 wave = "saw"
 frequency = 0.2
@@ -144,26 +160,35 @@ lowpass = 0.22
 lowpass_resonance = 0.4
 volume = 0.3
 
-# The cow's lead let go: a soft low blip, falling.
+# The cow's lead let go: a rope dropped, soft and low.
 [let_go]
-wave = "sine"
-frequency = 0.28
-slide = -0.25
-sustain = 0.08
-decay = 0.2
-volume = 0.3
+energy = -27
 
-# The crossing's bell, rung each time its lamps change while it warns: a high
-# ding that dies away before the next.
+[[let_go.layer]]
+kind = "thump"
+hz = [220, 130]
+decay = 0.04
+level = 0.12
+
+[[let_go.layer]]
+kind = "noise"
+filter = "band"
+hz = 400
+q = 0.8
+attack = 0.002
+decay = 0.015
+
+# The crossing's bell: a hand bell struck once.
 [bell]
-wave = "sine"
-frequency = 0.62
-sustain = 0.0
-punch = 0.6
-decay = 0.32
-volume = 0.16
+energy = -30.1
 
-# The train held short of something on the track: a two-tone whistle.
+[[bell.layer]]
+kind = "modes"
+hz = 1568
+modes = [[1.0, 1.0, 0.1], [2.0, 0.3, 0.06], [2.9, 0.2, 0.04]]
+
+# The train held short of something on the track. sfxr's, as it was: a whistle
+# with steam in it wants a recording.
 [whistle]
 wave = "square"
 duty = 0.35
@@ -178,23 +203,24 @@ vibrato_speed = 0.5
 lowpass = 0.55
 volume = 0.2
 
-# The logger lies down to sleep: a soft tone sinking away.
+# The logger lies down to sleep: two soft notes, sinking.
 [sleep]
-wave = "sine"
-frequency = 0.42
-slide = -0.12
-attack = 0.12
-sustain = 0.2
-decay = 0.5
-volume = 0.22
+energy = -21.5
+
+[[sleep.layer]]
+kind = "modes"
+hz = 392
+attack = 0.02
+modes = [[1.0, 1.0, 0.12], [2.0, 0.15, 0.07]]
+notes = [[0.0, 392], [0.25, 294]]
 
 # A new day begins: a soft chime, stepping up.
 [morning]
-wave = "sine"
-frequency = 0.45
-change_amount = 0.3
-change_speed = 0.55
-attack = 0.05
-sustain = 0.18
-decay = 0.48
-volume = 0.22
+energy = -22.2
+
+[[morning.layer]]
+kind = "modes"
+hz = 523.25
+attack = 0.01
+modes = [[1.0, 1.0, 0.1], [2.76, 0.2, 0.05]]
+notes = [[0.0, 523.25], [0.18, 783.99]]

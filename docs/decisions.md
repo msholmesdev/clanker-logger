@@ -260,6 +260,8 @@ Chosen while building it, not asked:
 
 Turned down for now: music, which the engine plays only as one-shot sounds; footsteps, which would be an event each step; a sound for moving through the menu, which has no event; a train's rumble, which would need a sound that follows the train.
 
+The sfxr sounds were made again as layers on 2026-11-30 (D32).
+
 ## D31. Saplings by the bundle, planted ahead of the logger, a full pine in 4 mornings
 
 **Decided** (2026-11-30, before M9), the designer's answers to three questions. It settles D9 for M9.
@@ -278,3 +280,17 @@ Chosen while building it, not asked:
 - Planting is instant: no swing and no wait.
 
 Turned down: saplings one at a time, or free; 3 or 7 mornings; growth only after sleep; refusing stumps' cells; saplings that are not solid until grown, which could grow under the logger or a trunk.
+
+## D32. The sounds made again as layers, to sound like a lumberjack's and not a space game's
+
+**Decided** (2026-11-30, after saving), at the designer's ask: "apply it", of the engine's draft of the game's sounds as layers. The designer had said the sfxr sounds were "more like a retro space game than a lumberjack game"; the engine's `docs/sound-design.md` measured why (the chop was 0.06 s of noise with half its energy above 1,658 Hz, a hiss) and built layers (A112), sounds that vary (A116) and what a sound is made of in `cargo sim sound` (A117), and wrote this game's sounds again as a draft beside its own WAV files.
+
+- `assets/sounds.toml` is that draft: `chop` is the engine's preset of that name, the one the designer called "much better" of six versions (half its energy under 307 Hz, 32%, 18% and 17% in its three loudest bands, at a tenth in 52 ms); `bite` a knock a touch higher with fibres; `fell` the `tree_fall` preset, 1.8 s of a creak, cracks, the crown through the air, the landing and branches settling; `split` a crack, `lift` a drag, `thud` a thud, `stack` two knocks of wood on wood; `plant` and `let_go` soft pats; the coin, the scrap, the purchase, sleep and morning notes on a wooden bar or chime; the bell a hand bell; and every refusal two dull notes falling on a damped bar.
+- Each keeps the energy its sfxr sound had, but four that cannot hold it under full scale with room to spare: `fell` -22 dB (was -16.7), `split` -31.5 (-29.2), `lift` -25 (-23.1) and `stack` -25 (-22.3).
+- `chop`, `bite`, `split`, `thud`, `stack` and `plant`, which happen over and over, vary: each play is one of four blows, chosen by the engine by the frame, so a replay plays the same ones and the game's code and `Rng` are unchanged. Signals, the bell, the coin, the refusal, the whistle, are the same every time.
+- `moo` and `whistle` stay sfxr's: an animal and a whistle with steam in it want a recording, which no preset is.
+- No event's sound changed name, so `src/sound.rs` is as it was.
+- The engine's pin moved to `ec061c2`, the first with layers, which also has saving (A115).
+- The tests: a sound may last up to 2 s (the falling tree), not 1; the bell rings on under its next strike, as a bell does, but is down to a tenth before the lamps change (0.23 s of 0.33); and the blows on wood, `chop`, `bite`, `thud` and `stack`, must read as wood and not hiss: half their energy between 200 and 600 Hz, no band near half, down to a tenth within 0.1 s.
+
+Not yet heard by the designer: these are the engine's files, made by the recipes the designer heard in the engine's study, not the study's own. What is said of them goes here.
