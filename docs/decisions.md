@@ -288,9 +288,23 @@ Turned down: saplings one at a time, or free; 3 or 7 mornings; growth only after
 - `assets/sounds.toml` is that draft: `chop` is the engine's preset of that name, the one the designer called "much better" of six versions (half its energy under 307 Hz, 32%, 18% and 17% in its three loudest bands, at a tenth in 52 ms); `bite` a knock a touch higher with fibres; `fell` the `tree_fall` preset, 1.8 s of a creak, cracks, the crown through the air, the landing and branches settling; `split` a crack, `lift` a drag, `thud` a thud, `stack` two knocks of wood on wood; `plant` and `let_go` soft pats; the coin, the scrap, the purchase, sleep and morning notes on a wooden bar or chime; the bell a hand bell; and every refusal two dull notes falling on a damped bar.
 - Each keeps the energy its sfxr sound had, but four that cannot hold it under full scale with room to spare: `fell` -22 dB (was -16.7), `split` -31.5 (-29.2), `lift` -25 (-23.1) and `stack` -25 (-22.3).
 - `chop`, `bite`, `split`, `thud`, `stack` and `plant`, which happen over and over, vary: each play is one of four blows, chosen by the engine by the frame, so a replay plays the same ones and the game's code and `Rng` are unchanged. Signals, the bell, the coin, the refusal, the whistle, are the same every time.
-- `moo` and `whistle` stay sfxr's: an animal and a whistle with steam in it want a recording, which no preset is.
+- `moo` and `whistle` stay sfxr's: an animal and a whistle with steam in it want a recording, which no preset is. The moo was made again the same day (D33).
 - No event's sound changed name, so `src/sound.rs` is as it was.
 - The engine's pin moved to `ec061c2`, the first with layers, which also has saving (A115).
 - The tests: a sound may last up to 2 s (the falling tree), not 1; the bell rings on under its next strike, as a bell does, but is down to a tenth before the lamps change (0.23 s of 0.33); and the blows on wood, `chop`, `bite`, `thud` and `stack`, must read as wood and not hiss: half their energy between 200 and 600 Hz, no band near half, down to a tenth within 0.1 s.
 
-Not yet heard by the designer: these are the engine's files, made by the recipes the designer heard in the engine's study, not the study's own. What is said of them goes here.
+Heard by the designer on 2026-11-30: "sounds are much better. we still need to rework the cow sound for sure".
+
+## D33. The moo is a voice, made as one and kept as a WAV file
+
+**Decided** (2026-11-30, after D32), at the designer's word on the layered sounds: "sounds are much better. we still need to rework the cow sound for sure".
+
+Chosen while building it, not asked:
+
+- No layer of the engine's synthesizer is a voice: its pitched voices, `modes`, hold one pitch, and `thump` starts at full level and only falls, where a moo swells, rises, sags and wobbles. The engine's `docs/sound-design.md` says an animal wants a recording, and the engine loads a WAV file as a sound. So the moo is `assets/moo.wav`, made by `scripts/make_moo.py` as a voice is made: a source and a filter.
+- The source is the cow's vocal folds, a buzz of harmonics up to 5 kHz falling by about 1/n^0.9, its pitch rising from 112 Hz to 138 Hz as the moo opens and sagging to 92 Hz, with a 5.2 Hz vibrato of 1.2%, a slow drift of jitter, and a little of the half pitch under it for the rasp of a big throat. The filter is the mouth, three formants moving from a closed, nasal "mmm" to an open "ooo-aah" and closing again: "mmmOOOOooom". Breath is noise through the same mouth, more of it at the end. 1.35 s: a swell of 0.18 s, held, a fall of 0.35 s.
+- Its fundamental is thinned so the mouth carries it: the first version had half its energy under 136 Hz, which small speakers barely play. Now half lies under 348 Hz, in 283 Hz 26%, 449 Hz 25% and 566 Hz 14%, at -18.5 dB, the sfxr moo's energy.
+- `[moo] vary = 1.0` in `sounds.toml`: each play at a rate within 4%, a cow a little higher or lower.
+- The script is Python's standard library alone, seeded, so it writes the same bytes each run, and no part of the build: the WAV file is the asset, in git. A test holds the file to a voice: over a second, swelling, half its energy between 200 and 600 Hz, no band ringing as a note.
+
+Turned down: a recording, which would mean finding one free to use and downloading it, and is still the way if this does not land; sfxr's saw under layers of breath, still sfxr's 8-bit voice; a moo of `modes` in notes, which steps where a voice glides.

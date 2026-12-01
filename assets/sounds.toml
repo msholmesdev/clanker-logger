@@ -146,19 +146,10 @@ hz = 3136
 modes = [[1.0, 1.0, 0.14], [2.76, 0.3, 0.06]]
 level = 0.12
 
-# The cow's lead taken. sfxr's, as it was: an animal wants a recording.
+# The cow's lead taken: `moo.wav` (D33), a voice made by `scripts/make_moo.py`,
+# since no layer is a voice. Each play a little higher or lower.
 [moo]
-wave = "saw"
-frequency = 0.2
-slide = -0.12
-attack = 0.18
-sustain = 0.38
-decay = 0.3
-vibrato_depth = 0.12
-vibrato_speed = 0.3
-lowpass = 0.22
-lowpass_resonance = 0.4
-volume = 0.3
+vary = 1.0
 
 # The cow's lead let go: a rope dropped, soft and low.
 [let_go]

@@ -215,6 +215,10 @@ impl Game for World {
             name: "sounds.toml",
             bytes: include_bytes!("../assets/sounds.toml"),
         },
+        AssetFile {
+            name: "moo.wav",
+            bytes: include_bytes!("../assets/moo.wav"),
+        },
     ];
 
     type Tuning = Tuning;

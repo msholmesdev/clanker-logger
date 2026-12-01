@@ -140,7 +140,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13)
 
 ## Sound
 
-- Short sound effects, one for each thing that happens, made by the engine's synthesizer from `assets/sounds.toml`, each of layers that sound like the thing (D32), and those that happen over and over a little different each time: the axe's chop and its bite at a cut mark, a tree's crash, a trunk's crack in two, a lift, a thud put down or onto the sled, a knock into stock, a coin for an order and a small one for scrap, a flourish for a purchase, a moo when the cow's lead is taken, the crossing's bell as its lamps change, a whistle when the train is held, and soft tones for sleep and morning. Every refusal makes the same two dull notes, falling. No music yet, and no sound of walking. **Decided** (D30)
+- Short sound effects, one for each thing that happens, made by the engine's synthesizer from `assets/sounds.toml`, each of layers that sound like the thing (D32), and those that happen over and over a little different each time: the axe's chop and its bite at a cut mark, a tree's crash, a trunk's crack in two, a lift, a thud put down or onto the sled, a knock into stock, a coin for an order and a small one for scrap, a flourish for a purchase, a moo when the cow's lead is taken (a voice made as one, D33), the crossing's bell as its lamps change, a whistle when the train is held, and soft tones for sleep and morning. Every refusal makes the same two dull notes, falling. No music yet, and no sound of walking. **Decided** (D30)
 
 ## Controls
 

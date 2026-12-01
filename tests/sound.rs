@@ -107,6 +107,21 @@ fn every_sound_is_short_and_none_clips() {
 }
 
 #[test]
+fn the_moo_is_a_voice_heard_on_small_speakers() {
+    // `moo.wav`, made by `scripts/make_moo.py` (D33): over a second, swelling
+    // and sagging, its energy over the mouth's formants and not the
+    // fundamental alone, which small speakers barely play, and no one band
+    // ringing as a note.
+    let moo = assets().sound("moo").expect("a moo").sound();
+    assert!(moo.seconds() > 1.0, "the moo lasts {} s", moo.seconds());
+    let makeup = moo.makeup();
+    let half = makeup.half_hz.expect("a pitch");
+    assert!((200.0..600.0).contains(&half), "the moo: {makeup}");
+    assert!(makeup.bands[0].0 < 0.45, "the moo: {makeup}");
+    assert!(makeup.rise > 0.1, "the moo swells: {makeup}");
+}
+
+#[test]
 fn the_blows_on_wood_sound_of_wood_and_not_of_hiss() {
     // What the owner heard as a blow on wood, of the chop (the engine's
     // docs/sound-design.md): half the energy between 200 and 600 Hz, no third
