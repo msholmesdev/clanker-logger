@@ -117,7 +117,8 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
     }
     // The stock has two kinds, 2 m and 3 m, and the shop its items.
     assert_eq!(row_count(&world, Tab::Stock), 2);
-    assert_eq!(row_count(&world, Tab::Shop), Item::ALL.len() as u32);
+    // Every item but the chainsaw, which waits for the bow saw.
+    assert_eq!(row_count(&world, Tab::Shop), Item::ALL.len() as u32 - 1);
     // A held arrow moves once.
     held(&mut world, DOWN, 30);
     assert_eq!(menu(&world), (Tab::Orders, 1));
@@ -228,6 +229,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
             format!("{:<2}{:<22}{}", "", "Cow and sled", "$500"),
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
+            format!("{:<2}{:<22}{}", "", "Bow saw", "$300"),
         ]
     );
     assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));

@@ -10,15 +10,18 @@ use engine::prelude::*;
 use logger::rail::FLASH_STEPS;
 use logger::scenarios::TRAIN_DUE_IN;
 use logger::planting::Refusal;
-use logger::{Event, Facing, Item, World};
+use logger::{Event, Facing, Item, Tool, World};
 
 /// One of every kind of event.
 fn every_event() -> Vec<Event> {
     vec![
-        Event::Chopped { tree: 1, chops: 1 },
+        Event::Chopped { tree: 1, chops: 1, tool: Tool::Axe },
+        Event::Chopped { tree: 1, chops: 1, tool: Tool::Chainsaw },
         Event::FellRefused { tree: 1, toward: Facing::Up },
         Event::TreeFelled { tree: 1, trunk: 2, toward: Facing::Up, meters: 11.0 },
-        Event::CutStruck { trunk: 2, bites: 1 },
+        Event::CutStruck { trunk: 2, bites: 1, tool: Tool::Axe },
+        Event::CutStruck { trunk: 2, bites: 1, tool: Tool::BowSaw },
+        Event::CutStruck { trunk: 2, bites: 1, tool: Tool::Chainsaw },
         Event::Bucked { trunk: 2, into: [2, 3], meters: [3.0, 8.0] },
         Event::Lifted { trunk: 2, kg: 60 },
         Event::LiftRefused { trunk: 3, kg: 160 },

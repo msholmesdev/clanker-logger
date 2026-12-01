@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 24] = [
+pub const STARTS: [&str; 26] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -35,6 +35,8 @@ pub const STARTS: [&str; 24] = [
     "night_train",
     "planting",
     "grove",
+    "sawing",
+    "chainsaw",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -251,6 +253,17 @@ pub fn build(world: &mut World, name: &str) {
                     young.stage = stage.min(world.tuning.planting.grow_mornings.saturating_sub(1));
                 }
             }
+        }
+        // `cutting` with the bow saw bought, which cuts at the mark (D34).
+        "sawing" => {
+            build(world, "cutting");
+            world.bought.push(crate::Item::BowSaw);
+        }
+        // `ready_to_fell` with the bow saw and the chainsaw bought, which fells
+        // and cuts (D34).
+        "chainsaw" => {
+            build(world, "ready_to_fell");
+            world.bought.extend([crate::Item::BowSaw, crate::Item::Chainsaw]);
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

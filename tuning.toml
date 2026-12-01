@@ -12,15 +12,21 @@ walk_frame_steps = 8    # steps each frame of the walk shows
 idle_frame_steps = 40   # steps each frame of the idle breath shows
 
 [felling]
-chops = 6               # chops of the axe that fell a pine (D18)
-swing_steps = 24        # steps of one swing, raised to raised again: 0.4 s
-strike_step = 14        # the step of the swing on which the axe bites
+chops = 6               # chops that fell a pine, a stroke of the tool each (D18, D34)
 shake_steps = 8         # steps a tree shakes after a chop
 
 [bucking]
-bites = 3               # swings of the axe at the mark that cut a trunk (D22)
+bites = 3               # strokes of the tool at the mark that cut a trunk (D22, D34)
 slide_delay = 15        # steps an arrow is held before the mark slides on by itself
 slide_repeat = 4        # steps between slides then: a half meter each
+
+[tools]
+# A stroke of each tool (D34): `steps` from its start to the next's, and the step
+# it bites on. Each job takes the best tool owned for it.
+axe = { steps = 24, strike = 14 }           # a swing of the axe: a pine in 6, 2.4 s; a cut in 3, 1.2 s
+saw = { steps = 12, strike = 8 }            # the bow saw at the mark: a cut in 0.6 s, half the axe's
+chainsaw_fell = { steps = 10, strike = 6 }  # the chainsaw into a tree: a pine in 1 s
+chainsaw_cut = { steps = 6, strike = 4 }    # the chainsaw at the mark: a cut in 0.3 s
 
 [haul]
 pine_kg_per_m = 20      # what a meter of pine weighs
@@ -45,6 +51,8 @@ capacity_price = 150    # the bigger warehouse
 capacity_add = 6        # pieces of stock it adds
 saplings_price = 25     # a bundle of pine saplings (D31)
 saplings_bundle = 5     # saplings in a bundle
+bow_saw_price = 300     # the bow saw, which cuts at the mark in half the axe's time (D34)
+chainsaw_price = 1200   # the chainsaw, on sale once the bow saw is owned: fells and cuts fastest
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)

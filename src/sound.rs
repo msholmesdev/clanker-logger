@@ -2,15 +2,18 @@
 //! game holds no samples: `play` plays the sound the moment the step runs, and
 //! `sim` writes its name beside the event.
 
-use crate::Event;
+use crate::{Event, Tool};
 
 /// The sound `event` plays, or None for an event that is heard as another's:
 /// the train leaving, and the order rotated off the board and a sapling grown
 /// into a pine in the night, under the morning's chime.
 pub fn of(event: &Event) -> Option<&'static str> {
     Some(match event {
+        Event::Chopped { tool: Tool::Chainsaw, .. } => "chainsaw",
         Event::Chopped { .. } => "chop",
-        Event::CutStruck { .. } => "bite",
+        Event::CutStruck { tool: Tool::Axe, .. } => "bite",
+        Event::CutStruck { tool: Tool::BowSaw, .. } => "saw",
+        Event::CutStruck { tool: Tool::Chainsaw, .. } => "chainsaw",
         Event::TreeFelled { .. } => "fell",
         Event::Bucked { .. } => "split",
         Event::Lifted { .. } => "lift",

@@ -1,15 +1,15 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M9 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M10 of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
-//! down with the axe, the way they face, onto the cells a ghost shows; at a
+//! down with the axe, or the chainsaw once bought, the way they face, onto the cells a ghost shows; at a
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
-//! shop. The shop's cow, led, follows their trail with a sled that takes a
+//! shop. The shop's bow saw and chainsaw cut faster, the shop's cow, led, follows their trail with a sled that takes a
 //! whole trunk, and its saplings, planted, grow each morning into pines.
 //!
 //! Each system is a module with its types, its step and its draw: `player`,
-//! `trees`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
+//! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
 //! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
@@ -36,6 +36,7 @@ pub mod scenarios;
 pub mod shop;
 pub mod smoke;
 pub mod sound;
+pub mod tools;
 pub mod trees;
 pub mod warehouse;
 pub mod wood;
@@ -57,6 +58,7 @@ pub use shop::{Item, ShopTuning};
 pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
+pub use tools::{Tool, ToolsTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
 pub use wood::{Piece, Trunk};
@@ -78,6 +80,7 @@ pub struct Tuning {
     pub player: PlayerTuning,
     pub felling: FellingTuning,
     pub bucking: BuckingTuning,
+    pub tools: ToolsTuning,
     pub haul: HaulTuning,
     pub warehouse: WarehouseTuning,
     pub orders: OrdersTuning,
@@ -322,6 +325,7 @@ impl Game for World {
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
         wood::check(&self.trunks, &self.map)?;
+        tools::check(&self.tuning.tools)?;
         felling::check(self)?;
         bucking::check(self)?;
         haul::check(self)?;

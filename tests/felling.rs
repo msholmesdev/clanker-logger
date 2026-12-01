@@ -46,7 +46,7 @@ fn ready(toward: Facing) -> (World, usize) {
 
 /// Steps enough to swing `n` times, holding `a`.
 fn swings(world: &World, n: u32) -> u32 {
-    world.tuning.felling.swing_steps * n
+    world.tuning.tools.axe.steps * n
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn a_tap_swings_once_and_the_logger_stands_still_through_it() {
     let at = body_at(&world);
     let mut events = hold(&mut world, A, 1);
     // Walking during the swing goes nowhere.
-    let rest = world.tuning.felling.swing_steps - 1;
+    let rest = world.tuning.tools.axe.steps - 1;
     events.extend(hold(&mut world, UP, rest));
     assert_eq!(body_at(&world), at);
     assert_eq!(chops(&events), 1);

@@ -58,7 +58,7 @@ fn slide_to(world: &mut World, to: u32, toward_tip: Input, toward_stump: Input) 
 
 /// Holds `a` through the swings of one cut, then lets go.
 fn cut(world: &mut World) -> Vec<Event> {
-    let steps = world.tuning.felling.swing_steps * world.tuning.bucking.bites;
+    let steps = world.tuning.tools.axe.steps * world.tuning.bucking.bites;
     let mut events = hold(world, A, steps);
     events.extend(hold(world, Input::NONE, 1));
     events
@@ -221,7 +221,7 @@ fn a_does_not_open_cut_mode_with_a_tree_in_reach_or_held_from_felling() {
     assert_eq!(world.cut, None);
     assert!(matches!(world.player.chop.map(|c| c.at), Some(Aim::Tree(_))));
     // Held through the fall, with the trunk now in front, it still does not open.
-    let steps = world.tuning.felling.swing_steps * (world.tuning.felling.chops + 2);
+    let steps = world.tuning.tools.axe.steps * (world.tuning.felling.chops + 2);
     let events = hold(&mut world, A, steps);
     assert!(events.iter().any(|e| matches!(e, Event::TreeFelled { .. })));
     assert_eq!(world.cut, None);
@@ -297,7 +297,7 @@ fn after_a_cut_the_mark_rests_on_it_and_slides_over_it() {
 #[test]
 fn moving_the_mark_starts_the_bites_again() {
     let mut world = cutting();
-    let swing = world.tuning.felling.swing_steps;
+    let swing = world.tuning.tools.axe.steps;
     let events = hold(&mut world, A, swing);
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(world.cut.unwrap().bites, 1);

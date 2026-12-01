@@ -127,6 +127,8 @@ pub fn priced(start: &str) -> Tuning {
     tuning.shop.capacity_add = 6;
     tuning.shop.saplings_price = 25;
     tuning.shop.saplings_bundle = 5;
+    tuning.shop.bow_saw_price = 300;
+    tuning.shop.chainsaw_price = 1200;
     tuning.warehouse.capacity = 12;
     tuning
 }

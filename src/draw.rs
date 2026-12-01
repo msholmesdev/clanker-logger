@@ -140,10 +140,10 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Cow => cow::draw(world, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Player => {
-                player::draw_axe(&world.player, true, d);
+                player::draw_tool(&world.player, true, d);
                 haul::draw_load(world, true, d);
                 player::draw(&world.player, &world.tuning.player, d);
-                player::draw_axe(&world.player, false, d);
+                player::draw_tool(&world.player, false, d);
                 haul::draw_load(world, false, d);
             }
         }

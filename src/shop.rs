@@ -1,7 +1,9 @@
 //! The shop (D5, D26): what the warehouse sells with the money orders and
-//! scrap bring. The cow and its sled, and a bigger warehouse, which adds to the
-//! stock's capacity, are each bought once; saplings, by the bundle, as often as
-//! there is money (D31). A purchase without the money is refused.
+//! scrap bring. The cow and its sled, a bigger warehouse, which adds to the
+//! stock's capacity, and the bow saw and the chainsaw (D34) are each bought
+//! once; saplings, by the bundle, as often as there is money (D31). A purchase
+//! without the money is refused. The chainsaw is on sale only once the bow saw
+//! is owned: till then the shop does not list it.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,11 +19,21 @@ pub enum Item {
     Capacity,
     /// A bundle of `saplings_bundle` pine saplings, to plant (D31).
     Saplings,
+    /// The bow saw, which cuts at the mark faster than the axe (D34).
+    BowSaw,
+    /// The chainsaw, which fells and cuts fastest (D34).
+    Chainsaw,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 3] = [Item::Cow, Item::Capacity, Item::Saplings];
+    pub const ALL: [Item; 5] = [
+        Item::Cow,
+        Item::Capacity,
+        Item::Saplings,
+        Item::BowSaw,
+        Item::Chainsaw,
+    ];
 
     /// Its price.
     pub fn price(self, tuning: &ShopTuning) -> u32 {
@@ -29,6 +41,8 @@ impl Item {
             Item::Cow => tuning.cow_price,
             Item::Capacity => tuning.capacity_price,
             Item::Saplings => tuning.saplings_price,
+            Item::BowSaw => tuning.bow_saw_price,
+            Item::Chainsaw => tuning.chainsaw_price,
         }
     }
 
@@ -38,6 +52,8 @@ impl Item {
             Item::Cow => "Cow and sled".to_string(),
             Item::Capacity => format!("Bigger warehouse +{}", tuning.capacity_add),
             Item::Saplings => format!("{} pine saplings", tuning.saplings_bundle),
+            Item::BowSaw => "Bow saw".to_string(),
+            Item::Chainsaw => "Chainsaw".to_string(),
         }
     }
 
@@ -58,6 +74,9 @@ pub struct ShopTuning {
     /// The price of a bundle of saplings, and the saplings in it.
     pub saplings_price: u32,
     pub saplings_bundle: u32,
+    /// The price of the bow saw, and of the chainsaw (D34).
+    pub bow_saw_price: u32,
+    pub chainsaw_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -65,11 +84,22 @@ pub fn owned(world: &World, item: Item) -> bool {
     world.bought.contains(&item)
 }
 
+/// Whether `item` is on sale: the chainsaw once the bow saw is owned, the rest
+/// always.
+pub fn on_sale(world: &World, item: Item) -> bool {
+    item != Item::Chainsaw || owned(world, Item::BowSaw)
+}
+
+/// What the shop lists, in its order.
+pub fn for_sale(world: &World) -> Vec<Item> {
+    Item::ALL.into_iter().filter(|&item| on_sale(world, item)).collect()
+}
+
 /// Buys `item`, taking its price from the money, or refuses for want of it.
-/// Nothing happens to one already owned. Saplings go into the logger's hands,
+/// Nothing happens to one already owned or not on sale. Saplings go into the logger's hands,
 /// the others into what is owned. Returns whether it was bought.
 pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
-    if owned(world, item) {
+    if owned(world, item) || !on_sale(world, item) {
         return false;
     }
     let price = item.price(&world.tuning.shop);
@@ -96,8 +126,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// Nothing is owned twice, and only what is bought once is owned.
+/// Nothing is owned twice, only what is bought once is owned, and the
+/// chainsaw only with the bow saw.
 pub fn check(world: &World) -> Result<(), String> {
+    if owned(world, Item::Chainsaw) && !owned(world, Item::BowSaw) {
+        return Err("the chainsaw is owned without the bow saw".to_string());
+    }
     for (index, item) in world.bought.iter().enumerate() {
         if !item.once() {
             return Err(format!("{item:?} is among what is owned"));

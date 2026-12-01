@@ -4,7 +4,8 @@
 //! still. A mark lies across the trunk at the half meter nearest them; the arrows
 //! along the trunk slide it a half meter a press, repeating when held, over the
 //! cuts already made to the next place a cut may go. `a` swings the axe at the
-//! mark, held it keeps swinging, and the tuning's `bites` cut the piece in two.
+//! mark, or saws with the best saw owned (D34), held it keeps on, and the
+//! tuning's `bites` cut the piece in two.
 //! Moving the mark starts the count again. `b` leaves.
 //!
 //! The mode is on a trunk's line, the pieces of one tree lying end to end, so
@@ -18,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, CLEAR_COLOR};
 use crate::player::{Aim, Chop};
+use crate::tools::{self, Job, Tool};
 use crate::wood::{self, Line, THICK, Trunk};
 use crate::{Event, Facing, Species, World};
 
@@ -40,8 +42,8 @@ pub const INK: Color = Color::hex(0x1a1c2c);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BuckingTuning {
-    /// Bites of the axe at the mark that cut a trunk in two. Each is one swing,
-    /// timed as felling's.
+    /// Bites at the mark that cut a trunk in two. Each is one stroke of the
+    /// tool, timed by `ToolsTuning`.
     pub bites: u32,
     /// Steps an arrow is held before the mark slides on by itself.
     pub slide_delay: u32,
@@ -207,16 +209,16 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         world.player.chop = None;
         return true;
     }
-    let swing = world.tuning.felling.clone();
     let tuning = world.tuning.bucking.clone();
     if let Some(mut chop) = world.player.chop {
+        let stroke = world.tuning.tools.stroke(chop.tool, Job::Cut);
         chop.step += 1;
-        let strike = chop.step == swing.strike_step;
+        let strike = chop.step == stroke.strike;
         chop.struck |= strike;
-        let done = chop.step >= swing.swing_steps.max(1);
+        let done = chop.step >= stroke.steps.max(1);
         world.player.chop = (!done).then_some(chop);
         if strike {
-            bite(world, &mut cut, &tuning, events);
+            bite(world, &mut cut, &tuning, chop.tool, events);
         }
         if !done {
             world.cut = Some(cut);
@@ -245,6 +247,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
 
     if input.a && piece_at(&world.trunks, cut.line, cut.mark).is_some() {
         world.player.chop = Some(Chop {
+            tool: tools::best(world, Job::Cut),
             at: Aim::Mark,
             step: 0,
             struck: false,
@@ -257,8 +260,14 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// The axe bites at the mark; on the tuning's last bite the piece there is cut.
-fn bite(world: &mut World, cut: &mut Cut, tuning: &BuckingTuning, events: &mut Vec<Event>) {
+/// `tool` bites at the mark; on the tuning's last bite the piece there is cut.
+fn bite(
+    world: &mut World,
+    cut: &mut Cut,
+    tuning: &BuckingTuning,
+    tool: Tool,
+    events: &mut Vec<Event>,
+) {
     let Some(index) = piece_at(&world.trunks, cut.line, cut.mark) else {
         return;
     };
@@ -267,6 +276,7 @@ fn bite(world: &mut World, cut: &mut Cut, tuning: &BuckingTuning, events: &mut V
     events.push(Event::CutStruck {
         trunk: id,
         bites: cut.bites,
+        tool,
     });
     if cut.bites >= tuning.bites.max(1) {
         cut.bites = 0;

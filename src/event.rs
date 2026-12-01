@@ -4,14 +4,14 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, planting};
+use crate::{Facing, Item, Tool, planting};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    /// The axe bit tree `tree`, which has now taken `chops`.
-    Chopped { tree: u32, chops: u32 },
+    /// `tool` bit tree `tree`, which has now taken `chops`.
+    Chopped { tree: u32, chops: u32, tool: Tool },
     /// The last chop of tree `tree` was refused: its fall `toward` is blocked.
     FellRefused { tree: u32, toward: Facing },
     /// Tree `tree` fell `toward` and is now trunk `trunk`, `meters` long, and a
@@ -22,8 +22,8 @@ pub enum Event {
         toward: Facing,
         meters: f32,
     },
-    /// The axe bit at the cut mark on trunk `trunk`, `bites` times now.
-    CutStruck { trunk: u32, bites: u32 },
+    /// `tool` bit at the cut mark on trunk `trunk`, `bites` times now.
+    CutStruck { trunk: u32, bites: u32, tool: Tool },
     /// Trunk `trunk` was cut in two: `into` the butt side, which keeps its id,
     /// and the tip side, `meters` long each.
     Bucked {

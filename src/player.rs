@@ -7,6 +7,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::map_rect;
+use crate::tools::Tool;
 
 /// The tag of the logger's sprite.
 pub const PLAYER_TAG: &str = "player";
@@ -116,11 +117,12 @@ pub enum Aim {
     Mark,
 }
 
-/// A swing of the axe under way: what it is at, the steps since it began, and
-/// whether the axe has bitten yet, which shows the strike frame.
+/// A stroke of a tool under way (D34): the tool, what it is at, the steps since
+/// it began, and whether it has bitten yet, which shows the strike frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chop {
+    pub tool: Tool,
     pub at: Aim,
     pub step: u32,
     pub struck: bool,
@@ -302,13 +304,15 @@ pub fn draw(player: &Player, tuning: &PlayerTuning, d: &mut DrawList) {
         .tag(PLAYER_TAG, 0);
 }
 
-/// The tag of the axe while it swings.
+/// The tag of the axe while it swings; the saw's and the chainsaw's are their
+/// sprites' names, `Tool::sprite`.
 pub const AXE_TAG: &str = "axe";
 
-/// The axe, while a swing is under way: raised, then bitten into the tree. Facing
-/// up the axe is behind the logger, so it is drawn before them; facing down or to
-/// a side, after. `before` says which of the two calls this is.
-pub fn draw_axe(player: &Player, before: bool, d: &mut DrawList) {
+/// The tool, while a stroke is under way: the axe raised, then bitten in; the
+/// bow saw drawn back, then pushed; the chainsaw held in, shaking. Facing up the
+/// tool is behind the logger, so it is drawn before them; facing down or to a
+/// side, after. `before` says which of the two calls this is.
+pub fn draw_tool(player: &Player, before: bool, d: &mut DrawList) {
     let Some(chop) = player.chop else { return };
     if before != (player.facing == Facing::Up) {
         return;
@@ -318,10 +322,11 @@ pub fn draw_axe(player: &Player, before: bool, d: &mut DrawList) {
         Facing::Up => 2,
         Facing::Left | Facing::Right => 4,
     };
-    d.sprite("axe", player.feet())
+    let sprite = chop.tool.sprite();
+    d.sprite(sprite, player.feet())
         .frame(first + u32::from(chop.struck))
         .flip_x(player.facing == Facing::Left)
-        .tag(AXE_TAG, 0);
+        .tag(sprite, 0);
 }
 
 /// The box the logger's head is drawn in.

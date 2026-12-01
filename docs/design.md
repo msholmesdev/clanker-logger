@@ -70,7 +70,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 ## Cutting tools
 
 - **Axe.** **Decided**: what you start with.
-- **Bow saw**, faster bucking, then **chainsaw**, faster felling and bucking. *Proposed* middle steps.
+- **Bow saw**, faster bucking, then **chainsaw**, faster felling and bucking. **Decided** (D34): the bow saw cuts at the mark in about 0.6 s, half the axe's 1.2 s; the chainsaw fells a pine in about 1 s, against the axe's 2.5 s, and cuts in about 0.3 s. The shop sells the bow saw for $300 and, once it is owned, the chainsaw for $1,200. No button picks a tool: each job takes the best one owned, so the axe fells until the chainsaw comes.
 - **Tractor.** **Decided**: for felling. You drive it up to a tree and it fells fast, in the direction you face, by the same preview rule. Whether it also bucks is *Open*.
 
 ## Progression
@@ -92,7 +92,7 @@ First guess at the order:
 
 Side purchases: warehouse capacity, saplings, cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*
 
-Every tool keeps a use after the next one arrives. *Proposed* (D13)
+Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe keeps felling while the bow saw is the best saw. **Decided** (D34)
 
 ## The map
 

@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::shop::Item;
 use crate::{Event, World, clock, felling, orders, shop, warehouse};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
@@ -96,7 +95,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
     match tab {
         Tab::Orders => world.orders.len() as u32,
         Tab::Stock => orders::kinds(&world.stock).len() as u32,
-        Tab::Shop => Item::ALL.len() as u32,
+        Tab::Shop => shop::for_sale(world).len() as u32,
         Tab::Sleep => 1,
     }
 }
@@ -117,7 +116,7 @@ pub fn offer(world: &World) -> Offer {
             Some(&(species, half_meters, _)) => Offer::Sell(world.tuning.orders.scrap(species, half_meters)),
             None => Offer::Nothing,
         },
-        Tab::Shop => match Item::ALL.get(row) {
+        Tab::Shop => match shop::for_sale(world).get(row) {
             Some(&item) if shop::owned(world, item) => Offer::Owned,
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
                 0 => Offer::Buy,
@@ -195,7 +194,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                 }
             }
             Tab::Shop => {
-                if let Some(&item) = Item::ALL.get(row) {
+                if let Some(&item) = shop::for_sale(world).get(row) {
                     shop::buy(world, item, events);
                 }
             }
@@ -262,8 +261,8 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 row
             })
             .collect(),
-        Tab::Shop => (Item::ALL.iter())
-            .map(|&item| {
+        Tab::Shop => (shop::for_sale(world).into_iter())
+            .map(|item| {
                 let price = item.price(&world.tuning.shop);
                 let cost = if shop::owned(world, item) {
                     part(24, "owned", DIM_COLOR)

@@ -27,6 +27,71 @@ over = 0.03
 hz = [1500, 4000]
 each = [0.05, 0.15]
 
+# A stroke of the bow saw at the mark (D34): its teeth rasping through wood,
+# one tooth after another, over a little of the trunk's ring.
+[saw]
+energy = -33
+vary = 1.0
+
+[[saw.layer]]
+kind = "grains"
+over = 0.16
+hz = [1200, 3500]
+pace = [110, 70]
+decay = 0.003
+each = [0.4, 1.0]
+
+[[saw.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+q = 1.0
+rise = 0.04
+decay = 0.05
+seconds = 0.17
+level = 0.5
+
+[[saw.layer]]
+kind = "modes"
+hz = 290
+modes = [[1.0, 0.6, 0.05], [1.5, 0.5, 0.04], [2.27, 0.4, 0.03]]
+level = 0.06
+
+# A cut of the chainsaw (D34), at a tree or the mark: a two-stroke buzz of
+# harmonics held for a sixth of a second, with chips flying, so the cuts one
+# after another run on into one whine.
+[chainsaw]
+energy = -30
+vary = 1.0
+
+[[chainsaw.layer]]
+kind = "modes"
+hz = 175
+modes = [[1.0, 0.25, 0.3], [2.0, 0.5, 0.3], [3.0, 0.6, 0.3], [4.0, 0.55, 0.3], [5.0, 0.5, 0.3], [6.0, 0.45, 0.3], [7.0, 0.35, 0.3], [9.0, 0.3, 0.3], [11.0, 0.2, 0.3]]
+attack = 0.01
+hold = 0.16
+release = 0.03
+seconds = 0.2
+
+[[chainsaw.layer]]
+kind = "grains"
+over = 0.18
+hz = [1800, 5000]
+pace = [130, 130]
+decay = 0.002
+each = [0.4, 1.0]
+
+[[chainsaw.layer]]
+kind = "noise"
+filter = "band"
+hz = 2400
+q = 0.9
+attack = 0.01
+hold = 0.15
+decay = 0.02
+seconds = 0.2
+level = 0.6
+
 # A tree comes down. The sfxr sound held -16.7 dB as one burst of noise; this
 # one's blows cannot hold that under full scale.
 [fell]

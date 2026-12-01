@@ -1,7 +1,7 @@
-//! Felling with the axe (D17, D18). Facing a tree in reach, `a` swings the axe:
-//! each swing bites once, and holding `a` keeps swinging. A tree takes the
-//! tuning's `chops`, and on the last it falls the way the logger faces, onto the
-//! cells the ghost showed, leaving its stump.
+//! Felling (D17, D18). Facing a tree in reach, `a` swings the axe, or cuts with
+//! the chainsaw once it is owned (D34): each stroke bites once, and holding `a`
+//! keeps on. A tree takes the tuning's `chops`, and on the last it falls the
+//! way the logger faces, onto the cells the ghost showed, leaving its stump.
 //!
 //! The ghost is the trunk's box on the ground, shown whenever a tree is in reach.
 //! It is red when the fall is blocked: by a cell off the map, a solid cell (a
@@ -16,6 +16,7 @@ use crate::trees::{GROUND_KIND, Stump, TRUNK_KIND};
 use crate::wood::{self, RAIL_KINDS, Trunk};
 use crate::{Event, Facing, Player, Tree, World};
 use crate::player::{Aim, BODY_H, BODY_W, Chop};
+use crate::tools::{self, Job, Tool};
 
 /// How far in front of the logger's feet a trunk is in reach, in pixels.
 pub const REACH: i32 = 3;
@@ -30,12 +31,9 @@ pub const BLOCKED_COLOR: Color = Color::hex(0xd4594a);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FellingTuning {
-    /// Chops of the axe that fell a pine.
+    /// Chops that fell a pine, a stroke of the tool each; how fast a stroke is
+    /// is the tool's (`ToolsTuning`).
     pub chops: u32,
-    /// Steps of one swing of the axe, from raising it to raising it again.
-    pub swing_steps: u32,
-    /// The step of the swing on which the axe bites.
-    pub strike_step: u32,
     /// Steps a tree shakes after a chop.
     pub shake_steps: u32,
 }
@@ -172,21 +170,24 @@ pub fn ghost(world: &World) -> Option<Preview> {
     Some(fall(world, &world.trees[index], world.player.facing))
 }
 
-/// One step of felling: the swing under way goes on, its chop lands on its
-/// strike step, and a held `a` facing a tree starts the next. Returns whether
-/// the logger is swinging, and so stands still, this step.
+/// One step of felling: the stroke under way goes on, its chop lands on its
+/// strike step, and a held `a` facing a tree starts the next, with the best
+/// tool owned for felling. Returns whether the logger is chopping, and so
+/// stands still, this step.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let tuning = world.tuning.felling.clone();
     if let Some(chop) = world.player.chop.as_mut() {
+        let stroke = world.tuning.tools.stroke(chop.tool, Job::Fell);
+        let tool = chop.tool;
         chop.step += 1;
-        if chop.step == tuning.strike_step {
+        if chop.step == stroke.strike {
             chop.struck = true;
             if let Aim::Tree(tree) = chop.at {
-                strike(world, tree, &tuning, events);
+                strike(world, tree, tool, &tuning, events);
             }
         }
-        let chop = world.player.chop.as_mut().expect("the swing goes on");
-        if chop.step < tuning.swing_steps.max(1) {
+        let chop = world.player.chop.as_mut().expect("the stroke goes on");
+        if chop.step < stroke.steps.max(1) {
             return true;
         }
         world.player.chop = None;
@@ -205,6 +206,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         return false;
     }
     world.player.chop = Some(Chop {
+        tool: tools::best(world, Job::Fell),
         at: Aim::Tree(tree.id),
         step: 0,
         struck: false,
@@ -214,9 +216,15 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// The axe bites tree `id`: a chop, and on the last the fall, unless the way
-/// it would fall has been blocked since the swing began.
-fn strike(world: &mut World, id: u32, tuning: &FellingTuning, events: &mut Vec<Event>) {
+/// `tool` bites tree `id`: a chop, and on the last the fall, unless the way it
+/// would fall has been blocked since the stroke began.
+fn strike(
+    world: &mut World,
+    id: u32,
+    tool: Tool,
+    tuning: &FellingTuning,
+    events: &mut Vec<Event>,
+) {
     let Some(index) = world.trees.iter().position(|tree| tree.id == id) else {
         return;
     };
@@ -229,7 +237,7 @@ fn strike(world: &mut World, id: u32, tuning: &FellingTuning, events: &mut Vec<E
     let tree = &mut world.trees[index];
     tree.chops += 1;
     tree.shake = tuning.shake_steps;
-    events.push(Event::Chopped { tree: id, chops: tree.chops });
+    events.push(Event::Chopped { tree: id, chops: tree.chops, tool });
     if tree.chops >= tuning.chops {
         fell(world, index, toward, events);
     }
@@ -284,14 +292,20 @@ pub fn draw_debug(player: &Player, d: &mut DrawList) {
     d.debug().rect_outline(reach(player), Color::YELLOW);
 }
 
-/// A swing is on a step of the swing, and one at a tree is at a standing tree.
+/// A stroke is on a step of its tool's stroke, with a tool owned, and one at a
+/// tree is at a standing tree.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(chop) = world.player.chop else { return Ok(()) };
-    if chop.step > world.tuning.felling.swing_steps {
+    let job = if chop.at == Aim::Mark { Job::Cut } else { Job::Fell };
+    let steps = world.tuning.tools.stroke(chop.tool, job).steps;
+    if chop.step > steps {
         return Err(format!(
-            "the swing at {:?} is at step {}, past the swing's {}",
-            chop.at, chop.step, world.tuning.felling.swing_steps
+            "the stroke of the {:?} at {:?} is at step {}, past its {steps}",
+            chop.tool, chop.at, chop.step
         ));
+    }
+    if !tools::owned(world, chop.tool) {
+        return Err(format!("a stroke of the {:?}, which is not owned", chop.tool));
     }
     if let Aim::Tree(id) = chop.at
         && !chop.struck

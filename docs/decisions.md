@@ -308,3 +308,22 @@ Chosen while building it, not asked:
 - The script is Python's standard library alone, seeded, so it writes the same bytes each run, and no part of the build: the WAV file is the asset, in git. A test holds the file to a voice: over a second, swelling, half its energy between 200 and 600 Hz, no band ringing as a note.
 
 Turned down: a recording, which would mean finding one free to use and downloading it, and is still the way if this does not land; sfxr's saw under layers of breath, still sfxr's 8-bit voice; a moo of `modes` in notes, which steps where a voice glides.
+
+## D34. The bow saw and the chainsaw: halve, then halve; the best tool owned, by itself
+
+**Decided** (2026-12-01, before M10), the designer's answers to four questions. It settles the cutting tools of design.md and D14 for M10.
+
+- **Speeds.** The axe fells a pine in 6 chops (about 2.5 s held) and cuts at the mark in 3 bites (about 1.2 s). The bow saw cuts in about 0.6 s, half the axe's time. The chainsaw fells in about 1 s and cuts in about 0.3 s, half again. All of it is tuning.
+- **Prices.** The bow saw $300, near the cow's $500, a few orders in; the chainsaw $1,200, a goal to save for.
+- **When.** The chainsaw is on sale only once the bow saw is owned. D14 puts the truck between them; with no truck yet (M11), the order is looked at again when it comes.
+- **Which tool.** No button picks one: each job takes the best tool owned for it. Felling is the axe's until the chainsaw; cutting is the bow saw's, then the chainsaw's. So the axe keeps felling while the bow saw is the best saw (D13).
+
+Chosen while building it, not asked:
+
+- A tool sets how fast a job goes, not how much of it there is: a pine still takes 6 chops and a cut 3 bites, each a stroke of the tool, and a better tool's stroke is shorter. The axe's swing is 24 steps, the bow saw's stroke 12, the chainsaw's 10 at a tree and 6 at the mark, all in `[tools]` of `tuning.toml`, which took the swing out of `[felling]`. So the ghost, the refused last chop and the notch from one side then the other work as they did. From the first press to the end of the last stroke, a cut is 72, 36 and 18 steps and a felling 144 and 60.
+- The shop lists the chainsaw only once the bow saw is owned, as its last row; it is never shown greyed out. `buy` refuses it before that, though no button can ask.
+- The tool is drawn only while it works, as the axe was: the bow saw a red bow over a steel blade, drawn back and then pushed on; the chainsaw yellow with a steel bar, shaking a pixel as it bites. Both are in `logger.sprites`, with the axe's six frames: down, up, side.
+- Each bite is heard as its tool: `saw`, a rasp of teeth one after another (half above 2 kHz, as a saw is), and `chainsaw`, a buzz of harmonics of 175 Hz with chips flying, held 0.2 s so the cuts, a sixth of a second apart, run on into one whine. `Chopped` and `CutStruck` say which tool bit.
+- What a save keeps is unchanged: the tools are among what was bought.
+
+Turned down: modest steps (a cut in 0.8 s, a felling in 1.6 s) and near-instant tools; $200 and $800, and $400 and $1,500; the chainsaw on sale from the start, and kept off the shop until the truck; a button that cycles the tool in hand.
