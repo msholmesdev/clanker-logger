@@ -13,11 +13,13 @@
 //! `night`, and those over it leave unseen, a bird by flying off the map, while
 //! those under it arrive out of view, one every `arrive_every` steps.
 //!
-//! They are heard near the view only, since a sound plays as loud anywhere on
-//! the map (D37): a bird startled gives an alarm call as it takes off; by day a
-//! bird on the ground sings now and then; at dusk and at night a fox barks now
-//! and then; and at night an owl, never seen, hoots far off. Each call is one of
-//! a few recordings, picked as if at random.
+//! They are heard where they are (D37, D38): quieter the farther from the
+//! middle of the view and to the side they are on, and not at all past the
+//! game's `HEARING`, so only an animal within it calls. A bird startled gives
+//! an alarm call as it takes off; by day a bird on the ground sings now and
+//! then; at dusk and at night a fox barks now and then; and at night an owl,
+//! never seen, hoots far off to one side. Each call is one of a few
+//! recordings, picked as if at random.
 //!
 //! They draw from their own `Rng`, and take their ids from their own `Ids`, so
 //! the orders' draws and the ids of trees, trunks and pieces are left alone.
@@ -141,8 +143,9 @@ pub struct AnimalsTuning {
     /// Steps of each `hop_every` that a hop moves; it stands for the rest.
     pub hop_steps: u32,
     pub hop_every: u32,
-    /// Pixels past the view in which an animal's call is heard.
-    pub heard: f32,
+    /// Pixels from the middle of the view the owl hoots from, at least and at
+    /// most, in a direction at random.
+    pub owl: [f32; 2],
     /// Seconds between a bird's songs by day, a fox's barks at dusk and at
     /// night, and the owl's hoots at night, at least and at most.
     pub song: [f32; 2],
@@ -427,7 +430,7 @@ fn startled_by(
 pub fn step(world: &mut World, fresh: &[Event], events: &mut Vec<Event>) {
     let frights = frights(world, fresh);
     let train = train(world);
-    let heard = heard(world);
+    let ear = ear(world);
     let part = clock::now(world);
     let tick = world.clock.tick;
     let World { wildlife, map, tuning, .. } = world;
@@ -446,8 +449,8 @@ pub fn step(world: &mut World, fresh: &[Event], events: &mut Vec<Event>) {
         if let Some(from) = startled_by(animal.at, kind, &frights, train, tuning.train) {
             if !animal.fleeing() {
                 events.push(Event::Startled { animal: animal.id, kind: animal.kind });
-                if animal.kind == Kind::Bird && heard.contains(animal.at) {
-                    events.push(call(Some(animal.id), Voice::Alarm, rng));
+                if animal.kind == Kind::Bird && in_hearing(ear, animal.at) {
+                    events.push(call(Some(animal.id), Voice::Alarm, animal.at, rng));
                 }
             }
             startle(animal, from, kind, map, rng);
@@ -508,20 +511,23 @@ pub fn step(world: &mut World, fresh: &[Event], events: &mut Vec<Event>) {
         }
     }
     comings_and_goings(world, part, tick);
-    calls(world, part, heard, events);
+    calls(world, part, ear, events);
 }
 
-/// The view and `heard` round it: where an animal's call is heard.
-fn heard(world: &World) -> Rect {
-    let view = camera::view(world.camera);
-    let m = world.tuning.animals.heard;
-    Rect::new(view.x - m, view.y - m, view.w + 2.0 * m, view.h + 2.0 * m)
+/// Where the game hears from: the middle of the view (D38).
+pub fn ear(world: &World) -> Vec2 {
+    camera::view(world.camera).center()
 }
 
-/// A call of `voice`, one of its recordings picked from `rng`.
-fn call(animal: Option<u32>, voice: Voice, rng: &mut Rng) -> Event {
+/// Whether a call at `at` is heard from `ear` at all.
+pub fn in_hearing(ear: Vec2, at: Vec2) -> bool {
+    ear.distance(at) < <World as Game>::HEARING
+}
+
+/// A call of `voice` at `at`, one of its recordings picked from `rng`.
+fn call(animal: Option<u32>, voice: Voice, at: Vec2, rng: &mut Rng) -> Event {
     let take = 1 + rng.index(sound::takes(voice)) as u32;
-    Event::Called { animal, voice, take }
+    Event::Called { animal, voice, take, x: at.x, y: at.y }
 }
 
 /// Counts a wait down; true as it runs out. A wait of 0 is drawn anew from
@@ -537,39 +543,42 @@ fn due(wait: &mut u32, seconds: [f32; 2], rng: &mut Rng) -> bool {
     *wait == 0
 }
 
-/// The animals of `kind` on the ground where they are heard, by id.
-fn callers(animals: &[Animal], kind: Kind, heard: Rect) -> Vec<u32> {
+/// The animals of `kind` on the ground that would be heard, by id and place.
+fn callers(animals: &[Animal], kind: Kind, ear: Vec2) -> Vec<(u32, Vec2)> {
     (animals.iter())
-        .filter(|a| a.kind == kind && !a.flying() && heard.contains(a.at))
-        .map(|a| a.id)
+        .filter(|a| a.kind == kind && !a.flying() && in_hearing(ear, a.at))
+        .map(|a| (a.id, a.at))
         .collect()
 }
 
 /// The songs by day, the barks at dusk and at night and the hoots at night,
 /// each when its wait runs out and, but for the owl, from an animal of its
-/// kind on the ground where it is heard, picked at random; with none there,
-/// the wait begins again.
-fn calls(world: &mut World, part: Part, heard: Rect, events: &mut Vec<Event>) {
+/// kind on the ground that would be heard, picked at random; with none, the
+/// wait begins again. The owl hoots from `owl` pixels off, any way.
+fn calls(world: &mut World, part: Part, ear: Vec2, events: &mut Vec<Event>) {
     let tuning = &world.tuning.animals;
     let wildlife = &mut world.wildlife;
     let rng = &mut wildlife.rng;
     let day = matches!(part, Part::Day | Part::Dawn);
     if day && due(&mut wildlife.song_in, tuning.song, rng) {
-        let birds = callers(&wildlife.animals, Kind::Bird, heard);
+        let birds = callers(&wildlife.animals, Kind::Bird, ear);
         if !birds.is_empty() {
-            let bird = birds[rng.index(birds.len())];
-            events.push(call(Some(bird), Voice::Song, rng));
+            let (bird, at) = birds[rng.index(birds.len())];
+            events.push(call(Some(bird), Voice::Song, at, rng));
         }
     }
     if !day && due(&mut wildlife.bark_in, tuning.bark, rng) {
-        let foxes = callers(&wildlife.animals, Kind::Fox, heard);
+        let foxes = callers(&wildlife.animals, Kind::Fox, ear);
         if !foxes.is_empty() {
-            let fox = foxes[rng.index(foxes.len())];
-            events.push(call(Some(fox), Voice::Bark, rng));
+            let (fox, at) = foxes[rng.index(foxes.len())];
+            events.push(call(Some(fox), Voice::Bark, at, rng));
         }
     }
     if part == Part::Night && due(&mut wildlife.hoot_in, tuning.hoot, rng) {
-        events.push(call(None, Voice::Hoot, rng));
+        let [near, far] = tuning.owl;
+        let off = if far > near { rng.range_f32(near, far) } else { near };
+        let way = Vec2::from_angle(rng.range_f32(-std::f32::consts::PI, std::f32::consts::PI));
+        events.push(call(None, Voice::Hoot, ear + way * off, rng));
     }
 }
 

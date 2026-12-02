@@ -411,6 +411,19 @@ impl Game for World {
         sound::of(event)
     }
 
+    /// Where an event's sound is (D38): an animal's call, the crossing's bell
+    /// and the train's whistle; the rest are the logger's, in the middle.
+    fn sound_at(event: &Event) -> Option<(f32, f32)> {
+        sound::at(event)
+    }
+
+    /// The game hears from the middle of the view, where the logger is but at
+    /// the map's edges.
+    fn ear(&self, _seat: u32) -> Option<(f32, f32)> {
+        let at = animals::ear(self);
+        Some((at.x, at.y))
+    }
+
     fn saves(event: &Event) -> bool {
         save::saves(event)
     }

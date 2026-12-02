@@ -244,7 +244,8 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         });
         rail.next = heading.back();
         rail.until = RailTuning::steps(tuning.every);
-        events.push(Event::TrainDue { heading });
+        let at = crossing(&world.map);
+        events.push(Event::TrainDue { heading, x: at.x, y: at.y });
     }
     run(world, &tuning, events);
     smoke::step(world, &tuning);
@@ -260,7 +261,8 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
         train.bells -= 1;
         // The bell rings as the lamps change; `TrainDue` rang the first.
         if train.bells > 0 && train.age.is_multiple_of(FLASH_STEPS) {
-            events.push(Event::Bell);
+            let at = crossing(&world.map);
+            events.push(Event::Bell { x: at.x, y: at.y });
         }
         return;
     }
@@ -286,7 +288,8 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     train.pull = train.pull.saturating_sub(1);
     if moved == 0 && !train.held {
         train.held = true;
-        events.push(Event::TrainHeld);
+        let x = track(&world.map).center().x;
+        events.push(Event::TrainHeld { x, y: train.nose as f32 });
     } else if moved > 0 {
         train.held = false;
     }
@@ -301,6 +304,15 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
 }
 
 /// Where the funnel is, while the train is running.
+/// The crossing, between its two signals: where its bell is heard from (D38).
+pub fn crossing(map: &Map) -> Vec2 {
+    let signals: Vec<Vec2> = (map.spawns_of(SIGNAL_SPAWN)).map(|cell| map.cell_rect(cell).center()).collect();
+    match signals.len() {
+        0 => track(map).center(),
+        n => signals.iter().fold(Vec2::ZERO, |sum, &at| sum + at) / n as f32,
+    }
+}
+
 pub fn funnel(train: &Train, map: &Map) -> Option<Vec2> {
     if train.bells > 0 {
         return None;

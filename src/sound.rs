@@ -41,6 +41,20 @@ pub fn moo(clock: &Clock) -> u32 {
     1 + trees::hash(clock.day, clock.tick) % MOOS.len() as u32
 }
 
+/// Where `event`'s sound is in the world (D38), for those whose place is not
+/// the logger's: an animal's call, the crossing's bell and the train's whistle.
+/// Every other sound is the logger's own, or the warehouse's, or a tone of
+/// sleep, at the middle of the view or no place at all, so it has none.
+pub fn at(event: &Event) -> Option<(f32, f32)> {
+    match *event {
+        Event::Called { x, y, .. }
+        | Event::TrainDue { x, y, .. }
+        | Event::Bell { x, y }
+        | Event::TrainHeld { x, y } => Some((x, y)),
+        _ => None,
+    }
+}
+
 /// The sound `event` plays, or None for an event that is heard as another's:
 /// the train leaving, and the order rotated off the board and a sapling grown
 /// into a pine in the night, under the morning's chime; and an animal startled,
@@ -68,8 +82,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Bought { .. } => "bought",
         Event::LeadTaken { moo } => MOOS[(*moo as usize).clamp(1, MOOS.len()) - 1],
         Event::LeadDropped => "let_go",
-        Event::TrainDue { .. } | Event::Bell => "bell",
-        Event::TrainHeld => "whistle",
+        Event::TrainDue { .. } | Event::Bell { .. } => "bell",
+        Event::TrainHeld { .. } => "whistle",
         Event::Slept { .. } => "sleep",
         Event::Morning { .. } => "morning",
         Event::Planted { .. } => "plant",

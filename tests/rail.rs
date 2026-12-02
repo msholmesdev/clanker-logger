@@ -77,9 +77,11 @@ fn trains_pass_on_schedule_north_and_south_by_turns() {
     let mut world = world_at("clearing");
     let mut frame = 0;
     let events = wait(&mut world, 60 * 26, &mut frame);
+    let at = logger::rail::crossing(&world.map);
     let rail: Vec<(u32, Event)> = (events.into_iter())
         .filter(|(_, event)| matches!(event, Event::TrainDue { .. } | Event::TrainPassed { .. }))
         .collect();
+    let due = |heading| Event::TrainDue { heading, x: at.x, y: at.y };
     // Due 1 s before it enters at 2 s, on frame 120; it runs 560 px of map and
     // its own 150 at 2 px a step: 355 steps, the last 354 frames on.
     let run = (560 + 150) / 2 - 1;
@@ -87,11 +89,11 @@ fn trains_pass_on_schedule_north_and_south_by_turns() {
     assert_eq!(
         rail,
         [
-            (60, Event::TrainDue { heading: down }),
+            (60, due(down)),
             (120 + run, Event::TrainPassed { heading: down }),
-            (60 + 720, Event::TrainDue { heading: up }),
+            (60 + 720, due(up)),
             (120 + 720 + run, Event::TrainPassed { heading: up }),
-            (60 + 1440, Event::TrainDue { heading: down }),
+            (60 + 1440, due(down)),
         ]
     );
 }
@@ -174,7 +176,7 @@ fn the_train_stops_short_of_the_logger_and_goes_on_once_they_step_off() {
     let mut world = world_at("on_track");
     let mut frame = 0;
     let events = wait(&mut world, TRAIN_DUE_IN + 600, &mut frame);
-    assert!(events.iter().any(|(_, event)| *event == Event::TrainHeld));
+    assert!(events.iter().any(|(_, event)| matches!(event, Event::TrainHeld { .. })));
     let body = world.player.body.rect();
     assert_eq!(body.y as i32 - train(&world).nose, 12, "it stands 12 px short of them");
     // Walking along the closed track is allowed, but not into the train.

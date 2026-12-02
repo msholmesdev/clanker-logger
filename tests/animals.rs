@@ -346,24 +346,29 @@ fn a_long_run_with_the_logger_about_keeps_every_animal_on_grass() {
 fn calls(events: &[Event]) -> Vec<(Voice, Option<u32>, u32)> {
     (events.iter())
         .filter_map(|event| match event {
-            Event::Called { animal, voice, take } => Some((*voice, *animal, *take)),
+            Event::Called { animal, voice, take, .. } => Some((*voice, *animal, *take)),
             _ => None,
         })
         .collect()
 }
 
 #[test]
-fn by_day_the_birds_in_view_sing_now_and_then_and_nothing_else_calls() {
+fn by_day_the_birds_sing_now_and_then_and_only_birds_call() {
     let mut world = world_at("wildlife");
     let seconds = 120;
     let events = held(&mut world, Input::NONE, seconds * 60);
     let calls = calls(&events);
     let [lo, hi] = world.tuning.animals.song;
-    assert!(calls.len() as f32 >= seconds as f32 / hi * 0.5, "a song every {lo} to {hi} s: {calls:?}");
-    assert!(calls.len() as f32 <= seconds as f32 / lo + 1.0);
+    let songs = calls.iter().filter(|c| c.0 == Voice::Song).count();
+    assert!(songs as f32 >= seconds as f32 / hi * 0.5, "a song every {lo} to {hi} s: {calls:?}");
+    assert!(songs as f32 <= seconds as f32 / lo + 1.0);
     let mut takes = Vec::new();
     for (voice, animal, take) in calls {
-        assert_eq!(voice, Voice::Song, "only songs by day, the logger standing still");
+        // Birds sing, and give their alarm when the passing train startles them.
+        assert!(matches!(voice, Voice::Song | Voice::Alarm), "only birds by day: {voice:?}");
+        if voice == Voice::Alarm {
+            continue;
+        }
         let bird = animal.expect("a bird sings");
         assert_eq!(world.wildlife.animals.iter().find(|a| a.id == bird).map(|a| a.kind), Some(Kind::Bird));
         if !takes.contains(&take) {
@@ -376,7 +381,10 @@ fn by_day_the_birds_in_view_sing_now_and_then_and_nothing_else_calls() {
 #[test]
 fn no_bird_sings_out_of_hearing() {
     let mut world = alone("clearing");
-    let far = ground_near(&world.map, vec2(20.0, 20.0)).expect("grass in the far corner");
+    // The map's far corner from the yard, past the game's hearing.
+    let corner = vec2(world.map_rect().right() - 20.0, 20.0);
+    let far = ground_near(&world.map, corner).expect("grass in the far corner");
+    assert!(far.distance(logger::animals::ear(&world)) > <World as Game>::HEARING);
     add(&mut world, Kind::Bird, far);
     let events = held(&mut world, Input::NONE, 60 * 60);
     assert!(calls(&events).is_empty(), "a bird far off is not heard: {:?}", calls(&events));
@@ -409,4 +417,60 @@ fn asleep_nothing_calls() {
         world.step(&Input::NONE, &mut events);
     }
     assert!(calls(&events).is_empty());
+}
+
+#[test]
+fn each_call_is_heard_from_where_it_is_and_the_owl_from_off_to_a_side() {
+    use engine::sound::heard_by;
+    let ear = logger::animals::ear(&world_at("night"));
+    // By day, a song is placed at its bird, quieter and to its side.
+    let mut world = world_at("wildlife");
+    let events = held(&mut world, Input::NONE, 60 * 60);
+    let mut heard = 0;
+    for event in &events {
+        if let Event::Called { animal: Some(id), voice: Voice::Song, x, y, .. } = *event {
+            let bird = animal(&world, id);
+            assert!(vec2(x, y).distance(bird.at) < 40.0, "the song is at its bird");
+            let at = heard_by(&world, event, 0);
+            assert!(at.level > 0.0 && at.level < 1.0, "a bird off the middle is quieter: {at:?}");
+            assert_eq!(at.pan.signum(), (x - logger::animals::ear(&world).x).signum(), "and to its side");
+            heard += 1;
+        }
+    }
+    assert!(heard > 0);
+    // At night the owl hoots `owl` pixels off the middle, any way.
+    let mut world = alone("night");
+    let [near, far] = world.tuning.animals.owl;
+    let events = held(&mut world, Input::NONE, 120 * 60);
+    let hoots: Vec<Vec2> = (events.iter())
+        .filter_map(|event| match *event {
+            Event::Called { voice: Voice::Hoot, x, y, .. } => Some(vec2(x, y)),
+            _ => None,
+        })
+        .collect();
+    assert!(hoots.len() >= 2);
+    for at in &hoots {
+        let off = at.distance(ear);
+        assert!(off >= near - 0.5 && off <= far + 0.5, "the owl {off} px off");
+    }
+    assert!(hoots.iter().any(|at| at.x < ear.x) || hoots.len() < 4, "from either side: {hoots:?}");
+}
+
+#[test]
+fn the_crossing_s_bell_is_heard_from_the_crossing_and_the_logger_s_own_work_in_the_middle() {
+    use engine::sound::heard_by;
+    let mut world = world_at("train_due");
+    let events = held(&mut world, Input::NONE, 120);
+    let crossing = logger::rail::crossing(&world.map);
+    let bell = (events.iter())
+        .find(|event| matches!(event, Event::Bell { .. } | Event::TrainDue { .. }))
+        .expect("the bell rang");
+    assert_eq!(logger::sound::at(bell), Some((crossing.x, crossing.y)));
+    let at = heard_by(&world, bell, 0);
+    assert!(at.level > 0.0, "heard from four cells off: {at:?}");
+    assert!(at.pan > 0.0, "to the right of the logger, west of the rails: {at:?}");
+    // A chop is the logger's own, in the middle at its level.
+    let chop = Event::Chopped { tree: 1, chops: 1, tool: logger::Tool::Axe };
+    assert_eq!(logger::sound::at(&chop), None);
+    assert_eq!(heard_by(&world, &chop, 0).level, 1.0);
 }

@@ -41,9 +41,9 @@ fn every_event() -> Vec<Event> {
         Event::LeadTaken { moo: 3 },
         Event::LeadDropped,
         Event::Loaded { trunk: 3, kg: 160 },
-        Event::TrainDue { heading: Facing::Down },
-        Event::Bell,
-        Event::TrainHeld,
+        Event::TrainDue { heading: Facing::Down, x: 620.0, y: 380.0 },
+        Event::Bell { x: 620.0, y: 380.0 },
+        Event::TrainHeld { x: 620.0, y: 300.0 },
         Event::TrainPassed { heading: Facing::Down },
         Event::Slept { day: 1 },
         Event::Morning { day: 2, slept: true },
@@ -56,7 +56,7 @@ fn every_event() -> Vec<Event> {
     // Every recording of every animal's call (D37).
     for voice in Voice::ALL {
         for take in 1..=sound::takes(voice) as u32 {
-            events.push(Event::Called { animal: None, voice, take });
+            events.push(Event::Called { animal: None, voice, take, x: 0.0, y: 0.0 });
         }
     }
     events

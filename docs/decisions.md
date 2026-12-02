@@ -383,3 +383,15 @@ Chosen while building it, not asked:
 - Tests of one action's events or sounds leave the calls out (`common::no_calls`), as birdsong goes on through whatever happens: a bird by a felled tree now gives its alarm at the first chop.
 
 Turned down: elk bugles and stag roars for the deer, a coyote for the fox, wing flaps on take-off, and a rabbit's munching.
+
+## D38. Sounds are heard from where they are: the animals, the bell, the whistle
+
+**Decided** (2026-12-01, after D37), at the designer's word: "so the engine just added spatial sounds, so you should be able to add that in now". The engine's A113 part 2 gives a sound a place (`Game::sound_at`) and the player an ear (`Game::ear`): a placed sound is quieter the farther it is, silent at `Game::HEARING`, 480 px, and panned to its side.
+
+- **Placed:** an animal's call, at the animal; the crossing's bell, `TrainDue` and `Bell`, at the crossing, between its two signals; and the train's whistle, `TrainHeld`, at its nose. Each event carries its `x` and `y`, since `sound_at` is given the event alone (`sound::at`).
+- **The ear** is the middle of the view, where the logger stands but at the map's edges (`animals::ear`).
+- **Not placed:** everything the logger does (chops, cuts, lifts, a tree's crash, thuds, the stock, coins, purchases, refusals), the cow's moo beside them, and sleep and morning. They happen at the logger, in the middle of the view, so a place would change nothing; and a refusal is a warning, heard in the middle.
+- **The owl,** never drawn, hoots from 200 to 400 px off the middle, any way (`[animals] owl`), so it is far off and to one side, quieter the farther.
+- **What this replaces:** D37 heard a call only from an animal within 48 px of the view (`heard`), because every sound was as loud anywhere. Now an animal calls only within the game's hearing, and the engine makes it quieter with distance; `heard` is gone. The bell and the whistle, as loud across the map as at the crossing since D30, now fade with distance: from the yard's door the bell is quiet and to the right, and from far in the west woods it is not heard. The closed track keeps the logger safe, so a bell not heard costs nothing (pillar 2).
+
+Chosen while building it, not asked: what is placed, the ear, and the owl's distance. The engine's default `HEARING` is kept.

@@ -60,12 +60,15 @@ pub enum Event {
     LeadDropped,
     /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
     Loaded { trunk: u32, kg: u32 },
-    /// A train running `heading` is due: the signals flash and the track closes.
-    TrainDue { heading: Facing },
-    /// The crossing's lamps changed while it warns of a train: the bell rings.
-    Bell,
-    /// The train stopped short of something on the track.
-    TrainHeld,
+    /// A train running `heading` is due: the signals flash and the track closes,
+    /// and the bell rings at the crossing, at `x`, `y` (D38).
+    TrainDue { heading: Facing, x: f32, y: f32 },
+    /// The crossing's lamps changed while it warns of a train: the bell rings
+    /// there, at `x`, `y`.
+    Bell { x: f32, y: f32 },
+    /// The train stopped short of something on the track, its nose at `x`, `y`,
+    /// and whistled.
+    TrainHeld { x: f32, y: f32 },
     /// The train running `heading` has left the map, and the track is open.
     TrainPassed { heading: Facing },
     /// The logger went to sleep on day `day`.
@@ -84,11 +87,13 @@ pub enum Event {
     TreeGrown { tree: u32 },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
-    /// Animal `animal`, or an owl never seen, gave a call of `voice`: `take`,
-    /// from 1, is which of its recordings (D37).
+    /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:
+    /// `take`, from 1, is which of its recordings (D37, D38).
     Called {
         animal: Option<u32>,
         voice: animals::Voice,
         take: u32,
+        x: f32,
+        y: f32,
     },
 }
