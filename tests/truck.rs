@@ -173,9 +173,9 @@ fn leading_the_cow_the_logger_does_not_get_in() {
 #[test]
 fn it_drives_two_pixels_a_step_on_the_road_and_on_grass_alike() {
     let mut world = world_at("truck_owned");
-    // The road east from the yard, a row of dirt to the crossing.
-    let road = Cell::new(30, 48);
-    assert_eq!(world.map.kind(road), Some("dirt"));
+    // The road east from the yard, gravel to the crossing (D44).
+    let road = Cell::new(40, 48);
+    assert_eq!(world.map.kind(road), Some("gravel"));
     let at = middle(&world, road);
     place(&mut world, at, Facing::Right, true);
     let from = the_truck(&world).at;

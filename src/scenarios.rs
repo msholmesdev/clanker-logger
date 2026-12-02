@@ -385,14 +385,14 @@ pub fn plant_spot(world: &World, toward: Facing) -> Option<Player> {
 /// Steps until the train of `train_due` and `on_track` is due.
 pub const TRAIN_DUE_IN: u32 = 60;
 
-/// The crossing's top-left rail cell: the first row where the track has dirt
-/// beside it.
+/// The crossing's top-left rail cell: the first row where the track has the
+/// road beside it, gravel (D44) or dirt.
 pub fn crossing(world: &World) -> Cell {
     let (w, _) = world.map.cell_size();
     let col = (rail::track(&world.map).x / w as f32) as u32;
     (0..world.map.height())
         .map(|row| Cell::new(col, row))
-        .find(|cell| world.map.kind(Cell::new(cell.col - 1, cell.row)) == Some("dirt"))
+        .find(|cell| matches!(world.map.kind(Cell::new(cell.col - 1, cell.row)), Some("gravel" | "dirt")))
         .expect("the track crosses the rails")
 }
 

@@ -11,9 +11,9 @@ use engine::prelude::*;
 use logger::save::{self, Kept, VERSION};
 use logger::{Facing, World, rail};
 
-/// The kinds a road is of: its dirt, and the rails and ballast where it
-/// crosses the line.
-const ROAD: [&str; 3] = ["dirt", "rail", "ballast"];
+/// The kinds a road is of: its dirt, the gravel from the yard over the
+/// crossing (D44), and the rails and ballast where it crosses the line.
+const ROAD: [&str; 4] = ["dirt", "gravel", "rail", "ballast"];
 
 /// The world at `start` with no train in the hours a test walks.
 fn quiet(start: &str) -> World {
@@ -92,14 +92,15 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
     assert_eq!((map.width(), map.height()), (300, 220));
     assert_eq!(save::HOMESTEAD, (100, 70));
     // The homestead's cells, each as its kind's key, hash as they did on the
-    // 100x70 map before it grew (FNV-1a of its rows, each ended by a newline).
+    // 100x70 map before it grew, but for the gravel road (D44) laid over its
+    // road east (FNV-1a of its rows, each ended by a newline).
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for row in &map.rows()[..70] {
         for byte in row[..100].bytes().chain(*b"\n") {
             hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         }
     }
-    assert_eq!(hash, 0xd631_42b8_d7cf_25ed, "the homestead's cells changed");
+    assert_eq!(hash, 0xaf25_3be6_9cd1_9dd6, "the homestead's cells changed");
     let spawns: Vec<(&str, u32, u32)> = (map.spawns().iter())
         .filter(|spawn| spawn.cell.col < 100 && spawn.cell.row < 70 && spawn.name != "pine")
         .map(|spawn| (spawn.name.as_str(), spawn.cell.col, spawn.cell.row))
@@ -120,6 +121,26 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
     // Every zone's trees, of their own letters, are pines for now.
     assert!(world.trees.len() > 7000, "{} trees", world.trees.len());
     assert!(world.trees.iter().all(|tree| tree.species == logger::Species::Pine));
+}
+
+#[test]
+fn a_gravel_road_runs_from_the_yard_over_the_crossing_and_on_as_dirt() {
+    let world = quiet("clearing");
+    let map = &world.map;
+    let kind = |col: u32, row: u32| map.kind(Cell::new(col, row));
+    // Two cells wide, from the yard's edge to ten cells past the line, the
+    // rails between (D44).
+    for (row, from) in [(48, 35), (49, 34)] {
+        for col in from..=91 {
+            let want = if (78..=79).contains(&col) { "rail" } else { "gravel" };
+            assert_eq!(kind(col, row), Some(want), "({col}, {row})");
+        }
+        // The yard behind it, and the dirt road on east.
+        assert_eq!(kind(from - 1, row), Some("dirt"), "the yard at row {row}");
+        assert_eq!(kind(92, row), Some("dirt"), "the road on east at row {row}");
+    }
+    // The crossing is still found where the road meets the rails.
+    assert_eq!(logger::scenarios::crossing(&world), Cell::new(78, 48));
 }
 
 #[test]

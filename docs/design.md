@@ -115,6 +115,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - The far ridge is seen early, over the river from the south woods, and reached only round the horseshoe. **Decided** (D40)
 - The hills' trees stand in clumps with wide lanes, and the hill road is a loop, so the layout does part of keeping the truck from getting stuck (question 9). **Decided** (D40)
 - **Built** (M11a, D42): 300×220 cells, the homestead's corner as it was, the road east to the fork, the hill road's loop with three landings, the road south and the old foot trail down to the river's bank, the river the whole width and the trestle. The river is plain water until M12 adds the ford and the bridge; the woods over it are pine, and the logging road, the cabin site and the station site are not laid yet. Every zone's trees are pines until their species is built.
+- **Decided** (D44): a gravel road, two cells wide, from the yard over the crossing to ten cells past it, where the road east goes on as dirt. The rest of the roads stay dirt. Roads bought or laid by the player wait until going off them costs something (D43).
 - The ford is there from the start, so you see the far bank's timber before you can haul much of it. Repairing the bridge buys throughput, not access. *Proposed* (D6)
 - A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
 - Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. **Decided** (D31)

@@ -481,3 +481,14 @@ Turned down: drawing 66,000 cells by hand; animals kept to a ring round the logg
 - **Not yet.** The sprites are still side, front and back, so on a diagonal it shows the way it faces.
 
 Turned down: diagonal sprites and a diagonal box, which would bring back the question of where it may turn, for a look the designer has not asked for; sliding sideways on an arrow across it, which looks like a crab.
+
+## D44. A gravel road from the yard over the crossing
+
+**Decided** (2026-12-02) by the designer: "a gravel path / road from the barn to the first train crossing on the right and maybe a little past that. then it can go to dirt path", and "Yes, build it" to the agent's advice to lay it now and leave roads the player lays for later.
+
+- **Where.** Rows 48 and 49 of the homestead's corner, the road east's two rows, from the yard's edge (col 35 on row 48, 34 on row 49, where the yard ends a cell sooner) over the crossing to col 91, ten cells past the line; from col 92 it is dirt as before. It is two cells wide the whole way: 15 cells of grass on row 49, where the old road narrowed to one, are gravel now. No tree stood on any of them. The cells of the crossing beside the rails are gravel too.
+- **What.** A kind of its own, `gravel`, not solid, keyed `g`, drawn `mpq cells 2`: small stones on dirt, warmer than the ballast's `op cells 4`, so the road reads apart from the track where they meet. Ranked between the warehouse's floor and the ballast, so where it meets grass a dirt shoulder shows along it. The crossing's planks are scattered beside gravel as beside dirt.
+- **What it does.** Nothing yet but look and lead the way: the truck runs as fast on grass (D43), animals graze grass only, and nothing is planted on it, as on dirt. `scenarios::crossing` finds the crossing by gravel or dirt beside the rails.
+- **The corner changed by hand**, as `scripts/make_map.py` allows; a run of it writes the same bytes. The test that the homestead is as it was hashes the new corner.
+
+Turned down for now: an upgrade that lays a road to the warehouse, and roads the player lays a cell at a time from the shop, as saplings are planted, which would reuse planting's cell ahead, its refusals and its ghost. Either pays only once going off a road costs something, and D43 took that out.
