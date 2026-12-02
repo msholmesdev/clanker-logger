@@ -309,6 +309,10 @@ Chosen while building it, not asked:
 
 Turned down: a recording, which would mean finding one free to use and downloading it, and is still the way if this does not land; sfxr's saw under layers of breath, still sfxr's 8-bit voice; a moo of `modes` in notes, which steps where a voice glides.
 
+Heard by the designer on 2026-12-01, of the moo and two versions of it: "the cow sounds like it is under a towel. very muffled". Half its energy lay under 348 Hz, and the model had left out the lips' radiation, which lifts the highs by 6 dB an octave, and had only three formants, the upper two faint.
+
+Of five brighter versions (half under 395 to 1349 Hz), the same day: "3 could be in the right direction, but 3-5 all sounds like super low quality recordings from a $2 mic". The lips' radiation that brightened them took the low end with it, 26 dB down at 100 Hz against 1 kHz, leaving a band of mids: a cheap microphone's sound.
+
 ## D34. The bow saw and the chainsaw: halve, then halve; the best tool owned, by itself
 
 **Decided** (2026-12-01, before M10), the designer's answers to four questions. It settles the cutting tools of design.md and D14 for M10.

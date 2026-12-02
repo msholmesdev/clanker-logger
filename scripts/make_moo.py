@@ -37,6 +37,16 @@ SEED = 7
 # How fast the harmonics fall, 1/n^TILT, and how much of the fundamental is left.
 TILT = 0.9
 FUNDAMENTAL = 0.3
+# The rasp at half the pitch, the vibrato (its depth and rate) and the jitter.
+RASP = 0.12
+VIBRATO = (0.012, 5.2)
+JITTER = 0.01
+# The lips' radiation: y = x - RADIATION * x before, a lift of the highs by
+# about 6 dB an octave. 0 leaves it out.
+RADIATION = 0.0
+# The highest harmonic, in hertz.
+TOP_HZ = 5_000
+HARMONICS = 40
 
 
 def smooth_steps(points, t):
@@ -60,14 +70,16 @@ LEVEL = [(0.0, 0.0), (0.18, 1.0), (0.95, 0.9), (1.35, 0.0)]
 # How much breath, as a share of the voice.
 BREATH = [(0.0, 0.05), (0.9, 0.06), (1.35, 0.16)]
 
+# The mouth's formants, (hertz, bandwidth, level), closed in "mmm" and open.
+CLOSED = [(260, 90, 1.0), (1000, 300, 0.05), (2400, 400, 0.02)]
+OPEN_MOUTH = [(520, 110, 1.0), (900, 140, 0.55), (2300, 260, 0.12)]
+
 
 def formants(opening):
     """The mouth at an opening: each formant (hertz, bandwidth, level)."""
-    closed = [(260, 90, 1.0), (1000, 300, 0.05), (2400, 400, 0.02)]
-    open_ = [(520, 110, 1.0), (900, 140, 0.55), (2300, 260, 0.12)]
     return [
         tuple(c + (o - c) * opening for c, o in zip(shut, wide))
-        for shut, wide in zip(closed, open_)
+        for shut, wide in zip(CLOSED, OPEN_MOUTH)
     ]
 
 
@@ -97,17 +109,18 @@ def moo():
     # Jitter: a slow drift of the pitch, noise smoothed over about 60 ms.
     drift, target = 0.0, 0.0
     phase = 0.0
-    harmonics = 40
-    mouth = [Resonator() for _ in range(3)]
-    breath_mouth = [Resonator() for _ in range(3)]
+    harmonics = HARMONICS
+    mouth = [Resonator() for _ in CLOSED]
+    breath_mouth = [Resonator() for _ in CLOSED]
+    before = 0.0
     out = []
     for i in range(count):
         t = i / RATE
         if i % 2_646 == 0:
             target = rng.uniform(-1.0, 1.0)
         drift += (target - drift) * 0.0004
-        vibrato = 0.012 * math.sin(2 * math.pi * 5.2 * t) * min(1.0, t / 0.4)
-        f0 = smooth_steps(PITCH, t) * (1.0 + vibrato + 0.01 * drift)
+        vibrato = VIBRATO[0] * math.sin(2 * math.pi * VIBRATO[1] * t) * min(1.0, t / 0.4)
+        f0 = smooth_steps(PITCH, t) * (1.0 + vibrato + JITTER * drift)
         phase += 2 * math.pi * f0 / RATE
         if i % 64 == 0:
             shape = formants(smooth_steps(OPEN, t))
@@ -117,18 +130,21 @@ def moo():
                 res.tune(hz, bw * 1.6)
             levels = [lv for (_, _, lv) in shape]
         # The folds: harmonics up to 5 kHz, and the rasp at half the pitch.
-        top = min(harmonics, int(5_000 / f0))
+        top = min(harmonics, int(TOP_HZ / f0))
         source = 0.0
         for n in range(1, top + 1):
             source += math.sin(n * phase) / n**TILT
         # The fundamental thinned, as an open throat's is, so the mouth carries
         # the moo on small speakers.
         source -= (1.0 - FUNDAMENTAL) * math.sin(phase)
-        source += 0.12 * math.sin(0.5 * phase + 0.6)
+        source += RASP * math.sin(0.5 * phase + 0.6)
         noise = rng.uniform(-1.0, 1.0) * smooth_steps(BREATH, t) * 6.0
         voice = sum(lv * res.step(source) for lv, res in zip(levels, mouth))
         air = sum(lv * res.step(noise) for lv, res in zip(levels, breath_mouth))
-        out.append((voice + air) * smooth_steps(LEVEL, t))
+        sound = voice + air
+        lips = sound - RADIATION * before
+        before = sound
+        out.append(lips * smooth_steps(LEVEL, t))
     return out
 
 
