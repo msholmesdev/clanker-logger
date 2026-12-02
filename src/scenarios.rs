@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
-    haul, map_rect, planting, rail, truck, warehouse, wood,
+    haul, map_rect, planting, rail, town, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 32] = [
+pub const STARTS: [&str; 34] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -43,7 +43,12 @@ pub const STARTS: [&str; 32] = [
     "truck_loaded",
     "fork",
     "river",
+    "west_road",
+    "town",
 ];
+
+/// The money `town` starts with: enough for everything the town sells.
+pub const TOWN_MONEY: u32 = 3000;
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
 /// 3 m, which its stock fills, 2 of 2 m, of which it holds one, and 2 of 4 m.
@@ -175,6 +180,7 @@ pub fn build(world: &mut World, name: &str) {
             world.menu = Some(Menu {
                 tab: Tab::Orders,
                 row: 0,
+                store: crate::Store::Warehouse,
             });
         }
         // The clearing with the cow bought: it stands in the yard, left of the
@@ -321,6 +327,22 @@ pub fn build(world: &mut World, name: &str) {
             let bridge = (world.map.spawns_of("bridge").next()).expect("the map has a bridge site");
             world.player = Player::on_cell(&world.map, bridge);
             world.player.facing = Facing::Down;
+        }
+        // At the west road's end (D46), a cell in from the edge, facing it:
+        // a step left goes to town.
+        "west_road" => {
+            let cell = (world.map.spawns_of(town::FROM_TOWN).next()).expect("the map has a way back from town");
+            world.player = Player::on_cell(&world.map, Cell::new(cell.col - 1, cell.row));
+            world.player.facing = Facing::Left;
+        }
+        // In town, where the logger comes in from the road, with money
+        // enough for everything its shopfronts sell.
+        "town" => {
+            world.town.place = town::Place::Town;
+            let cell = (world.town.map.spawns_of(town::ARRIVE).next()).expect("the town has a way in");
+            world.player = Player::on_cell(&world.town.map, cell);
+            world.player.facing = Facing::Left;
+            world.money = TOWN_MONEY;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

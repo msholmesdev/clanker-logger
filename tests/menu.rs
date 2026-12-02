@@ -10,7 +10,7 @@ use logger::hud::HUD_TAG;
 use logger::menu::{COLUMNS, MENU_ID, Offer, PANEL, lines, offer, row_count};
 use logger::scenarios::STARTS;
 use logger::warehouse::in_zone;
-use logger::{Event, Item, Menu, Tab, World};
+use logger::{Event, Item, Menu, Store, Tab, World};
 
 fn at_warehouse() -> World {
     World::new(1, priced("at_warehouse"))
@@ -30,7 +30,7 @@ fn a_in_the_drop_zone_with_empty_hands_opens_the_menu_and_b_closes_it() {
     let mut world = at_warehouse();
     assert!(in_zone(&world) && world.menu.is_none());
     assert!(press(&mut world, A).is_empty());
-    assert_eq!(world.menu, Some(Menu { tab: Tab::Orders, row: 0 }));
+    assert_eq!(world.menu, Some(Menu { tab: Tab::Orders, row: 0, store: Store::Warehouse }));
     // Open, the logger stands still whatever is held.
     let stood = body_at(&world);
     for way in [LEFT, RIGHT, UP, DOWN] {
@@ -115,10 +115,10 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
         press(&mut world, LEFT);
         assert_eq!(menu(&world), (tab, 0));
     }
-    // The stock has two kinds, 2 m and 3 m, and the shop its items.
+    // The stock has two kinds, 2 m and 3 m, and the shop the warehouse's own
+    // two: the bigger warehouse and saplings; the rest are the town's (D46).
     assert_eq!(row_count(&world, Tab::Stock), 2);
-    // Every item but the chainsaw, which waits for the bow saw.
-    assert_eq!(row_count(&world, Tab::Shop), Item::ALL.len() as u32 - 1);
+    assert_eq!(row_count(&world, Tab::Shop), 2);
     // A held arrow moves once.
     held(&mut world, DOWN, 30);
     assert_eq!(menu(&world), (Tab::Orders, 1));
@@ -126,8 +126,8 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
 
 #[test]
 fn the_menu_works_with_the_buttons_alone() {
-    // Open, fill the first order, sell the piece left as scrap, try the cow,
-    // buy the bigger warehouse, close: the bigger warehouse priced within reach.
+    // Open, fill the first order, sell the piece left as scrap, buy the bigger
+    // warehouse, try saplings, close: the bigger warehouse priced within reach.
     let mut tuning = priced("at_warehouse");
     tuning.shop.capacity_price = 90;
     let start = World::new(1, tuning.clone());
@@ -147,8 +147,8 @@ fn the_menu_works_with_the_buttons_alone() {
         [
             Event::OrderFilled { order, pay: 90, money: 90 },
             Event::ScrapSold { piece: butt, pay: 4, money: 94 },
-            Event::PurchaseRefused { item: Item::Cow, price: 500, money: 94 },
             Event::Bought { item: Item::Capacity, price: 90, money: 4 },
+            Event::PurchaseRefused { item: Item::Saplings, price: 25, money: 4 },
         ]
     );
     let world = runner.into_state();
@@ -183,11 +183,11 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
     press(&mut world, A);
     assert_eq!(offer(&world), Offer::Nothing);
     assert!(press(&mut world, A).is_empty(), "nothing to sell");
-    // The shop: short of the cow by its price less the scrap's $22.
+    // The shop: short of the bigger warehouse by its price less the scrap's $22.
     press(&mut world, RIGHT);
     assert_eq!(world.money, 22);
-    assert_eq!(offer(&world), Offer::Poor(478));
-    world.money = 500;
+    assert_eq!(offer(&world), Offer::Poor(128));
+    world.money = 150;
     assert_eq!(offer(&world), Offer::Buy);
     press(&mut world, A);
     assert_eq!(offer(&world), Offer::Owned);
@@ -221,16 +221,12 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
     );
     press(&mut world, RIGHT);
     world.money = 150;
-    press(&mut world, DOWN);
     press(&mut world, A);
     assert_eq!(
         lines(&world)[2..],
         [
-            format!("{:<2}{:<22}{}", "", "Cow and sled", "$500"),
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
-            format!("{:<2}{:<22}{}", "", "Bow saw", "$300"),
-            format!("{:<2}{:<22}{}", "", "Small truck", "$800"),
         ]
     );
     assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));

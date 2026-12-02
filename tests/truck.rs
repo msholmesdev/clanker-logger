@@ -109,25 +109,32 @@ fn open_grass(world: &World, px: i32) -> (i32, i32) {
 }
 
 #[test]
-fn bought_the_truck_stands_in_the_yard_and_the_menu_still_opens() {
+fn bought_the_truck_waits_at_the_west_roads_end_and_stands_in_the_yard_on_a_load() {
     let mut world = world_at("at_warehouse");
     assert!(world.truck.is_none());
     world.money = 800;
     assert!(shop::buy(&mut world, Item::Truck, &mut Vec::new()));
     assert_eq!(world.money, 0);
-    let cell = world.map.spawns_of(truck::SPAWN).next().expect("the map has a truck");
+    // Bought in town, it waits on the homestead's side of the road (D46).
+    let cell = world.map.spawns_of(logger::town::TRUCK_ROAD).next().expect("the map has a truck_road");
     let truck = the_truck(&world);
     assert_eq!(truck.at, middle(&world, cell));
     assert_eq!(truck.facing, Facing::Right);
     assert!(!truck.driven && truck.load.is_empty());
     assert_eq!(truck.rect().w as i32, ACROSS.0);
     world.check_invariants().unwrap();
-    // Clear of the drop zone, so the menu still opens there.
-    assert!(!warehouse::drop_zone(&world.map, world.warehouse).overlaps(truck.rect()));
-    assert!(logger::menu::can_open(&world));
-    // The start `truck_owned` is the clearing with the same truck.
+    // The start `truck_owned`, as a load does, stands it in the yard, clear of
+    // the drop zone, so the menu still opens there.
     let owned = world_at("truck_owned");
-    assert_eq!(owned.truck.as_ref(), Some(truck));
+    let cell = owned.map.spawns_of(truck::SPAWN).next().expect("the map has a truck");
+    let yard = the_truck(&owned);
+    assert_eq!((yard.at, yard.facing), (middle(&owned, cell), Facing::Right));
+    assert!(!warehouse::drop_zone(&owned.map, owned.warehouse).overlaps(yard.rect()));
+    let mut home = world_at("at_warehouse");
+    home.bought.push(Item::Truck);
+    truck::arrive(&mut home);
+    assert_eq!(home.truck.as_ref(), Some(yard));
+    assert!(logger::menu::can_open(&home));
 }
 
 #[test]

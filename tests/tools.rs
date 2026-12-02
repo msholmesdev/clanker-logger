@@ -1,16 +1,17 @@
-//! The cutting tools (D34): the shop sells the bow saw, then the chainsaw; each
+//! The cutting tools (D34): the hardware store in town (D46) sells the bow
+//! saw, then the chainsaw; each
 //! job takes the best tool owned; the bow saw cuts in half the axe's time and
 //! fells as the axe does, the chainsaw fells and cuts in half again; each is
 //! drawn in the logger's hands and heard, and kept in a save.
 
 mod common;
 
-use common::{A, DOWN, RIGHT, held, press, priced};
+use common::{A, DOWN, at_door, held, press, priced};
 use engine::prelude::*;
 use logger::menu::{lines, row_count};
 use logger::shop::{buy, for_sale};
 use logger::tools::{Job, Stroke, best};
-use logger::{Event, Item, Tab, Tool, Tuning, World, save};
+use logger::{Event, Item, Store, Tab, Tool, Tuning, World, save};
 
 /// The tuning at `start` with the prices the shop's tests count in and the
 /// strokes of `tuning.toml` as D34 has them: the axe 24 steps, the bow saw 12 at
@@ -64,29 +65,23 @@ fn cutting_steps(items: &[Item]) -> (u32, Vec<Event>) {
 }
 
 #[test]
-fn the_shop_sells_the_bow_saw_and_then_the_chainsaw() {
-    // At the warehouse's menu with $1,500, on the shop's tab.
-    let mut world = World::new(1, timed("menu"));
+fn the_hardware_store_sells_the_bow_saw_and_then_the_chainsaw() {
+    // At the hardware store's door in town with $1,500, its menu open (D46).
+    let mut world = at_door(timed("town"), Store::Hardware);
     world.money = 1500;
-    press(&mut world, RIGHT);
-    press(&mut world, RIGHT);
-    assert_eq!(world.menu.map(|m| m.tab), Some(Tab::Shop));
+    press(&mut world, A);
+    assert_eq!(world.menu.map(|m| (m.store, m.tab)), Some((Store::Hardware, Tab::Shop)));
     // The chainsaw is not on sale, and asked for it is refused, nothing taken.
-    assert_eq!(for_sale(&world), [Item::Cow, Item::Capacity, Item::Saplings, Item::BowSaw, Item::Truck]);
+    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw]);
     let before = world.clone();
     assert!(!buy(&mut world, Item::Chainsaw, &mut Vec::new()));
     assert_eq!(world, before);
-    // Down to the bow saw, and buy it.
-    for _ in 0..3 {
-        press(&mut world, DOWN);
-    }
-    assert_eq!(lines(&world)[5], format!("{:<2}{:<22}{}", ">", "Bow saw", "$300"));
+    // The bow saw is the one row; buy it.
+    assert_eq!(lines(&world)[2], format!("{:<2}{:<22}{}", ">", "Bow saw", "$300"));
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::BowSaw, price: 300, money: 1200 }]);
-    // Now the chainsaw is on sale, the last row, below the truck's; buy it
-    // with the rest.
-    assert_eq!(row_count(&world, Tab::Shop), 6);
-    press(&mut world, DOWN);
+    // Now the chainsaw is on sale, below it; buy it with the rest.
+    assert_eq!(row_count(&world, Tab::Shop), 2);
     press(&mut world, DOWN);
     assert_eq!(lines(&world).last().map(String::as_str), Some(&*format!("{:<2}{:<22}{}", ">", "Chainsaw", "$1200")));
     let events = press(&mut world, A);

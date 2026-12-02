@@ -5,6 +5,9 @@
 //! and `a` acts on it: fills the order, sells one piece of that kind as scrap,
 //! buys the item, or sleeps till morning. `b` closes it. What `a` would do is `offer`, which the hint bar names.
 //!
+//! A shopfront in town (D46) opens the same menu at its door, `town::press`,
+//! with one tab, its shop, of what it sells, and its name for a title.
+//!
 //! It is drawn in screen space, a panel of ink over the world, as rows of text
 //! `rows` lays out, so a test reads the same rows the frame draws.
 
@@ -13,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, World, clock, felling, orders, shop, warehouse};
+use crate::{Event, Store, World, clock, felling, orders, shop, warehouse};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -65,6 +68,14 @@ pub struct Menu {
     pub tab: Tab,
     /// The row picked, from the top; 0 on a tab with none.
     pub row: u32,
+    /// Whose menu it is: the warehouse's, or a shopfront's in town (D46).
+    #[serde(default)]
+    pub store: Store,
+}
+
+/// Whose menu is open, the warehouse's when none is.
+pub fn store(world: &World) -> Store {
+    world.menu.map_or(Store::Warehouse, |menu| menu.store)
 }
 
 /// What `a` would do on the row picked.
@@ -95,7 +106,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
     match tab {
         Tab::Orders => world.orders.len() as u32,
         Tab::Stock => orders::kinds(&world.stock).len() as u32,
-        Tab::Shop => shop::for_sale(world).len() as u32,
+        Tab::Shop => shop::for_sale(world, store(world)).len() as u32,
         Tab::Sleep => 1,
     }
 }
@@ -116,7 +127,7 @@ pub fn offer(world: &World) -> Offer {
             Some(&(species, half_meters, _)) => Offer::Sell(world.tuning.orders.scrap(species, half_meters)),
             None => Offer::Nothing,
         },
-        Tab::Shop => match shop::for_sale(world).get(row) {
+        Tab::Shop => match shop::for_sale(world, menu.store).get(row) {
             Some(&item) if shop::owned(world, item) => Offer::Owned,
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
                 0 => Offer::Buy,
@@ -134,6 +145,7 @@ pub fn offer(world: &World) -> Offer {
 /// to unload first.
 pub fn can_open(world: &World) -> bool {
     world.menu.is_none()
+        && !crate::town::here(world)
         && world.carry.is_none()
         && world.cut.is_none()
         && world.press.is_none()
@@ -155,15 +167,16 @@ pub fn open(world: &mut World, input: &Input) -> bool {
     world.menu = Some(Menu {
         tab: Tab::Orders,
         row: 0,
+        store: Store::Warehouse,
     });
     world.player.walk = 0;
     world.player.idle = 0;
     true
 }
 
-/// One step with the menu open: `b` closes it, left and right turn the tabs, up
-/// and down pick a row, and `a` acts on it. Each on a fresh press. The logger
-/// stands still throughout.
+/// One step with the menu open: `b` closes it, left and right turn the tabs of
+/// a menu that has more than one, up and down pick a row, and `a` acts on it.
+/// Each on a fresh press. The logger stands still throughout.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let Some(mut menu) = world.menu else { return };
     let pressed = input.newly_pressed(&world.prev_input);
@@ -173,7 +186,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         return;
     }
     let turn = i32::from(pressed.right) - i32::from(pressed.left);
-    if turn != 0 {
+    if turn != 0 && menu.store.tabs().len() > 1 {
         menu.tab = menu.tab.turned(turn);
         menu.row = 0;
     }
@@ -196,7 +209,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                 }
             }
             Tab::Shop => {
-                if let Some(&item) = shop::for_sale(world).get(row) {
+                if let Some(&item) = shop::for_sale(world, menu.store).get(row) {
                     shop::buy(world, item, events);
                 }
             }
@@ -263,7 +276,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 row
             })
             .collect(),
-        Tab::Shop => (shop::for_sale(world).into_iter())
+        Tab::Shop => (shop::for_sale(world, store(world)).into_iter())
             .map(|item| {
                 let price = item.price(&world.tuning.shop);
                 let cost = if shop::owned(world, item) {
@@ -296,15 +309,18 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
 pub fn title(world: &World) -> Vec<Part> {
     let money = format!("${}", world.money);
     vec![
-        part(0, "WAREHOUSE", TEXT_COLOR),
+        part(0, store(world).title(), TEXT_COLOR),
         part(11, clock::label(world), DIM_COLOR),
         part(COLUMNS.saturating_sub(money.len()), money, KEY_COLOR),
     ]
 }
 
 /// The tabs' runs, the open one in the keys' yellow: the stock's with how full
-/// it is.
+/// it is. A shopfront's one tab is what it has for sale.
 pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
+    if store(world) != Store::Warehouse {
+        return vec![part(0, "For sale", KEY_COLOR)];
+    }
     let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
     let stock = format!("Stock {}/{}", world.stock.len(), warehouse::capacity(world));
     vec![

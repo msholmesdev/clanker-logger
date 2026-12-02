@@ -38,7 +38,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16). The board holds 3. An order is filled all at once, when the stock holds its whole count of pieces of exactly its length, and pays in full; short, it is refused. A filled order is replaced at once by a new one, of a length no other order on the board asks for. **Decided** (D26). Pine orders ask for 2 to 4 pieces of 2 to 4 m and pay $10 a meter. *Chosen for M5*
 - **Leftovers.** Any piece in stock, offcuts included, sells as scrap from the menu, one at a time, at a low rate: $2 a meter of pine, a fifth of an order's. **Decided** (D26)
 - **Money** is whole dollars, from orders and scrap, spent at the shop. **Decided** (D26)
-- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*
+- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*. *Proposed* (D45): equipment bought once moves to the town's shopfronts, and the warehouse keeps saplings and its own upgrades.
 - Orders never fail. The unfilled order that has waited longest rotates off in the bookkeeping of a morning you sleep to, and a new one takes its row. **Decided** (D29)
 
 ## Wood
@@ -120,6 +120,17 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
 - Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. **Decided** (D31)
 
+## The town
+
+*Proposed* (D45), the designer's idea with the agent's defaults, recorded at the designer's word. Confirm each part with the designer before a milestone builds on it.
+
+- **A town off the west edge.** A road runs from the yard out the map's west edge, 15 cells away. Going off it fades to the town, and back. The town is a small place of its own, one or two screens, with no timber, so the one map stays the place you learn (pillar 4).
+- **Equipment is bought there, from someone.** What is bought once, the cow, the saws, the truck, later the tractor, moves from the warehouse's shop to the town: the cow led home from a farmer, the truck driven back down the west road. Saplings and the bigger warehouse stay in the warehouse's menu.
+- **Buyers come for their orders.** An order is filled in the menu as now. Its pieces go to a stack by the west road, and a buyer's truck comes along the road and takes them, to look at only: no deadline, and nothing fails. It stops short of anyone on the road and waits, as the train does (D28), and the west road blocks a fall, as the rail line does, so no trunk lies across it.
+- **Quests, later.** Named contracts from the town's people, large orders that change the town when filled. A candidate for the end goal (Open question 2): the town restored with your timber.
+- **In slices.** The west road and a one-screen town whose shopfronts open the shop's menu; then the buyer's truck; then quests, with the goal.
+- **The first slice.** **Decided** (D46): you go to town on foot, with empty hands, no cow led and not driving, and the edge refuses otherwise and says why. Three shopfronts: a farm sells the cow, a hardware store the bow saw and then the chainsaw, a garage the truck, each with a menu like the warehouse's. The cow and the truck bought there wait at the west road's end on the homestead's side, to be led or driven home. The warehouse keeps the bigger warehouse and saplings. The clock runs on in town. **Built**, for the designer to judge: the road leaves the yard on two rows and narrows round two pines; the town is one screen, a street of three shopfronts with their signs, a pond and pines; the trip is a half-second fade each way, silent.
+
 ## Planting
 
 **Decided** (D31), settling D9 for M9:
@@ -182,7 +193,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 ## Open questions
 
 1. Answered (D39): the truck carries bucked pieces only, and the cow drags whole logs; a log lifter may come late.
-2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber.
+2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber. A candidate (D45, *Proposed*): the town off the west edge, restored through its people's contracts.
 3. Does the tractor also buck, or do you still cut to length by hand after it fells?
 4. Answered (D27): you lead the cow on foot, and it follows your trail.
 5. Answered (D40): the map is about 300×220 cells, 7.5 screens across and about 10 down. (A meter of trunk is 4 px: D19.)
@@ -190,3 +201,4 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 7. Answered (D30): sound effects for what happens; music is still open.
 8. Answered (D28): bells, then the track is closed, and the train waits for anyone already on it.
 9. How is the truck kept from getting stuck among trees off the road? Candidates are in D39. Built, for the designer to judge (D41): a box long the way it faces, turned only where it fits, so it can always go back the way it came.
+10. The town (D45, *Proposed*): whether an order pays when it is filled or when the buyer's truck leaves; whether the cow and the truck later cross to town with you. Answered for the first slice (D46): only the logger crosses, on foot; a save does not keep the town, since sleep is at the warehouse; and the engine holds two maps, as two `map` blocks in one file.

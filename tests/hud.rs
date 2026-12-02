@@ -144,10 +144,10 @@ fn the_open_menu_names_what_a_does_on_the_row_picked() {
     // The stock: a 2 m piece sells for $4 as scrap.
     common::press(&mut world, common::RIGHT);
     assert_eq!(bar(&world), "Z sell $4  ^v pick  <> tab  X close");
-    // The shop: the cow out of reach, in reach, owned.
+    // The shop: the bigger warehouse out of reach, in reach, owned.
     common::press(&mut world, common::RIGHT);
-    assert_eq!(bar(&world), "short $500  ^v pick  <> tab  X close");
-    world.money = 500;
+    assert_eq!(bar(&world), "short $150  ^v pick  <> tab  X close");
+    world.money = 150;
     assert_eq!(bar(&world), "Z buy  ^v pick  <> tab  X close");
     common::press(&mut world, common::A);
     assert_eq!(bar(&world), "owned  ^v pick  <> tab  X close");

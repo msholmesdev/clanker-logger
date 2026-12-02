@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, planting};
+use crate::{Facing, Item, Tool, animals, planting, town};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -97,6 +97,11 @@ pub enum Event {
     /// Sapling `tree` grew into a standing tree, with the same id, in the
     /// morning.
     TreeGrown { tree: u32 },
+    /// The logger set off for `to`, the town or home, by the road's end, and
+    /// the world fades (D46).
+    Traveled { to: town::Place },
+    /// The logger walked into the road's end with `why` and stays (D46).
+    TripRefused { why: town::Burden },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
     /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:

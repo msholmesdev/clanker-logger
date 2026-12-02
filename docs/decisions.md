@@ -492,3 +492,42 @@ Turned down: diagonal sprites and a diagonal box, which would bring back the que
 - **The corner changed by hand**, as `scripts/make_map.py` allows; a run of it writes the same bytes. The test that the homestead is as it was hashes the new corner.
 
 Turned down for now: an upgrade that lays a road to the warehouse, and roads the player lays a cell at a time from the shop, as saplings are planted, which would reuse planting's cell ahead, its refusals and its ghost. Either pays only once going off a road costs something, and D43 took that out.
+
+## D45. A town off the west edge, and buyers who come for their orders
+
+**Proposed** (2026-12-02). The designer's idea: "can we add a town. you maybe walk to the left and \"teleport\" to it. we could long term add quests, make you buy upgrades there, a truck from someone ect. Thoughts? orders could be people coming and picking them up from your place. so a road going out the left for trucks ect to come." The agent's thoughts and defaults, below, were offered, and the designer said "Yes, record it" to recording them as Proposed. Nothing here is built on until the designer confirms the parts a milestone uses.
+
+- **Where.** The world's edge is 15 cells west of the yard (D40), and the map cannot grow west without moving every cell. So the town is not on the map: a road runs from the yard out the west edge, and going off it fades to the town, as sleep fades, and back. The dead edge becomes the way in and out. The road is a hand edit of the homestead's corner, as D44's gravel was.
+- **What the town is.** A small place of its own, one or two screens, with no timber: shopfronts, and later people. Pillar 4, "one place, known well" (D4), holds if the map you learn is still the one map; D4 gets a line saying so when this is Decided.
+- **The shop, split.** Equipment bought once (the cow, the bow saw, the chainsaw, the truck, later the tractor) moves to town, each from someone: the cow from a farmer and led home, the truck driven back down the west road. That is five or so trips in a game, each a moment. What is bought again and again or belongs to the building (saplings, the bigger warehouse) stays in the warehouse's menu (D5, D26), since a trip for every bundle of saplings is a chore. The `C` and `T` spawns in the yard stay as where a loaded game puts them.
+- **Buyers collect, to look at only.** An order is filled in the warehouse's menu as now (D26). Its pieces then go to a stack by the west road, and a buyer's truck comes along the road and takes them. No deadline and nothing fails (D29, pillar 2). It is not a vehicle working for you (D3): delivery is instant today, and the train runs by itself already. Whether the pay comes at filling, as now, or when the truck leaves is the designer's to say.
+- **The buyer's truck keeps the train's rule** (D28): it stops short of the logger, the cow, the sled or the logger's truck on the road and waits. A trunk lying across the road would hold it for good, so the west road blocks a fall, as the rail line does (D17).
+- **Quests, later.** Named contracts from the town's people, large orders with a face, that change the town when filled: a roof, a bridge deck, a schoolhouse. This is a candidate answer to Open question 2, the end goal: the town restored with your timber.
+- **The order.** First the west road, the way out and a one-screen town whose shopfronts open the shop's menu, with no townsfolk and no quests. Then the buyer's truck. Then quests, with the goal. The first slice does not lean on the river (M12) and can come before it or after.
+
+To settle before it is built:
+
+- Whether the engine holds two maps in one game. The game's systems take the map as an argument and the engine's assets are a list of files, so a `town.map` beside `homestead.map` looks possible; it is not checked.
+- What crosses the fade with the logger: the cow on its lead, the truck they drive, a piece in their arms. The clock runs on in town; the trains, the animals and the smoke stay behind.
+- The art. The palette is full at 32 colors (D40), so the town's buildings and people come from the ramps there are, and there are no people but the logger yet: townsfolk who walk are the costly part.
+- Whether a save keeps that the logger is in town, or sleep stays the warehouse's alone and a load wakes at home as now (D29).
+
+Turned down: a town on the map itself, which the west has no room for and the horseshoe (D40) leads away from; moving the whole shop to town; buyers with deadlines, or orders filled only when a buyer stands waiting, which is a timer (pillar 2, D29).
+
+## D46. The town's first slice: on foot, three shopfronts, bought things waiting at the road's end
+
+**Decided** (2026-12-02) by the designer: "start on this" to D45's first slice, and the agent's recommended answer to each of three questions. It settles D45's shop split and the town's place for this slice; the buyer's truck and quests stay *Proposed*.
+
+- **On foot only.** The logger goes to town with empty hands, no cow led, not driving. Walking onto the west edge with a piece carried, a log on the sled or the cow's lead is refused, and the hint bar says why; the truck stops at the edge as at any map edge. Taking the cow or the truck along is for later.
+- **What is bought waits at the road's end.** The cow and the truck bought in town stand on the homestead's side where the west road leaves the map, so the logger, coming back through, leads the cow home or drives the truck home. Nothing crosses the fade but the logger. A loaded game puts them in the yard, as before (D29).
+- **Three shopfronts.** A farm sells the cow, a hardware store the bow saw and, once it is owned, the chainsaw, and a garage the truck. Each opens a menu like the warehouse's, a row an item and the money shown. The warehouse's shop keeps the bigger warehouse and saplings.
+- **The town.** A second map, `town`, one screen, with a street running east to west and the road out on its east edge. `World` holds both; the logger, the camera and the drawing follow the one they are on. The fade is sleep's, shorter, and the clock runs on through it and in town, so night falls there too.
+
+As built (2026-12-02):
+
+- **Its own file, far west.** `assets/town.map` holds `map town`, 40x23 cells, using the kinds of `homestead.map`, which the engine shares across a game's map files; `scripts/make_map.py` never touches it. It sits at `at -2000 0`, some 1,700 px west of the homestead in the world, so everything at home that measures how near the logger is (the animals' fright and calls, the bell, the train stopping short) finds them far off without a check of its own.
+- **The road round the pines.** The two rows west of the yard each hold a pine near the edge, so the road narrows to one cell at each, col 1 on row 46 and col 9 on row 47, rather than clear them: a pine taken off the map shifts the id of every pine after it, which stumps and pieces in a save carry. The truck, one cell tall across, fits through.
+- **Once a push.** Walking into the edge with a burden is refused once, and again only after the arrow is let go, so a held arrow does not refuse on every step. Arriving, the logger faces into the place, so the arrow that brought them walks them on, not back.
+- **Silent.** The trip has no sound of its own yet; the refusal is every refusal's.
+
+Turned down while building: drawing the town over the homestead's map in the same place, which would have needed every system to ask where the logger is; clearing the pines in the road's way, for the ids above; outlining the shops' doors on the ground as the drop zone is, until the designer has seen the town without it.

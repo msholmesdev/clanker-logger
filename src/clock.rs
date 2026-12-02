@@ -11,7 +11,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Facing, World, orders, planting, rail};
+use crate::{Event, Facing, World, orders, planting, rail, town};
 
 pub const LANTERN_TAG: &str = "lantern";
 pub const WINDOW_TAG: &str = "window";
@@ -252,17 +252,20 @@ pub fn lamps_lit(tuning: &ClockTuning, tick: u32) -> bool {
     }
 }
 
-/// How bright the world is through sleep's fade, from 1 down to 0 and back.
+/// How bright the world is through sleep's fade, from 1 down to 0 and back,
+/// or the trip's to town or home (D46).
 pub fn brightness(world: &World) -> f32 {
     let fade = world.tuning.clock.fade_steps() as f32;
-    match world.clock.sleep {
+    let sleep = match world.clock.sleep {
         None => 1.0,
         Some(sleep) => ((sleep as f32 - fade).abs() / fade).min(1.0),
-    }
+    };
+    sleep.min(town::brightness(world))
 }
 
 /// The light layer over the world, after the smoke and before the hint bar: the
-/// ambient, then the lamps while they are lit. Nothing by day, awake.
+/// ambient, then the lamps while they are lit: the lantern wherever the logger
+/// is, and the homestead's at home. Nothing by day, awake and not on the road.
 pub fn draw_lights(world: &World, d: &mut DrawList) {
     let tuning = &world.tuning.clock;
     let bright = brightness(world);
@@ -279,6 +282,9 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         .bands(4)
         .dither()
         .tag(LANTERN_TAG, 0);
+    if town::here(world) {
+        return;
+    }
     for (index, window) in WINDOWS.iter().enumerate() {
         d.light(world.warehouse_base() + *window, tuning.window_radius, scale(tuning.window_color, bright))
             .bands(3)

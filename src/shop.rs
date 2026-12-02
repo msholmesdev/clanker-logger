@@ -1,14 +1,16 @@
-//! The shop (D5, D26): what the warehouse sells with the money orders and
-//! scrap bring. The cow and its sled, a bigger warehouse, which adds to the
-//! stock's capacity, the bow saw and the chainsaw (D34) and the small truck
-//! (D39) are each bought
-//! once; saplings, by the bundle, as often as there is money (D31). A purchase
-//! without the money is refused. The chainsaw is on sale only once the bow saw
-//! is owned: till then the shop does not list it.
+//! The shop (D5, D26): what the money orders and scrap bring buys. Each item
+//! has its seller (D46): the warehouse's menu sells the bigger warehouse,
+//! which adds to the stock's capacity, and saplings, by the bundle, as often as
+//! there is money (D31); in town, the farm sells the cow and its sled, the
+//! hardware store the bow saw and the chainsaw (D34), and the garage the small
+//! truck (D39). All but saplings are bought once. A purchase without the money
+//! is refused. The chainsaw is on sale only once the bow saw is owned: till
+//! then its seller does not list it. The cow and the truck, bought, wait at the
+//! west road's end for the logger to bring home.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, World};
+use crate::{Event, Store, World, town};
 
 /// Something the shop sells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -63,6 +65,16 @@ impl Item {
         }
     }
 
+    /// Who sells it (D46).
+    pub fn store(self) -> Store {
+        match self {
+            Item::Capacity | Item::Saplings => Store::Warehouse,
+            Item::Cow => Store::Farm,
+            Item::BowSaw | Item::Chainsaw => Store::Hardware,
+            Item::Truck => Store::Garage,
+        }
+    }
+
     /// Whether it is bought once and owned, or bought again and again.
     pub fn once(self) -> bool {
         self != Item::Saplings
@@ -98,14 +110,17 @@ pub fn on_sale(world: &World, item: Item) -> bool {
     item != Item::Chainsaw || owned(world, Item::BowSaw)
 }
 
-/// What the shop lists, in its order.
-pub fn for_sale(world: &World) -> Vec<Item> {
-    Item::ALL.into_iter().filter(|&item| on_sale(world, item)).collect()
+/// What `store` lists, in its order.
+pub fn for_sale(world: &World, store: Store) -> Vec<Item> {
+    (Item::ALL.into_iter())
+        .filter(|&item| item.store() == store && on_sale(world, item))
+        .collect()
 }
 
 /// Buys `item`, taking its price from the money, or refuses for want of it.
 /// Nothing happens to one already owned or not on sale. Saplings go into the logger's hands,
-/// the others into what is owned. Returns whether it was bought.
+/// the others into what is owned; the cow and the truck stand at the west
+/// road's end (D46). Returns whether it was bought.
 pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     if owned(world, item) || !on_sale(world, item) {
         return false;
@@ -125,8 +140,11 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     } else {
         world.saplings += world.tuning.shop.saplings_bundle;
     }
-    crate::cow::arrive(world);
-    crate::truck::arrive(world);
+    match item {
+        Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
+        Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
+        _ => {}
+    }
     events.push(Event::Bought {
         item,
         price,

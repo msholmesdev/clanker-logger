@@ -5,14 +5,16 @@
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
-//! shop. The shop's bow saw and chainsaw cut faster, the shop's cow, led, follows their trail with a sled that takes a
-//! whole trunk, its truck, driven, takes several pieces home fast on the yard and
-//! the tracks and slowly over grass, and its saplings, planted, grow each morning into pines. Deer,
-//! rabbits, foxes and birds wander the grass and keep away from the logger.
+//! shop of saplings, which, planted, grow each morning into pines. A road west
+//! leads to a town (D46), where a farm sells the cow, which, led, follows their
+//! trail with a sled that takes a whole trunk; a hardware store the bow saw and
+//! chainsaw, which cut faster; and a garage the truck, which, driven, takes
+//! several pieces home. Deer, rabbits, foxes and birds wander the grass and
+//! keep away from the logger.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `shop`, `town`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -40,6 +42,7 @@ pub mod shop;
 pub mod smoke;
 pub mod sound;
 pub mod tools;
+pub mod town;
 pub mod trees;
 pub mod truck;
 pub mod warehouse;
@@ -64,6 +67,7 @@ pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
 pub use tools::{Tool, ToolsTuning};
+pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
 pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
@@ -98,6 +102,7 @@ pub struct Tuning {
     pub planting: PlantingTuning,
     pub animals: AnimalsTuning,
     pub hud: HudTuning,
+    pub town: TownTuning,
 }
 
 impl Default for Tuning {
@@ -163,6 +168,8 @@ pub struct World {
     pub wildlife: Wildlife,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
+    /// The town off the west edge, and whether the logger is there (D46).
+    pub town: Town,
     /// The top-left of the view in the world, in whole pixels.
     pub camera: Vec2,
     /// The input of the last step, for the buttons newly pressed.
@@ -233,6 +240,14 @@ impl Game for World {
         AssetFile {
             name: "homestead.map",
             bytes: include_bytes!("../assets/homestead.map"),
+        },
+        AssetFile {
+            name: "town.map",
+            bytes: include_bytes!("../assets/town.map"),
+        },
+        AssetFile {
+            name: "town.sprites",
+            bytes: include_bytes!("../assets/town.sprites"),
         },
         AssetFile {
             name: "sounds.toml",
@@ -335,6 +350,7 @@ impl Game for World {
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
             warehouse,
+            town: Town::new(),
             prev_input: Input::NONE,
         };
         let start = world.tuning.start.clone();
@@ -342,7 +358,7 @@ impl Game for World {
         cow::arrive(&mut world);
         truck::arrive(&mut world);
         orders::top_up(&mut world);
-        world.camera = camera::follow(world.player.feet(), &world.map);
+        world.camera = camera::follow(world.player.feet(), town::map(&world));
         animals::populate(&mut world);
         world
     }
@@ -357,9 +373,14 @@ impl Game for World {
         clock::step(self, events);
         trees::step(&mut self.trees);
         orders::top_up(self);
+        // Through the trip's fade the buttons do nothing.
+        let input = if town::step(self, input, events) { &Input::NONE } else { input };
+        let in_town = town::here(self);
         let busy = if self.menu.is_some() {
             menu::step(self, input, events);
             true
+        } else if in_town {
+            town::press(self, input)
         } else if self.cut.is_some() {
             bucking::step(self, input, events)
         } else if truck::driving(self) {
@@ -379,7 +400,9 @@ impl Game for World {
         if !truck::driving(self) {
             self.rail.held_back = false;
         }
-        if !busy {
+        if !busy && in_town {
+            player::step(&mut self.player, &self.town.map, input, &self.tuning.player, false);
+        } else if !busy {
             let heavy = haul::heavy(self);
             let (before, fences) = (self.player.body, rail::fences(self));
             player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
@@ -392,7 +415,7 @@ impl Game for World {
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
         }
-        self.camera = camera::follow(self.player.feet(), &self.map);
+        self.camera = camera::follow(self.player.feet(), town::map(self));
         self.prev_input = held;
     }
 
@@ -405,7 +428,8 @@ impl Game for World {
     }
 
     fn check_invariants(&self) -> Result<(), String> {
-        player::check(&self.player, &self.map)?;
+        player::check(&self.player, town::map(self))?;
+        town::check(self)?;
         trees::check(&self.trees, &self.map)?;
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
@@ -423,7 +447,7 @@ impl Game for World {
         rail::check(self)?;
         clock::check(self)?;
         animals::check(self)?;
-        camera::check(self.camera, &self.map)
+        camera::check(self.camera, town::map(self))
     }
 
     fn sound(event: &Event) -> Option<&'static str> {

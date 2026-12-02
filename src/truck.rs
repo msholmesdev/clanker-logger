@@ -169,10 +169,17 @@ pub fn full(world: &World) -> bool {
 
 /// Stands the truck in the yard, on the map's `truck` spawn, once it is owned.
 pub fn arrive(world: &mut World) {
+    arrive_at(world, SPAWN);
+}
+
+/// Stands the truck on the homestead's spawn `spawn`, facing east, once it is
+/// owned and not standing already: the yard's, or the west road's end, bought
+/// in town (D46).
+pub fn arrive_at(world: &mut World, spawn: &str) {
     if world.truck.is_some() || !shop::owned(world, Item::Truck) {
         return;
     }
-    let cell = (world.map.spawns_of(SPAWN).next()).expect("homestead.map has a truck");
+    let cell = (world.map.spawns_of(spawn).next()).unwrap_or_else(|| panic!("homestead.map has a `{spawn}`"));
     let center = world.map.cell_rect(cell).center();
     world.truck = Some(Truck::standing_at((center.x as i32, center.y as i32)));
 }

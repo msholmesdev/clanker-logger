@@ -228,3 +228,17 @@ pub fn walk_to(world: &mut World, to: Cell, each: &mut dyn FnMut(&World)) -> Vec
     each(world);
     events
 }
+
+/// The logger at the door of `store` in town, from `tuning`'s start, which is
+/// in town, with every step to come checked by the caller.
+pub fn at_door(tuning: Tuning, store: logger::Store) -> World {
+    let mut world = World::new(1, tuning);
+    assert!(logger::town::here(&world), "the start is in town");
+    let zone = logger::town::door_zone(&world.town.map, store);
+    let cell = world.town.map.cell_at(zone.center()).expect("the door is on the map");
+    world.player = logger::Player::on_cell(&world.town.map, cell);
+    world.player.facing = logger::Facing::Up;
+    assert_eq!(logger::town::door(&world), Some(store));
+    world.check_invariants().unwrap();
+    world
+}

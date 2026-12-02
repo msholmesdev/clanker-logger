@@ -93,14 +93,16 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
     assert_eq!(save::HOMESTEAD, (100, 70));
     // The homestead's cells, each as its kind's key, hash as they did on the
     // 100x70 map before it grew, but for the gravel road (D44) laid over its
-    // road east (FNV-1a of its rows, each ended by a newline).
+    // road east and the west road to town (D46), round its pines, so every
+    // pine keeps its cell and its id (FNV-1a of its rows, each ended by a
+    // newline).
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for row in &map.rows()[..70] {
         for byte in row[..100].bytes().chain(*b"\n") {
             hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         }
     }
-    assert_eq!(hash, 0xaf25_3be6_9cd1_9dd6, "the homestead's cells changed");
+    assert_eq!(hash, 0xb513_5f90_a36e_07de, "the homestead's cells changed");
     let spawns: Vec<(&str, u32, u32)> = (map.spawns().iter())
         .filter(|spawn| spawn.cell.col < 100 && spawn.cell.row < 70 && spawn.name != "pine")
         .map(|spawn| (spawn.name.as_str(), spawn.cell.col, spawn.cell.row))
@@ -111,7 +113,12 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
             ("warehouse", 22, 43),
             ("cow", 18, 45),
             ("truck", 31, 45),
+            ("west", 0, 46),
+            ("truck_road", 5, 46),
             ("start", 25, 46),
+            ("west", 0, 47),
+            ("from_town", 2, 47),
+            ("cow_road", 6, 47),
             ("signal", 77, 47),
             ("signal", 80, 50),
         ]

@@ -3,7 +3,9 @@
 //! the logger moves. Keys are named as the window and the web page read them:
 //! Z for `a` (Space works too), X for `b`, and the arrows. With saplings in hand
 //! it says "Z plant 4", or why the cell ahead takes none. With the warehouse's
-//! menu open it names what `a` does on the row picked. It shows whenever
+//! menu open it names what `a` does on the row picked. Near the west road's
+//! end it says "< town", or what to leave first, and in town "> home" and the
+//! door at hand, "Z FARM" (D46). It shows whenever
 //! there is something to do, unless the tuning's `hints` is off, and never
 //! covers the world's middle.
 
@@ -12,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Tab, World, bucking, cow, felling, haul, truck, warehouse};
+use crate::{Tab, World, bucking, cow, felling, haul, town, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -62,7 +64,7 @@ fn note(text: &str) -> Hint {
 /// What the keys do right now, in the order shown, and that the track is
 /// closed while the logger is held off it (D28).
 pub fn hints(world: &World) -> Vec<Hint> {
-    if crate::clock::asleep(world) {
+    if crate::clock::asleep(world) || town::traveling(world) {
         return Vec::new();
     }
     let mut hints = keys(world);
@@ -90,8 +92,20 @@ fn keys(world: &World) -> Vec<Hint> {
         if menu::row_count(world, open.tab) > 1 {
             hints.push(key("^v", "pick"));
         }
-        hints.push(key("<>", "tab"));
+        if open.store.tabs().len() > 1 {
+            hints.push(key("<>", "tab"));
+        }
         hints.push(key("X", "close"));
+        return hints;
+    }
+    if town::here(world) {
+        let mut hints = Vec::new();
+        if let Some(store) = town::door(world) {
+            hints.push(key("Z", store.sign()));
+        }
+        if town::near_exit(world) {
+            hints.push(key(">", "home"));
+        }
         return hints;
     }
     if let Some(cut) = world.cut {
@@ -117,6 +131,7 @@ fn keys(world: &World) -> Vec<Hint> {
         if !truck.load.is_empty() && !warehouse::in_zone(world) {
             hints.push(note(&format!("load {}/{}", truck.load.len(), world.tuning.truck.capacity)));
         }
+        road(world, &mut hints);
         return hints;
     }
     if let Some(piece) = &world.carry {
@@ -135,6 +150,7 @@ fn keys(world: &World) -> Vec<Hint> {
         if put.is_some() {
             hints.push(key("X", "put down"));
         }
+        road(world, &mut hints);
         if hints.is_empty() {
             hints.push(note(&format!("carrying {} m", crate::bucking::meters_text(piece.half_meters))));
         }
@@ -198,7 +214,20 @@ fn keys(world: &World) -> Vec<Hint> {
     } else if cow::can_let_go(world) {
         hints.push(key("X", "let go"));
     }
+    road(world, &mut hints);
     hints
+}
+
+/// Near the west road's end on foot, the way to town, or what to leave first
+/// (D46).
+fn road(world: &World, hints: &mut Vec<Hint>) {
+    if !town::near_exit(world) {
+        return;
+    }
+    match town::burden(world) {
+        Some(why) => hints.push(note(why.hint())),
+        None => hints.push(key("<", "town")),
+    }
 }
 
 /// The hint for `a` in the drop zone with wood to deliver: the stock's count,

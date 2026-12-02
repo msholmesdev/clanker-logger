@@ -6,6 +6,8 @@
 //! then the ghosts' outlines, the birds in flight, the smoke and the night's
 //! light over the figures;
 //! the debug layer; and last, in screen space, the menu and the hint bar.
+//! In town (D46) the world is the town's own frame, `town::draw`, under the
+//! same light, menu and hint bar.
 //!
 //! Each system draws its own parts; this module only puts them in order.
 
@@ -13,7 +15,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
-    trees, truck, warehouse, wood,
+    town, trees, truck, warehouse, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -36,6 +38,15 @@ enum Thing {
 pub fn world(world: &World, d: &mut DrawList) {
     d.clear(world.tuning.bg_color);
     d.camera(world.camera);
+    if town::here(world) {
+        town::draw(world, d);
+        clock::draw_lights(world, d);
+        player::draw_debug(&world.player, d);
+        d.camera(vec2(0.0, 0.0));
+        menu::draw(world, d);
+        hud::draw(world, d);
+        return;
+    }
     let view = camera::view(world.camera);
     ground(world, view, d);
     let things = things(world, view);

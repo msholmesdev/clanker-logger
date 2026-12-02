@@ -12,6 +12,7 @@ use logger::rail::FLASH_STEPS;
 use logger::scenarios::TRAIN_DUE_IN;
 use logger::planting::Refusal;
 use logger::sound::{self, MOOS};
+use logger::town::{Burden, Place};
 use logger::{Clock, Event, Facing, Item, Tool, World};
 
 /// One of every kind of event.
@@ -58,6 +59,8 @@ fn every_event() -> Vec<Event> {
         Event::PlantRefused { cell: Cell::new(30, 50), why: Refusal::Ground },
         Event::TreeGrown { tree: 5 },
         Event::Startled { animal: 3, kind: Kind::Deer },
+        Event::Traveled { to: Place::Town },
+        Event::TripRefused { why: Burden::Carrying },
     ];
     // Every recording of every animal's call (D37).
     for voice in Voice::ALL {
@@ -83,9 +86,10 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
         assert!(played.contains(&sound.name.as_str()), "no event plays `{}`", sound.name);
     }
     // Only the train leaving, the order rotated off and a pine grown in the
-    // night, and an animal startled (D36), are silent.
+    // night, an animal startled (D36), and the trip to town or home (D46), a
+    // fade with no sound of its own yet, are silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 4, "{silent:?}");
+    assert_eq!(silent.len(), 5, "{silent:?}");
 }
 
 #[test]
@@ -100,6 +104,7 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "plant_refused",
         "truck_full",
         "get_out_refused",
+        "trip_refused",
     ];
     let events = every_event();
     for event in &events {

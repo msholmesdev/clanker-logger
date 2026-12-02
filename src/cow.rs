@@ -199,10 +199,16 @@ pub fn way(map: &Map, from: Point, to: Point) -> Option<Vec<Point>> {
 
 /// Stands the cow in the yard, on the map's `cow` spawn, once it is owned.
 pub fn arrive(world: &mut World) {
+    arrive_at(world, SPAWN);
+}
+
+/// Stands the cow on the homestead's spawn `spawn`, once it is owned and not
+/// standing already: the yard's, or the west road's end, bought in town (D46).
+pub fn arrive_at(world: &mut World, spawn: &str) {
     if world.cow.is_some() || !shop::owned(world, Item::Cow) {
         return;
     }
-    let cell = (world.map.spawns_of(SPAWN).next()).expect("homestead.map has a cow");
+    let cell = (world.map.spawns_of(spawn).next()).unwrap_or_else(|| panic!("homestead.map has a `{spawn}`"));
     let rect = world.map.cell_rect(cell);
     let at = (rect.center().x as i32, rect.bottom() as i32);
     world.cow = Some(Cow::standing_at(at, &world.tuning.cow));

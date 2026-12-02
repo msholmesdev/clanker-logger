@@ -55,24 +55,29 @@ fn led_in_the_yard() -> World {
 }
 
 #[test]
-fn bought_the_cow_stands_in_the_yard_with_its_sled_behind_it() {
+fn bought_the_cow_waits_at_the_west_roads_end_with_its_sled_behind_it() {
     let mut world = World::new(1, tuning("at_warehouse"));
     assert!(world.cow.is_none());
     world.money = 500;
     assert!(shop::buy(&mut world, Item::Cow, &mut Vec::new()));
-    let cell = world.map.spawns_of(cow::SPAWN).next().expect("the map has a cow");
-    let rect = world.map.cell_rect(cell);
+    let feet = |world: &World, spawn: &str| {
+        let cell = world.map.spawns_of(spawn).next().unwrap_or_else(|| panic!("the map has a {spawn}"));
+        let rect = world.map.cell_rect(cell);
+        (rect.center().x as i32, rect.bottom() as i32)
+    };
+    // Bought in town, it waits on the homestead's side of the road (D46).
     let cow = the_cow(&world);
-    assert_eq!(cow.at(), (rect.center().x as i32, rect.bottom() as i32));
+    assert_eq!(cow.at(), feet(&world, logger::town::COW_ROAD));
     assert_eq!(cow.sled(&world.tuning.cow), (cow.at().0 - 14, cow.at().1));
     assert!(!cow.led && cow.load.is_none());
     world.check_invariants().unwrap();
-    // The start `cow_owned` is the clearing with the same cow.
+    // The start `cow_owned`, as a load does, stands it in the yard, clear of
+    // the drop zone, so the menu still opens there.
     let owned = world_at("cow_owned");
-    assert_eq!(owned.cow.as_ref(), Some(cow));
+    let yard = the_cow(&owned);
     assert!(shop::owned(&owned, Item::Cow));
-    // It is clear of the drop zone, so the menu still opens there.
-    assert!(!warehouse::drop_zone(&world.map, world.warehouse).overlaps(cow.touch()));
+    assert_eq!(yard.at(), feet(&owned, cow::SPAWN));
+    assert!(!warehouse::drop_zone(&owned.map, owned.warehouse).overlaps(yard.touch()));
 }
 
 #[test]
