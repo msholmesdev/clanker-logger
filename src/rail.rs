@@ -1,10 +1,13 @@
 //! The rail line and the train that passes on it (D28). A train is due on a
-//! schedule; the crossing's signals flash for `warn` seconds before it comes,
-//! and from then until it has passed the track is closed: the logger's walk
-//! does not step onto it (`gate`). It enters from past one edge of the map and
-//! leaves past the other, stopping short of the logger, the cow or the sled
-//! when one is on the track ahead, and waits until they are clear. Its smoke is
-//! `smoke`'s.
+//! schedule and enters from past one edge of the map, and leaves past the
+//! other, stopping short of the logger, the cow or the sled when one is on the
+//! track ahead, and waits until they are clear. Its bells ring as long before
+//! it reaches the crossing whichever way it runs (D42): a train from the nearer
+//! edge waits off the map through `warn` seconds of them, and one from the far
+//! edge runs onto the map silently until it is as far from the crossing. From
+//! the bells until its tail has passed the crossing the track is closed: the
+//! logger's walk does not step onto it (`gate`), nor ever into the train. Its
+//! smoke is `smoke`'s.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -19,6 +22,12 @@ pub const SIGNAL_TAG: &str = "signal";
 /// The map's spawn of each of the crossing's signals, and the kind of the rails.
 pub const SIGNAL_SPAWN: &str = "signal";
 pub const RAIL_KIND: &str = "rail";
+/// The deck that carries the rails over the river, solid (D40).
+pub const TRESTLE_KIND: &str = "trestle";
+
+/// How far past the crossing's middle a train's tail must be before the track
+/// opens again: the road's half and a cell.
+pub const CLEAR: f32 = 16.0;
 
 /// The train's width, and the lengths of its engine and of a flatcar, each with
 /// the coupling behind it, in pixels before the outline: its sprites' sizes.
@@ -92,10 +101,15 @@ impl RailTuning {
 pub struct Train {
     /// `Down` runs south, `Up` north.
     pub heading: Facing,
-    /// Steps since it was due: the signals flash by it.
+    /// Steps since it was due and out on the line.
     pub age: u32,
-    /// Steps of flashing left before it enters, then 0.
+    /// Its age when its bells began and the track closed, once they have.
+    pub rang: Option<u32>,
+    /// Steps it waits off the map through its bells, then 0: a train from the
+    /// nearer edge rings before it enters.
     pub bells: u32,
+    /// Whether its tail has passed the crossing, opening the track again.
+    pub past: bool,
     /// The y of its front: the engine's bottom edge running south, its top edge
     /// running north.
     pub nose: i32,
@@ -135,13 +149,15 @@ impl Rail {
         }
     }
 
-    /// Whether the track is closed: a train is due or passing.
+    /// Whether the track is closed: from a train's bells until its tail has
+    /// passed the crossing.
     pub fn closed(&self) -> bool {
-        self.train.is_some()
+        self.train.as_ref().is_some_and(|train| train.rang.is_some() && !train.past)
     }
 }
 
-/// The track: the columns of rail cells, the map's whole height.
+/// The track: the columns of rail cells, the map's whole height, over the
+/// river on the trestle.
 pub fn track(map: &Map) -> Rect {
     let area = map_rect(map);
     let (w, _) = map.cell_size();
@@ -199,11 +215,15 @@ pub fn on_track(world: &World) -> Vec<Rect> {
     boxes
 }
 
-/// What the logger's walk may not newly step into: the track while it is
-/// closed, and the train.
+/// What the logger's walk may not newly step into: the train, and the track
+/// while it is closed.
 pub fn fences(world: &World) -> Vec<Rect> {
     let Some(train) = &world.rail.train else { return Vec::new() };
-    vec![track(&world.map), train_rect(train, &world.map, &world.tuning.rail)]
+    let mut fences = vec![train_rect(train, &world.map, &world.tuning.rail)];
+    if world.rail.closed() {
+        fences.insert(0, track(&world.map));
+    }
+    fences
 }
 
 /// Undoes the part of a step of the logger's walk, from `before`, that put
@@ -240,7 +260,9 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         rail.train = Some(Train {
             heading,
             age: 0,
-            bells: RailTuning::steps(tuning.warn),
+            rang: None,
+            bells: 0,
+            past: false,
             nose: nose as i32,
             moved: 0,
             pull: 0,
@@ -248,29 +270,56 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         });
         rail.next = heading.back();
         rail.until = RailTuning::steps(tuning.every);
-        let at = crossing(&world.map);
-        events.push(Event::TrainDue { heading, x: at.x, y: at.y });
     }
     run(world, &tuning, events);
     smoke::step(world, &tuning);
 }
 
-/// The train's step: flashing, then running as far as the track ahead is clear.
+/// How near the crossing a train's nose is when its bells begin: `warn`
+/// seconds of its run, and as far again as the crossing is from the nearer
+/// edge, so a train from that edge rings off the map, before it enters.
+pub fn ring_distance(map: &Map, tuning: &RailTuning) -> f32 {
+    let (area, at) = (map_rect(map), crossing(map));
+    tuning.warn * tuning.speed + (at.y - area.y).min(area.bottom() - at.y)
+}
+
+/// How far the train's nose is from the crossing's middle, along its way:
+/// below 0 once past it.
+pub fn to_crossing(train: &Train, map: &Map) -> f32 {
+    let at = crossing(map).y;
+    if train.heading == Facing::Down { at - train.nose as f32 } else { train.nose as f32 - at }
+}
+
+/// The train's step: its bells, waiting off the map through them if it has not
+/// entered, then running as far as the track ahead is clear.
 fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     let ahead = on_track(world);
     let area = map_rect(&world.map);
+    let at = crossing(&world.map);
+    let ring = ring_distance(&world.map, tuning);
     let Some(train) = &mut world.rail.train else { return };
+    let south = train.heading == Facing::Down;
+    if train.rang.is_none() && to_crossing(train, &world.map) <= ring {
+        train.rang = Some(train.age);
+        let entered = if south { train.nose > area.y as i32 } else { train.nose < area.bottom() as i32 };
+        if !entered {
+            train.bells = RailTuning::steps(tuning.warn);
+        }
+        events.push(Event::TrainDue { heading: train.heading, x: at.x, y: at.y });
+    }
     train.age += 1;
-    if train.bells > 0 {
-        train.bells -= 1;
-        // The bell rings as the lamps change; `TrainDue` rang the first.
-        if train.bells > 0 && train.age.is_multiple_of(FLASH_STEPS) {
-            let at = crossing(&world.map);
+    // The bell rings as the lamps change, for `warn` seconds; `TrainDue` rang
+    // the first.
+    if let Some(rang) = train.rang {
+        let since = train.age - rang;
+        if since < RailTuning::steps(tuning.warn) && since.is_multiple_of(FLASH_STEPS) {
             events.push(Event::Bell { x: at.x, y: at.y });
         }
+    }
+    if train.bells > 0 {
+        train.bells -= 1;
         return;
     }
-    let south = train.heading == Facing::Down;
     let len = tuning.length();
     // The pixels to the nearest thing ahead on the track, past the tail.
     let room = (ahead.iter())
@@ -299,6 +348,8 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     }
     train.moved = moved;
     train.nose += if south { moved } else { -moved };
+    let tail = if south { (train.nose - len) as f32 - at.y } else { at.y - (train.nose + len) as f32 };
+    train.past |= train.rang.is_some() && tail > CLEAR;
     let gone = if south { train.nose - len >= area.bottom() as i32 } else { train.nose + len <= area.y as i32 };
     if gone {
         let heading = train.heading;
@@ -367,8 +418,9 @@ pub fn drawables(world: &World) -> Vec<Drawable> {
 /// The frame of signal `index`: dark while the track is open, and while it is
 /// closed one lamp lit and then the other, the two signals by turns.
 pub fn signal_frame(rail: &Rail, index: usize) -> u32 {
-    let Some(train) = &rail.train else { return 0 };
-    let lit = 1 + (train.age / FLASH_STEPS) % 2;
+    let Some(train) = rail.train.as_ref().filter(|_| rail.closed()) else { return 0 };
+    let since = train.age - train.rang.unwrap_or(train.age);
+    let lit = 1 + (since / FLASH_STEPS) % 2;
     if index.is_multiple_of(2) { lit } else { 3 - lit }
 }
 

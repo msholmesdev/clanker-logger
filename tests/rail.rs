@@ -14,12 +14,12 @@ use logger::scenarios::TRAIN_DUE_IN;
 use logger::{Event, Facing, Tuning, World, cow, map_rect};
 
 /// The tuning at `start` with the numbers these tests count in: the first
-/// train in 2 s, after 1 s of bells, and one every 12 s, of 4 cars at 2 px a
+/// train in 2 s, after 1 s of bells, and one every 24 s, of 4 cars at 2 px a
 /// step, slowing to 1 within 32 px of a stop 12 px short.
 fn tuning(start: &str) -> Tuning {
     let mut tuning = common::tuning_at(start);
     let rail = &mut tuning.rail;
-    (rail.first, rail.every, rail.warn) = (2.0, 12.0, 1.0);
+    (rail.first, rail.every, rail.warn) = (2.0, 24.0, 1.0);
     (rail.cars, rail.speed, rail.slow_speed) = (4, 120.0, 60.0);
     (rail.slow_within, rail.stop_gap, rail.pull_away) = (32.0, 12.0, 0.5);
     tuning.player.speed = 60.0;
@@ -61,14 +61,20 @@ fn the_track_is_the_two_rail_columns_the_whole_height_of_the_map() {
     let world = world_at("clearing");
     let track = rail::track(&world.map);
     assert_eq!((track.w, track.h), (16.0, map_rect(&world.map).h));
+    let mut trestle = 0;
     for row in 0..world.map.height() {
         for col in 0..world.map.width() {
             let cell = Cell::new(col, row);
             let inside = track.contains(world.map.cell_rect(cell).center());
-            let rail = world.map.kind(cell) == Some(rail::RAIL_KIND);
-            assert_eq!(rail, inside, "{cell:?} is rail {rail}, in the track {inside}");
+            let kind = world.map.kind(cell);
+            let rail = kind == Some(rail::RAIL_KIND) || kind == Some(rail::TRESTLE_KIND);
+            assert_eq!(rail, inside, "{cell:?} is {kind:?}, in the track {inside}");
+            trestle += u32::from(kind == Some(rail::TRESTLE_KIND));
         }
     }
+    // Over the river on a trestle (D40), a deck no one walks.
+    assert!(trestle >= 12, "{trestle} cells of trestle");
+    assert!(world.map.kinds().iter().any(|kind| kind.name == rail::TRESTLE_KIND && kind.solid));
     assert_eq!(world.map.spawns_of(rail::SIGNAL_SPAWN).count(), 2);
 }
 
@@ -76,26 +82,48 @@ fn the_track_is_the_two_rail_columns_the_whole_height_of_the_map() {
 fn trains_pass_on_schedule_north_and_south_by_turns() {
     let mut world = world_at("clearing");
     let mut frame = 0;
-    let events = wait(&mut world, 60 * 26, &mut frame);
+    // Each frame the nose first reaches the crossing, and each event.
+    let mut reached = Vec::new();
+    let mut events = Vec::new();
+    while frame < 60 * 52 {
+        events.extend(wait(&mut world, 1, &mut frame));
+        if let Some(train) = &world.rail.train
+            && rail::to_crossing(train, &world.map) <= 0.0
+            && reached.last().is_none_or(|(_, heading)| *heading != train.heading)
+        {
+            reached.push((frame, train.heading));
+        }
+    }
     let at = logger::rail::crossing(&world.map);
     let rail: Vec<(u32, Event)> = (events.into_iter())
         .filter(|(_, event)| matches!(event, Event::TrainDue { .. } | Event::TrainPassed { .. }))
         .collect();
     let due = |heading| Event::TrainDue { heading, x: at.x, y: at.y };
-    // Due 1 s before it enters at 2 s, on frame 120; it runs 560 px of map and
-    // its own 150 at 2 px a step: 355 steps, the last 354 frames on.
-    let run = (560 + 150) / 2 - 1;
+    // The south train, from the edge nearer the crossing, rings 1 s off the map
+    // and enters at 2 s, on frame 120; it runs the map's height and its own 150
+    // px at 2 px a step, the last step that many frames on, less one.
+    let height = map_rect(&world.map).h as u32;
+    let run = (height + 150) / 2 - 1;
+    // The north train comes out at 26 s and runs on at once, silent, until its
+    // nose is as far from the crossing as the south train's was when it rang.
+    let ring = rail::ring_distance(&world.map, &world.tuning.rail) as u32;
+    let up_due = 60 + 1440 + (height - at.y as u32 - ring).div_ceil(2);
     let (down, up) = (Facing::Down, Facing::Up);
     assert_eq!(
         rail,
         [
             (60, due(down)),
             (120 + run, Event::TrainPassed { heading: down }),
-            (60 + 720, due(up)),
-            (120 + 720 + run, Event::TrainPassed { heading: up }),
-            (60 + 1440, due(down)),
+            (up_due, due(up)),
+            (60 + 1440 + run, Event::TrainPassed { heading: up }),
+            (60 + 2880, due(down)),
         ]
     );
+    // Either way, the bells ring as long before it reaches the crossing.
+    let lead = |heading, due: u32| reached.iter().find(|(_, h)| *h == heading).map(|(f, _)| f - due);
+    let (south, north) = (lead(down, 60).unwrap(), lead(up, up_due).unwrap());
+    assert!(south.abs_diff(north) <= 1, "south {south} frames, north {north}");
+    assert!(height - at.y as u32 > ring, "the north train enters silently on this map");
 }
 
 #[test]
@@ -161,10 +189,14 @@ fn the_closed_track_holds_the_logger_back_until_the_train_has_passed() {
     held(&mut world, Input { up: true, right: true, ..Input::NONE }, 4);
     assert_eq!((world.player.body.rect().right(), world.player.body.y), (track.x, y - 4));
     held(&mut world, Input { down: true, right: true, ..Input::NONE }, 4);
-    while world.rail.train.is_some() {
+    while world.rail.closed() {
         held(&mut world, RIGHT, 1);
         assert!(!world.player.body.rect().overlaps(track), "on the track while it is closed");
     }
+    // It opens once the tail is past the crossing, the train still on the map.
+    let tail = train_rect(&world).y;
+    assert!(tail > logger::rail::crossing(&world.map).y + rail::CLEAR - 2.0, "tail at {tail}");
+    assert!(train_rect(&world).bottom() < map_rect(&world.map).bottom());
     held(&mut world, Input::NONE, 1);
     assert_eq!(bar(&world), "");
     held(&mut world, RIGHT, 8);
@@ -185,7 +217,7 @@ fn the_train_stops_short_of_the_logger_and_goes_on_once_they_step_off() {
     held(&mut world, LEFT, 12);
     assert!(!world.player.body.rect().overlaps(rail::track(&world.map)), "off the track");
     let mut passed = false;
-    for _ in 0..600 {
+    for _ in 0..1200 {
         passed |= wait(&mut world, 1, &mut frame).iter().any(|(_, e)| matches!(e, Event::TrainPassed { .. }));
         if passed {
             break;

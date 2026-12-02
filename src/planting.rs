@@ -321,10 +321,7 @@ pub fn check(world: &World) -> Result<(), String> {
             return Err(format!("sapling {} shares its tree cell with {other}", young.id));
         }
     }
-    let cells = (0..world.map.height())
-        .flat_map(|row| (0..world.map.width()).map(move |col| Cell::new(col, row)))
-        .filter(|cell| world.map.kind(*cell) == Some(SAPLING_KIND))
-        .count();
+    let cells = trees::count_kind(&world.map, SAPLING_KIND);
     if cells != world.planted.len() {
         return Err(format!(
             "the map has {cells} sapling cells and there are {} saplings",

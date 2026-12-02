@@ -78,11 +78,18 @@ fn the_camera_centers_the_logger_away_from_the_edges() {
 
 #[test]
 fn the_camera_stops_at_the_map_s_edge() {
-    // The east track runs off the map's right edge.
-    let world = after("clearing", "down:20 right:900");
+    // The yard is 15 cells from the map's west edge: walking west, the view
+    // stops at it and the logger walks on left of its middle.
+    let world = after("clearing", "left:200");
     let area = world.map_rect();
-    assert_eq!(world.camera.x, area.right() - VIEW_W, "the view's right edge is the map's");
-    assert!(world.player.feet().x > world.camera.x + VIEW_W / 2.0, "the logger is right of the middle");
+    assert_eq!(world.camera.x, area.x, "the view's left edge is the map's");
+    assert!(world.player.feet().x < world.camera.x + VIEW_W / 2.0, "the logger is left of the middle");
+    // At the far corner of the wider map (D40), the view's right and bottom
+    // edges are the map's.
+    let corner = vec2(area.right() - 4.0, area.bottom() - 4.0);
+    let camera = logger::camera::follow(corner, &world.map);
+    assert_eq!(camera, vec2(area.right() - VIEW_W, area.bottom() - VIEW_H));
+    logger::camera::check(camera, &world.map).unwrap();
 }
 
 #[test]

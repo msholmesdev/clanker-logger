@@ -108,14 +108,15 @@ pub fn held(world: &mut World, input: Input, steps: u32) -> Vec<logger::Event> {
     events
 }
 
-/// Whether `event` is an animal's call (D37): birdsong, a bird's alarm at a
-/// blow nearby, a fox or an owl, heard through whatever else happens. A test
-/// of one action's events or sounds leaves them out.
+/// Whether `event` is an animal's (D36, D37): a call, birdsong, a bird's alarm
+/// at a blow nearby, a fox or an owl, heard through whatever else happens, or
+/// an animal startled. On the wider map (D40) one is near most things the
+/// logger does, so a test of one action's events or sounds leaves them out.
 pub fn is_call(event: &logger::Event) -> bool {
-    matches!(event, logger::Event::Called { .. })
+    matches!(event, logger::Event::Called { .. } | logger::Event::Startled { .. })
 }
 
-/// `events` without the animals' calls.
+/// `events` without the animals' calls and startles.
 pub fn no_calls(events: Vec<logger::Event>) -> Vec<logger::Event> {
     events.into_iter().filter(|event| !is_call(event)).collect()
 }

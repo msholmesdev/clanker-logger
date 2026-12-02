@@ -11,8 +11,6 @@
 //! A felled tree leaves a stump in its cell, decoration with no collision (D8).
 //! Chopping and the fall are `felling`'s.
 
-use std::collections::BTreeMap;
-
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -342,7 +340,10 @@ pub fn check_stumps(stumps: &[Stump], map: &Map) -> Result<(), String> {
 /// Each tree stands on a trunk cell, no two share a cell of the tree grid, and
 /// every trunk cell has its tree.
 pub fn check(trees: &[Tree], map: &Map) -> Result<(), String> {
-    let mut owners: BTreeMap<(u32, u32), u32> = BTreeMap::new();
+    // The tree grid's owners, a slot each: a list, not a map, as the grid is
+    // dense and this runs every step a test checks.
+    let across = map.width().div_ceil(TREE_CELL);
+    let mut owners: Vec<Option<u32>> = vec![None; (across * map.height().div_ceil(TREE_CELL)) as usize];
     for tree in trees {
         if map.kind(tree.trunk) != Some(TRUNK_KIND) {
             return Err(format!(
@@ -352,18 +353,18 @@ pub fn check(trees: &[Tree], map: &Map) -> Result<(), String> {
                 map.kind(tree.trunk)
             ));
         }
-        if let Some(other) = owners.insert(tree.grid_cell(), tree.id) {
-            let (col, row) = tree.grid_cell();
+        let (col, row) = tree.grid_cell();
+        let Some(slot) = owners.get_mut((row * across + col) as usize) else {
+            return Err(format!("tree {} is off the map's tree grid at ({col}, {row})", tree.id));
+        };
+        if let Some(other) = slot.replace(tree.id) {
             return Err(format!(
                 "trees {other} and {} share the tree cell ({col}, {row})",
                 tree.id
             ));
         }
     }
-    let trunks = (0..map.height())
-        .flat_map(|row| (0..map.width()).map(move |col| Cell::new(col, row)))
-        .filter(|cell| map.kind(*cell) == Some(TRUNK_KIND))
-        .count();
+    let trunks = count_kind(map, TRUNK_KIND);
     if trunks != trees.len() {
         return Err(format!(
             "the map has {trunks} trunk cells and there are {} trees",
@@ -371,4 +372,13 @@ pub fn check(trees: &[Tree], map: &Map) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// How many cells of the map are of `kind`, counted in its rows, which hold each
+/// cell as its kind's key: a scan of the text, not a lookup a cell.
+pub fn count_kind(map: &Map, kind: &str) -> usize {
+    let Some(key) = map.kinds().iter().find(|known| known.name == kind).map(|known| known.key) else {
+        return 0;
+    };
+    map.rows().iter().map(|row| row.chars().filter(|&ch| ch == key).count()).sum()
 }

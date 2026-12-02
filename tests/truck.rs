@@ -93,7 +93,9 @@ fn on_grass(world: &World, at: (i32, i32)) -> bool {
 /// on grass.
 fn open_grass(world: &World, px: i32) -> (i32, i32) {
     let area = logger::map_rect(&world.map);
-    for y in (area.y as i32 + 8..area.bottom() as i32 - 8).step_by(4) {
+    // Two cells in from the map's edges, so a ring of cells round it is all on
+    // the map: off it nothing is solid.
+    for y in (area.y as i32 + 24..area.bottom() as i32 - 24).step_by(4) {
         for x in (area.x as i32 + 16..area.right() as i32 - px - 16).step_by(4) {
             let clear = (0..=px).all(|k| {
                 let at = (x + k, y);
@@ -395,7 +397,14 @@ fn driven_into_the_drop_zone_a_unloads_the_bed_into_stock() {
 #[test]
 fn with_no_room_beside_it_the_logger_stays_in() {
     let mut world = world_at("truck_owned");
-    let grass = open_grass(&world, 24);
+    // A spot on grass where the footprint lies on whole cells, so every cell
+    // round it can be made water: a cell the truck half covers cannot.
+    let area = logger::map_rect(&world.map);
+    let grass = (area.y as i32 + 28..area.bottom() as i32 - 24)
+        .step_by(8)
+        .flat_map(|y| (area.x as i32 + 28..area.right() as i32 - 28).step_by(8).map(move |x| (x, y)))
+        .find(|&at| truck::fits(&world.map, footprint(at, Facing::Right)) && on_grass(&world, at))
+        .expect("open grass on whole cells");
     place(&mut world, grass, Facing::Right, true);
     // Water all round the truck's footprint, a cell out.
     let rect = the_truck(&world).rect();

@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 30] = [
+pub const STARTS: [&str; 32] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -41,6 +41,8 @@ pub const STARTS: [&str; 30] = [
     "truck_owned",
     "driving",
     "truck_loaded",
+    "fork",
+    "river",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -305,6 +307,20 @@ pub fn build(world: &mut World, name: &str) {
             if let Some(truck) = world.truck.as_mut() {
                 truck.load = pieces;
             }
+        }
+        // At the fork of the wider map (D40), east of the near woods, facing
+        // east up the hill road.
+        "fork" => {
+            let fork = (world.map.spawns_of("fork").next()).expect("the map has a fork");
+            world.player = Player::on_cell(&world.map, fork);
+            world.player.facing = Facing::Right;
+        }
+        // At the end of the road south, where the bridge will be (M12), facing
+        // the river and the trestle downstream of it.
+        "river" => {
+            let bridge = (world.map.spawns_of("bridge").next()).expect("the map has a bridge site");
+            world.player = Player::on_cell(&world.map, bridge);
+            world.player.facing = Facing::Down;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

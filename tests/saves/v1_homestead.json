@@ -1,0 +1,161 @@
+{
+  "save": 1,
+  "game": "logger",
+  "data": {
+    "version": 1,
+    "day": 2,
+    "money": 345,
+    "stock": [
+      {
+        "id": 942,
+        "species": "pine",
+        "tree": 733,
+        "half_meters": 6,
+        "crown": false
+      }
+    ],
+    "orders": [
+      {
+        "id": 938,
+        "species": "pine",
+        "half_meters": 8,
+        "count": 2,
+        "pay": 80
+      },
+      {
+        "id": 939,
+        "species": "pine",
+        "half_meters": 6,
+        "count": 2,
+        "pay": 60
+      },
+      {
+        "id": 940,
+        "species": "pine",
+        "half_meters": 4,
+        "count": 2,
+        "pay": 40
+      }
+    ],
+    "bought": [
+      "cow",
+      "capacity"
+    ],
+    "saplings": 5,
+    "felled": [
+      {
+        "col": 31,
+        "row": 55
+      }
+    ],
+    "grown": [
+      {
+        "id": 937,
+        "species": "pine",
+        "cell": {
+          "col": 33,
+          "row": 52
+        }
+      }
+    ],
+    "stumps": [
+      {
+        "id": 733,
+        "species": "pine",
+        "cell": {
+          "col": 31,
+          "row": 55
+        },
+        "look": {
+          "frame": 1,
+          "flip": false,
+          "nudge": [
+            1,
+            1
+          ],
+          "stretch": 2
+        }
+      }
+    ],
+    "planted": [
+      {
+        "id": 934,
+        "species": "pine",
+        "cell": {
+          "col": 27,
+          "row": 52
+        },
+        "look": {
+          "frame": 1,
+          "flip": true,
+          "nudge": [
+            1,
+            0
+          ],
+          "stretch": -2
+        },
+        "stage": 1
+      },
+      {
+        "id": 935,
+        "species": "pine",
+        "cell": {
+          "col": 29,
+          "row": 52
+        },
+        "look": {
+          "frame": 0,
+          "flip": false,
+          "nudge": [
+            -1,
+            -1
+          ],
+          "stretch": 1
+        },
+        "stage": 2
+      },
+      {
+        "id": 936,
+        "species": "pine",
+        "cell": {
+          "col": 31,
+          "row": 52
+        },
+        "look": {
+          "frame": 1,
+          "flip": true,
+          "nudge": [
+            0,
+            1
+          ],
+          "stretch": 2
+        },
+        "stage": 3
+      }
+    ],
+    "trunks": [
+      {
+        "id": 941,
+        "species": "pine",
+        "tree": 733,
+        "base": {
+          "col": 31,
+          "row": 55
+        },
+        "toward": "left",
+        "offset": 0,
+        "half_meters": 21,
+        "crown": true
+      }
+    ],
+    "sled": {
+      "id": 943,
+      "species": "pine",
+      "tree": 733,
+      "half_meters": 16,
+      "crown": false
+    },
+    "truck": [],
+    "next_id": 944
+  }
+}

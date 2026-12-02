@@ -298,7 +298,7 @@ fn after_a_cut_the_mark_rests_on_it_and_slides_over_it() {
 fn moving_the_mark_starts_the_bites_again() {
     let mut world = cutting();
     let swing = world.tuning.tools.axe.steps;
-    let events = hold(&mut world, A, swing);
+    let events = common::no_calls(hold(&mut world, A, swing));
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(world.cut.unwrap().bites, 1);
     hold(&mut world, Input::NONE, 1);

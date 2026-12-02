@@ -44,7 +44,7 @@ pub const GROUND: &str = "grass";
 const PASSING: [&str; 3] = [GROUND, "trunk", "sapling"];
 
 /// Pixels past the view in which an animal leaving or arriving counts as seen.
-const SEEN: f32 = 24.0;
+pub const SEEN: f32 = 24.0;
 
 /// Pixels a bird that leaves flies, past the map's edge from anywhere on it.
 const AWAY: f32 = 1000.0;

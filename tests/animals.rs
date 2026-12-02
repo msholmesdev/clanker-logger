@@ -256,14 +256,15 @@ fn a_passing_train_startles_an_animal_by_the_line() {
 }
 
 /// A tuning with a day of a minute: 30 s of day, 10 of dusk, 10 of night and
-/// 10 of dawn, and arrivals every second.
+/// 10 of dawn, and arrivals twelve a second, so the wider map's birds (D40)
+/// are back within the 10 s the test waits into the day.
 fn quick_days(start: &str) -> Tuning {
     let mut tuning = tuning_at(start);
     tuning.clock.day = 30.0;
     tuning.clock.dusk = 10.0;
     tuning.clock.night = 10.0;
     tuning.clock.dawn = 10.0;
-    tuning.animals.arrive_every = 60;
+    tuning.animals.arrive_every = 5;
     tuning
 }
 
@@ -275,8 +276,11 @@ fn deer_lie_down_at_night_birds_leave_at_dusk_and_all_come_back_by_day() {
     assert_eq!(the(&world, Kind::Bird).len(), birds);
     held(&mut world, Input::NONE, dusk + 1);
     assert_eq!(clock::now(&world), Part::Dusk);
-    // At dusk every bird leaves, flying off if it is in view and gone if not.
-    let seen = view(world.camera);
+    // At dusk every bird leaves, flying off if it is in view, or just past it,
+    // and gone if not.
+    let near = view(world.camera);
+    let margin = logger::animals::SEEN;
+    let seen = Rect::new(near.x - margin, near.y - margin, near.w + 2.0 * margin, near.h + 2.0 * margin);
     for bird in the(&world, Kind::Bird) {
         assert!(bird.leaving() && seen.contains(bird.at), "{bird:?} leaves where it is seen");
     }
@@ -425,16 +429,18 @@ fn each_call_is_heard_from_where_it_is_and_the_owl_from_off_to_a_side() {
     let ear = logger::animals::ear(&world_at("night"));
     // By day, a song is placed at its bird, quieter and to its side.
     let mut world = world_at("wildlife");
-    let events = held(&mut world, Input::NONE, 60 * 60);
     let mut heard = 0;
-    for event in &events {
-        if let Event::Called { animal: Some(id), voice: Voice::Song, x, y, .. } = *event {
-            let bird = animal(&world, id);
-            assert!(vec2(x, y).distance(bird.at) < 40.0, "the song is at its bird");
-            let at = heard_by(&world, event, 0);
-            assert!(at.level > 0.0 && at.level < 1.0, "a bird off the middle is quieter: {at:?}");
-            assert_eq!(at.pan.signum(), (x - logger::animals::ear(&world).x).signum(), "and to its side");
-            heard += 1;
+    // Each song checked on its step, the bird where it sang.
+    for _ in 0..60 * 60 {
+        for event in &held(&mut world, Input::NONE, 1) {
+            if let Event::Called { animal: Some(id), voice: Voice::Song, x, y, .. } = *event {
+                let bird = animal(&world, id);
+                assert!(vec2(x, y).distance(bird.at) < 40.0, "the song is at its bird");
+                let at = heard_by(&world, event, 0);
+                assert!(at.level > 0.0 && at.level < 1.0, "a bird off the middle is quieter: {at:?}");
+                assert_eq!(at.pan.signum(), (x - logger::animals::ear(&world).x).signum(), "and to its side");
+                heard += 1;
+            }
         }
     }
     assert!(heard > 0);

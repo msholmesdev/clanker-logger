@@ -23,7 +23,15 @@ use crate::{Event, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trun
 
 /// What a save means. A change to what a field means bumps it, and `load`
 /// converts from the old.
-pub const VERSION: u32 = 1;
+///
+/// 2: the wider map (D40). Its pines take their ids in reading order over rows
+/// of 300 cells, so the homestead's have new ones, and there are more of them.
+/// A save of 1 was made on the homestead's 100x70 cells, now the top-left of
+/// the map and unchanged: `renumber` converts it.
+pub const VERSION: u32 = 2;
+
+/// The homestead's size in cells, the whole map of a save of version 1.
+pub const HOMESTEAD: (u32, u32) = (100, 70);
 
 /// The start a load builds its fresh world from: the map's own, whatever the
 /// tuning says, so a scenario's setup never mixes with a save.
@@ -145,6 +153,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
             kept.version
         ));
     }
+    let kept = if kept.version < 2 { renumber(kept, &Map::load::<World>(crate::MAP)) } else { kept };
     let start = tuning.start.clone();
     let mut world = World::new(
         seed,
@@ -202,4 +211,46 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         world.ids.next_id();
     }
     Ok(world)
+}
+
+/// A save of version 1, made on the homestead's 100x70 cells, with its ids as
+/// the wider map (D40) gives them: each of the homestead's pines, which had the
+/// ids 0 up in reading order over its rows, the id of the pine in the same cell
+/// now, and every later id, a sapling's, a piece's, an order's, moved up past
+/// the map's pines, as many more as there are now. A trunk, a piece and a stump
+/// keep the id of the tree they came from, so they follow it.
+pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
+    let now = map_trees(map);
+    let mut before: Vec<&Tree> = (now.iter())
+        .filter(|tree| tree.trunk.col < HOMESTEAD.0 && tree.trunk.row < HOMESTEAD.1)
+        .collect();
+    before.sort_by_key(|tree| (tree.trunk.row, tree.trunk.col));
+    let old = before.len() as u32;
+    let later = now.len() as u32 - old;
+    let id = |id: u32| match before.get(id as usize) {
+        Some(tree) => tree.id,
+        None => id + later,
+    };
+    let piece = |piece: &mut Piece| (piece.id, piece.tree) = (id(piece.id), id(piece.tree));
+    kept.stock.iter_mut().for_each(piece);
+    kept.sled.iter_mut().for_each(piece);
+    kept.truck.iter_mut().for_each(piece);
+    for order in &mut kept.orders {
+        order.id = id(order.id);
+    }
+    for grown in &mut kept.grown {
+        grown.id = id(grown.id);
+    }
+    for stump in &mut kept.stumps {
+        stump.id = id(stump.id);
+    }
+    for young in &mut kept.planted {
+        young.id = id(young.id);
+    }
+    for trunk in &mut kept.trunks {
+        (trunk.id, trunk.tree) = (id(trunk.id), id(trunk.tree));
+    }
+    kept.next_id = kept.next_id.max(old) + later;
+    kept.version = VERSION;
+    kept
 }

@@ -104,11 +104,12 @@ grow_mornings = 4       # mornings from planting to a pine to fell, a stage each
 
 [animals]
 # The forest's animals (D36), wandering the grass and shy of the logger. Each
-# kind: how many by day and at night, its wander and bolt in pixels a second,
-# the pixels from the logger that startle it, how far a wander goes, the seconds
-# it stands between wanders, the seconds a bolt lasts (a bird's flight, at its
-# run), and the steps of each frame of its stride.
-arrive_every = 600      # steps between arrivals of a kind under its count: 10 s, out of view
+# kind: how many on the whole map by day and at night, as many to a screen of
+# grass on the wider map (D40) as the homestead had; its wander and bolt in
+# pixels a second, the pixels from the logger that startle it, how far a wander
+# goes, the seconds it stands between wanders, the seconds a bolt lasts (a
+# bird's flight, at its run), and the steps of each frame of its stride.
+arrive_every = 60       # steps between arrivals of a kind under its count, out of view: 1 s, so 90 birds are back soon after dawn
 loud = 80.0             # pixels round the logger a blow of a tool startles: 10 cells; a tree's crash, half again
 train = 32.0            # pixels from a passing train that startle
 fly_height = 14.0       # pixels a bird's flight rises at its middle
@@ -118,10 +119,10 @@ owl = [200.0, 400.0]    # pixels from the middle of the view the owl hoots from,
 song = [6.0, 16.0]      # seconds between a bird's songs by day, from a bird near the view
 bark = [15.0, 40.0]     # seconds between a fox's barks at dusk and at night, from a fox near the view
 hoot = [20.0, 50.0]     # seconds between the owl's hoots at night, far off
-deer = { day = 6, night = 6, walk = 10.0, run = 50.0, shy = 48.0, roam = 64.0, rest = [2.0, 8.0], flee = 1.5, frame_steps = 10 }
-rabbit = { day = 10, night = 10, walk = 8.0, run = 45.0, shy = 32.0, roam = 40.0, rest = [1.0, 6.0], flee = 1.0, frame_steps = 6 }
-fox = { day = 2, night = 3, walk = 18.0, run = 55.0, shy = 56.0, roam = 120.0, rest = [1.0, 5.0], flee = 1.5, frame_steps = 8 }
-bird = { day = 14, night = 0, walk = 6.0, run = 80.0, shy = 24.0, roam = 16.0, rest = [0.5, 3.0], flee = 1.0, frame_steps = 4 }
+deer = { day = 40, night = 40, walk = 10.0, run = 50.0, shy = 48.0, roam = 64.0, rest = [2.0, 8.0], flee = 1.5, frame_steps = 10 }
+rabbit = { day = 64, night = 64, walk = 8.0, run = 45.0, shy = 32.0, roam = 40.0, rest = [1.0, 6.0], flee = 1.0, frame_steps = 6 }
+fox = { day = 12, night = 18, walk = 18.0, run = 55.0, shy = 56.0, roam = 120.0, rest = [1.0, 5.0], flee = 1.5, frame_steps = 8 }
+bird = { day = 90, night = 0, walk = 6.0, run = 80.0, shy = 24.0, roam = 16.0, rest = [0.5, 3.0], flee = 1.0, frame_steps = 4 }
 
 [hud]
 hints = true            # the bar along the bottom naming what the keys do now (D25)
