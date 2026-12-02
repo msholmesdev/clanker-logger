@@ -470,3 +470,14 @@ Turned down: a square box, which turns anywhere but is as wide as it is long and
 - **Starts** `fork` and `river`, for the designer to look round: at the fork facing up the hill road, and at the bridge's site facing the river.
 
 Turned down: drawing 66,000 cells by hand; animals kept to a ring round the logger, which come and go as they walk; the crossing closed until the train leaves the map; a trail from just east of the crossing, which would cut through the homestead's corner.
+
+## D43. The truck at one speed, and driven on a diagonal
+
+**Decided** (2026-12-02) by the designer, after driving it: "the truck slow down on grass feels terrible. lets remove it for now till we need it. also, it needs to be able to drive diagonally since it is really hard to drive down paths."
+
+- **One speed.** `[truck] speed`, 120 px/s, 2 a step, on any ground; `grass_speed`, `road_speed` and `truck::on_road` are gone. D41's 30 px/s on grass was a quarter of it and slower than walking. If ground ever slows it again, a milder step (the walk's 60) is the first to try, and it would want roads worth driving to.
+- **Diagonals.** Two arrows together move it on both axes at once, 2 px a step on each, as the walk does (D21). Which way it faces follows `player::facing_for` as before: a diagonal that holds the way it faces keeps it, and the box with it; otherwise the turn across is made where it fits, else it faces back along its own line. The box never changes on a diagonal, and the map slides it along what it meets, so a diagonal into a wall runs along the wall.
+- **Never stuck, still.** A diagonal can slide the box sideways into a pocket as long as itself, where the straight arrows neither move it nor turn it; the diagonals move it out. The test's probe of whether it can move now tries all eight ways, and the 240-leg drive passed on 13 seeds. It does not crab: an arrow across it alone, where it cannot turn, still moves it nowhere.
+- **Not yet.** The sprites are still side, front and back, so on a diagonal it shows the way it faces.
+
+Turned down: diagonal sprites and a diagonal box, which would bring back the question of where it may turn, for a look the designer has not asked for; sliding sideways on an arrow across it, which looks like a crab.

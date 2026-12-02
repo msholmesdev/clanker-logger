@@ -1,15 +1,15 @@
 //! The small truck (D39). Bought at the shop, it stands in the yard. With empty
-//! hands, `a` at it gets in; driving, the arrows drive it the way it faces, at
-//! `road_speed` on any ground but grass and `grass_speed` on grass, and `b`
-//! gets out beside it. It carries bucked pieces only, put on its bed by hand:
+//! hands, `a` at it gets in; driving, the arrows drive it at `speed` on any
+//! ground, a diagonal on both axes at once, and `b` gets out beside it. It carries bucked pieces only, put on its bed by hand:
 //! carrying a piece, `a` at the truck loads it, up to `capacity`. Driven into
 //! the drop zone, `a` unloads the bed into stock, as much as the stock holds.
 //! Whole logs stay the cow's.
 //!
 //! It never gets stuck among trees. Its footprint is a box that depends only on
 //! the way it faces, long along it, about the middle it turns on, and it turns
-//! only where the turned box is free. Driving the way it came keeps the box, so
-//! every place it drove through stays open behind it: nothing solid ever
+//! only where the turned box is free. Driving on, back or on a diagonal keeps
+//! the box and slides it along what it meets, so it only ever passes over free
+//! ground, and every place it drove through stays open behind it: nothing solid ever
 //! appears where it is or was, but a sapling planted, and planting refuses the
 //! cells round the truck. So it can always go back the way it came.
 
@@ -17,7 +17,6 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::player::{self, BEAT_START, BODY_H, BODY_W, STEPS_PER_S};
-use crate::trees::GROUND_KIND;
 use crate::wood::{PX_PER_M, Piece};
 use crate::{Event, Facing, Item, World, felling, haul, map_rect, rail, shop, warehouse};
 
@@ -48,11 +47,10 @@ const CUT_DARK: Color = Color::hex(0x7d6449);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TruckTuning {
-    /// Pixels a second off grass: the yard, the tracks, the gravel. 120 is 2 a
-    /// step, the even beat (D21).
-    pub road_speed: f32,
-    /// Pixels a second on grass: 30 is 1 every other step.
-    pub grass_speed: f32,
+    /// Pixels a second along x or y, on any ground, and along each on a
+    /// diagonal, as the walk (D21): 120 is 2 a step, the even beat. Grass
+    /// slowed it once; the designer took that out (D43).
+    pub speed: f32,
     /// Pieces the bed holds.
     pub capacity: u32,
 }
@@ -281,11 +279,6 @@ pub fn unload(world: &mut World, events: &mut Vec<Event>) {
     });
 }
 
-/// Whether the truck's middle is on a road: any ground but grass.
-pub fn on_road(map: &Map, truck: &Truck) -> bool {
-    map.cell_at(truck.middle()).and_then(|cell| map.kind(cell)) != Some(GROUND_KIND)
-}
-
 /// The way the truck turns to for a press of `x` and `y`: the way pressed,
 /// keeping the way it faces on a diagonal that holds it. A turn across, which
 /// changes its footprint, only where the turned footprint fits off the closed
@@ -309,7 +302,10 @@ pub fn heading(world: &World, truck: &Truck, x: f32, y: f32) -> Option<Facing> {
 }
 
 /// One step in the truck: a fresh `b` gets out, a fresh `a` in the drop zone
-/// unloads, and the arrows drive it the way it faces, turning where it may.
+/// unloads, and the arrows drive it, turning where it may. It moves the way
+/// pressed, a diagonal on both axes at once whichever way it faces (D43), so it
+/// follows a road that runs aslant; a press across it alone that it cannot
+/// turn for moves it nowhere, since it does not crab.
 pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.b {
@@ -327,16 +323,15 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         moved.beat = BEAT_START;
     } else if let Some(facing) = heading(world, &truck, x, y) {
         moved.facing = facing;
-        let tuning = &world.tuning.truck;
-        let speed = if on_road(&world.map, &truck) { tuning.road_speed } else { tuning.grass_speed };
-        moved.beat += speed.round().max(0.0) as u32;
+        moved.beat += world.tuning.truck.speed.round().max(0.0) as u32;
         let whole = moved.beat / STEPS_PER_S;
         moved.beat %= STEPS_PER_S;
         let before = body_of(footprint(truck.at, facing));
         let mut body = before;
         if whole > 0 {
             let (dx, dy) = facing.delta();
-            world.map.move_body(&mut body, vec2(dx as f32, dy as f32) * whole as f32);
+            let way = if x != 0.0 && y != 0.0 { vec2(x, y) } else { vec2(dx as f32, dy as f32) };
+            world.map.move_body(&mut body, way * whole as f32);
             player::keep_on_map(&mut body, &world.map);
             held_back = rail::gate(&mut body, before, &world.map, &rail::fences(world));
         }

@@ -1,6 +1,6 @@
 //! The small truck (D39): bought, it stands in the yard; `a` at it gets in and
-//! `b` gets out; it drives fast off grass and slowly on it, turns only where it
-//! fits, and never gets stuck; carrying a piece, `a` at it loads the bed, and
+//! `b` gets out; it drives as fast on grass as off it, on a diagonal on both
+//! axes at once, turns only where it fits, and never gets stuck; carrying a piece, `a` at it loads the bed, and
 //! driven into the drop zone, `a` unloads the bed into stock. Trees do not fall
 //! on it, saplings are not planted round it, the closed track keeps it off and
 //! the train waits for it, and a save keeps what is on its bed.
@@ -16,12 +16,11 @@ use logger::truck::{self, ACROSS, ALONG, TRUCK_LOAD_TAG, TRUCK_SHADOW_TAG, TRUCK
 use logger::{Event, Facing, Item, PLAYER_TAG, Piece, Truck, Tuning, World, shop, warehouse};
 
 /// The tuning at `start` with the numbers these tests count in: the truck at
-/// 120 px/s off grass and 30 on it, a bed of 6, the shop's prices and a stock
+/// 120 px/s, a bed of 6, the shop's prices and a stock
 /// of 12, and no train for a long while unless a test brings one.
 fn tuning(start: &str) -> Tuning {
     let mut tuning = common::priced(start);
-    tuning.truck.road_speed = 120.0;
-    tuning.truck.grass_speed = 30.0;
+    tuning.truck.speed = 120.0;
     tuning.truck.capacity = 6;
     tuning
 }
@@ -172,7 +171,7 @@ fn leading_the_cow_the_logger_does_not_get_in() {
 }
 
 #[test]
-fn off_grass_it_drives_two_pixels_a_step_and_on_grass_one_every_other() {
+fn it_drives_two_pixels_a_step_on_the_road_and_on_grass_alike() {
     let mut world = world_at("truck_owned");
     // The road east from the yard, a row of dirt to the crossing.
     let road = Cell::new(30, 48);
@@ -182,11 +181,11 @@ fn off_grass_it_drives_two_pixels_a_step_and_on_grass_one_every_other() {
     let from = the_truck(&world).at;
     held(&mut world, RIGHT, 30);
     assert_eq!(the_truck(&world).at, (from.0 + 60, from.1));
-    // On open grass, a quarter as fast: as the loaded walk.
-    let grass = open_grass(&world, 40);
+    // On open grass, as fast: grass no longer slows it (D43).
+    let grass = open_grass(&world, 64);
     place(&mut world, grass, Facing::Right, true);
     held(&mut world, RIGHT, 30);
-    assert_eq!(the_truck(&world).at, (grass.0 + 15, grass.1));
+    assert_eq!(the_truck(&world).at, (grass.0 + 60, grass.1));
     // Back the other way, on the same line, at the same pace.
     held(&mut world, LEFT, 30);
     assert_eq!(the_truck(&world).at, grass);
@@ -239,16 +238,79 @@ fn a_turn_where_the_turned_truck_does_not_fit_is_refused_and_it_backs_out() {
     held(&mut world, UP, 8);
     assert_eq!(the_truck(&world).at, spot, "it neither turns nor moves");
     assert_eq!(the_truck(&world).facing, Facing::Right);
-    // Up and left together: the turn is refused, and it goes left along its line.
+    // Up and left together: the turn is refused, and it goes left along its
+    // line, and up as far as the trees let it, its box kept.
     let up_left = Input { up: true, left: true, ..Input::NONE };
-    held(&mut world, up_left, 16);
-    assert_eq!(the_truck(&world).at, (spot.0 - 8, spot.1));
-    assert_eq!(the_truck(&world).facing, Facing::Left);
+    held(&mut world, up_left, 4);
+    let truck = the_truck(&world);
+    assert_eq!(truck.facing, Facing::Left);
+    assert_eq!(truck.at.0, spot.0 - 8);
+    assert!(truck.at.1 <= spot.1 && truck::fits(&world.map, truck.rect()), "{:?}", truck.at);
 }
 
-/// Some arrow moves the truck within a few steps.
+#[test]
+fn on_a_diagonal_it_keeps_the_way_it_faces_and_moves_on_both_axes() {
+    let mut world = world_at("truck_owned");
+    // Open grass with room for the box both ways, 24 px down and right.
+    let area = logger::map_rect(&world.map);
+    let open = |world: &World, at: (i32, i32)| {
+        (0..=24).all(|k| {
+            let there = (at.0 + k, at.1 + k);
+            Facing::ALL.iter().all(|&facing| truck::fits(&world.map, footprint(there, facing))) && on_grass(world, there)
+        })
+    };
+    let at = (area.y as i32 + 16..area.bottom() as i32 - 40)
+        .flat_map(|y| (area.x as i32 + 16..area.right() as i32 - 40).map(move |x| (x, y)))
+        .find(|&at| open(&world, at))
+        .expect("open grass to drive aslant");
+    let down_right = Input { down: true, right: true, ..Input::NONE };
+    for facing in [Facing::Right, Facing::Down] {
+        place(&mut world, at, facing, true);
+        held(&mut world, down_right, 12);
+        let truck = the_truck(&world);
+        assert_eq!(truck.facing, facing, "a diagonal that holds the way it faces keeps it");
+        assert_eq!(truck.at, (at.0 + 24, at.1 + 24), "two pixels a step on each axis, facing {facing:?}");
+        // Back up the same diagonal to where it began.
+        held(&mut world, Input { up: true, left: true, ..Input::NONE }, 12);
+        assert_eq!(the_truck(&world).at, at);
+    }
+}
+
+#[test]
+fn a_diagonal_into_a_wall_slides_along_it() {
+    let mut world = world_at("truck_owned");
+    // A place facing right with something solid right below the box all the
+    // way along 40 px to the right, and the box free along them.
+    let area = logger::map_rect(&world.map);
+    let fits = |world: &World, at: (i32, i32)| truck::fits(&world.map, footprint(at, Facing::Right));
+    let at = (area.y as i32 + 16..area.bottom() as i32 - 16)
+        .flat_map(|y| (area.x as i32 + 16..area.right() as i32 - 64).map(move |x| (x, y)))
+        .find(|&at| (0..=40).all(|k| fits(&world, (at.0 + k, at.1)) && !fits(&world, (at.0 + k, at.1 + 1))))
+        .expect("a wall to slide along");
+    place(&mut world, at, Facing::Right, true);
+    held(&mut world, Input { down: true, right: true, ..Input::NONE }, 20);
+    let truck = the_truck(&world);
+    assert_eq!(truck.facing, Facing::Right);
+    assert_eq!(truck.at, (at.0 + 40, at.1), "along the wall, at the pace of a straight drive");
+}
+
+/// The eight ways the arrows press.
+const WAYS: [Input; 8] = [
+    UP,
+    DOWN,
+    LEFT,
+    RIGHT,
+    Input { up: true, left: true, ..Input::NONE },
+    Input { up: true, right: true, ..Input::NONE },
+    Input { down: true, left: true, ..Input::NONE },
+    Input { down: true, right: true, ..Input::NONE },
+];
+
+/// Some arrow or diagonal moves the truck within a few steps. A diagonal can
+/// slide it sideways into a pocket as long as its box, where only a diagonal
+/// moves it out again (D43).
 fn can_move(world: &World) -> bool {
-    [UP, DOWN, LEFT, RIGHT].iter().any(|&input| {
+    WAYS.iter().any(|&input| {
         let mut probe = world.clone();
         let from = the_truck(&probe).at;
         held(&mut probe, input, 4);
@@ -264,16 +326,7 @@ fn driven_every_way_through_the_woods_it_never_gets_stuck() {
     // of a fixed seed fall.
     truck::board(&mut world, &mut Vec::new());
     let mut rng = Rng::new(7);
-    let ways = [
-        UP,
-        DOWN,
-        LEFT,
-        RIGHT,
-        Input { up: true, left: true, ..Input::NONE },
-        Input { up: true, right: true, ..Input::NONE },
-        Input { down: true, left: true, ..Input::NONE },
-        Input { down: true, right: true, ..Input::NONE },
-    ];
+    let ways = WAYS;
     let mut checked = 0;
     let mut cells = std::collections::BTreeSet::new();
     for _ in 0..240 {
