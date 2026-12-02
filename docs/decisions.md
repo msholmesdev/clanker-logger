@@ -297,6 +297,8 @@ Heard by the designer on 2026-11-30: "sounds are much better. we still need to r
 
 ## D33. The moo is a voice, made as one and kept as a WAV file
 
+*Replaced by D35 (2026-12-01): the moo is three recordings.*
+
 **Decided** (2026-11-30, after D32), at the designer's word on the layered sounds: "sounds are much better. we still need to rework the cow sound for sure".
 
 Chosen while building it, not asked:
@@ -331,3 +333,34 @@ Chosen while building it, not asked:
 - What a save keeps is unchanged: the tools are among what was bought.
 
 Turned down: modest steps (a cut in 0.8 s, a felling in 1.6 s) and near-instant tools; $200 and $800, and $400 and $1,500; the chainsaw on sale from the start, and kept off the shop until the truck; a button that cycles the tool in hand.
+
+## D35. The moo is three recordings of a cow, one picked each time
+
+**Decided** (2026-12-01, after D34), at the designer's word. Of the cow sounds downloaded into the engine's `out/animal-sounds` (every one free for commercial use), the agent recommended BigSoundBank's `2384_cow-moos-4`, with `2385_cow-moos-5` and `2383_cow-moos-3` behind it, and the designer said: "use all 3 and switch between them randomly so it feels more \"natural\"".
+
+- Why these: CC0, so no credit is owed (Joseph Sardin, bigsoundbank.com, is named here and in `scripts/cut_moos.py` all the same); one moo each of about 1.5 s; recorded clean at 48 kHz, the noise 66 to 89 dB under the moo. The engine's ear (A123) put them first of the real cows against "a cow mooing", and the made moo of D33 14th of 16. Half their energy lies under about 275 Hz, over strong harmonics, where SoundBible's cows lie under 150 to 217 Hz, the muffled sound the designer heard in D33.
+- Turned down: SoundBible's cows (CC-BY, owing a credit, and either low or recorded in wind), OpenGameArt's baby-animal moo (the ear's first, but likely a calf, and noisier) and its sci-fi moos (effects, the ear's last), and BigSoundBank's long takes of five and eight moos (kept in mind for more moos).
+- `scripts/cut_moos.py` cuts each to its moo, keeping its end and as much of its quiet lead-in as fits in 1.9 s (every sound lasts under 2 s), fades it in over 80 ms and out over 120 ms, scales it to the made moo's energy, -18.5 dB, and writes `assets/moo_1.wav` to `moo_3.wav`, 16-bit at 48 kHz. They peak at 0.31 to 0.40. Run by hand, no part of the build; the WAV files are the assets.
+- The engine cannot pick among WAV files (`vary` only plays one at another rate and level), so the game picks: `LeadTaken { moo }` carries which, from 1, and `sound::of` names `moo_1` to `moo_3` by it. `sound::moo` picks by a hash of the day and its step, as the smoke does, so it is the same every run and draws nothing from the `Rng` that draws the orders. The same moo twice running is one time in three, and then each play still differs by `vary = 1.0`, within 4% of its rate.
+- A voice holds its pitch, so the engine reads each as a note (63% to 87% near 283 Hz); D33's test that no band holds 45% went with the made moo. The test now holds each to over a second, swelling (its loudest over half a second in), half its energy between 200 and 600 Hz, at -18.5 dB within half a decibel.
+- `assets/moo.wav` is gone. `scripts/make_moo.py` stays, unused, with its last round of changes.
+
+## D36. Deer, rabbits, foxes and birds wander the woods, shy of the logger
+
+**Decided** (2026-12-01, after D35), the designer's ask and three answers: "can you add some forest animals that just wander the map to make the game feel more \"natural\"". Of four kinds offered they took all four, deer, rabbits, a fox and birds; of how they meet the logger, "shy: move away"; and of day and night, "fewer at night".
+
+- **What they are.** Flavor, not a task: nothing is done with them, they never block the logger, the cow, a fall or a train (pillar 2, Nothing fights you), and no save keeps them; a load finds a new set.
+- **Where.** On grass only, so never on the yard, the road, the pond or the rail line, which keeps them off the track without asking the train to stop for them. They walk round trunks and saplings, and over lying trunks and stumps as the logger does.
+- **What they do.** Each stands a while, grazing (2 to 8 s for a deer), then wanders to a spot near it (a deer up to 8 cells, a fox 15) and stands again. Rabbits and birds move in hops.
+- **Shy.** The logger within an animal's `shy` (a deer 6 cells, a rabbit 4, a fox 7, a bird 3), a blow of a tool within `loud` of the logger (10 cells; a tree's crash half again), or a passing train within 4 cells, startles it: it bolts away at its run for a second or two, turning aside from what it cannot cross, and calms down. A bird flies off in an arc instead, 14 px up at its middle, and comes down 10 cells on, or off the map if there is no grass that way. So a felling clears the animals round it before the tree comes down.
+- **Night.** Deer lie down at night where they are, and stay unless startled. Birds leave at dusk, flying off the map from where they are seen and gone at once where not, and come back after dawn. Each kind has a count by day and by night (6 deer, 10 rabbits, 2 foxes and 14 birds by day; 3 foxes and no birds at night); those over it leave unseen and those under it arrive out of view, one of a kind every 10 s.
+- **Looks.** Seen from the side, flipped to face left, in the palette's ramps (it is full at 32): the deer in dirt's tan with a cream tail, 14 by 13, grazing and lying; the rabbit in bark with a cream tail, 9 by 8, sitting, nibbling and hopping; the fox in barn red with a cream chest and tail tip, 14 by 8; the bird in bark with a red breast, 6 by 5, its wings beating in flight. Each casts a small shadow in the darker run. Birds in flight are drawn over the figures; the rest stand among them by the y of their feet.
+- **No sound yet.** `Startled` is an event for tests and `sim`, and silent, as the train leaving is. Bird calls, a flutter on take-off or a deer's snort would want recordings, as the moo did (D35).
+
+Chosen while building it, not asked:
+
+- They draw from their own `Rng` (seeded from the game's seed) and their own `Ids`, so the orders' draws and the ids of trees, trunks and pieces are what they were, and every start but the new `wildlife` is as it was. `wildlife` stands the logger on grass in the clearing with one of each animal calm in view.
+- Night ends a deer's wander where it stands. A sapling planted at an animal's feet moves it to the nearest grass.
+- All of it is `[animals]` in `tuning.toml`.
+
+Turned down: animals that ignore the logger, as the cow does, and curious ones that watch from a distance and run when near; the same animals through day and night.

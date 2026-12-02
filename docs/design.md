@@ -134,13 +134,22 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - Headlights for the vehicles are a purchase.
 - A cabin is a second place to sleep and save, and a small stash for logs near far timber. Where to build it, by the good wood or by the rail line, is the player's call.
 
+## Wildlife
+
+**Decided** (D36): deer, rabbits, foxes and small birds wander the grass on their own, to make the woods feel alive. They are flavor, not a task: they never block anything, and no save keeps them.
+
+- They graze, wander a little, and graze again, on grass only, never the yard, the road, the pond or the rail line.
+- They are shy: the logger coming near, a blow of a tool or a tree's crash nearby, or a passing train startles them, and they bolt away and calm down; a bird flies off in an arc and lands further on.
+- Fewer at night: deer lie down, and birds leave at dusk and come back after dawn.
+- Silent for now.
+
 ## Look
 
 - Lit from the top left. Buildings, trees, stumps, lying trunks and the logger cast shadows on the ground, down and right, each a shade darker along the ground's colors. **Decided** (D20)
 
 ## Sound
 
-- Short sound effects, one for each thing that happens, made by the engine's synthesizer from `assets/sounds.toml`, each of layers that sound like the thing (D32), and those that happen over and over a little different each time: the axe's chop and its bite at a cut mark, a tree's crash, a trunk's crack in two, a lift, a thud put down or onto the sled, a knock into stock, a coin for an order and a small one for scrap, a flourish for a purchase, a moo when the cow's lead is taken (a voice made as one, D33), the crossing's bell as its lamps change, a whistle when the train is held, and soft tones for sleep and morning. Every refusal makes the same two dull notes, falling. No music yet, and no sound of walking. **Decided** (D30)
+- Short sound effects, one for each thing that happens, made by the engine's synthesizer from `assets/sounds.toml`, each of layers that sound like the thing (D32), and those that happen over and over a little different each time: the axe's chop and its bite at a cut mark, a tree's crash, a trunk's crack in two, a lift, a thud put down or onto the sled, a knock into stock, a coin for an order and a small one for scrap, a flourish for a purchase, a moo when the cow's lead is taken (one of three recordings of a cow, picked as if at random, D35), the crossing's bell as its lamps change, a whistle when the train is held, and soft tones for sleep and morning. Every refusal makes the same two dull notes, falling. No music yet, and no sound of walking. **Decided** (D30)
 
 ## Controls
 

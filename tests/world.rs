@@ -10,6 +10,7 @@ use std::path::Path;
 use common::{after, draw_list, run, world_at};
 use engine::assets::check_folder;
 use engine::prelude::*;
+use logger::animals::{ANIMAL_SHADOW_TAG, FLYING_TAG};
 use logger::camera::{VIEW_H, VIEW_W, view};
 use logger::scenarios::STARTS;
 use logger::trees::{
@@ -145,8 +146,10 @@ fn the_frame_draws_the_trees_near_the_view_and_no_others() {
 fn the_world_s_sprites_are_drawn_from_the_top_of_the_screen_down() {
     let world = after("clearing", "down:20 right:200");
     let list = draw_list(&world);
+    // A bird in flight is drawn over every figure, where it flies.
     let feet: Vec<f32> = (list.commands().iter())
         .filter(|command| !command.debug && command.blend != Blend::Darker)
+        .filter(|command| command.tag.is_none_or(|tag| tag.kind != FLYING_TAG))
         .filter_map(|command| match &command.op {
             Op::Sprite { pos, .. } => Some(pos.y),
             _ => None,
@@ -167,7 +170,8 @@ fn trees_stumps_and_the_warehouse_cast_shadows_down_and_right_in_one_run_under_e
     }
     let list = draw_list(&world);
     let commands = list.commands();
-    let shadow_tags = [SHADOW_TAG, TREE_SHADOW_TAG, STUMP_SHADOW_TAG, WAREHOUSE_SHADOW_TAG, "trunk"];
+    let shadow_tags =
+        [SHADOW_TAG, TREE_SHADOW_TAG, STUMP_SHADOW_TAG, WAREHOUSE_SHADOW_TAG, ANIMAL_SHADOW_TAG, "trunk"];
     let in_run: Vec<usize> = (0..commands.len())
         .filter(|&i| commands[i].blend == Blend::Darker)
         .collect();

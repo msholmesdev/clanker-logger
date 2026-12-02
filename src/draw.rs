@@ -3,7 +3,8 @@
 //! the ground, the trunks, the woodpile and the ghosts' light; then every
 //! standing sprite sorted by the y of its foot, so what is nearer the bottom of
 //! the screen is in front, and the logger's cap over a tree that hides them;
-//! then the ghosts' outlines, the smoke and the night's light over the figures;
+//! then the ghosts' outlines, the birds in flight, the smoke and the night's
+//! light over the figures;
 //! the debug layer; and last, in screen space, the menu and the hint bar.
 //!
 //! Each system draws its own parts; this module only puts them in order.
@@ -11,7 +12,7 @@
 use engine::prelude::*;
 
 use crate::{
-    World, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
+    World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
     trees, warehouse, wood,
 };
 
@@ -23,6 +24,8 @@ enum Thing {
     Sapling(usize),
     Tree(usize),
     Cow,
+    /// An animal on the ground: an index into the wildlife's animals.
+    Animal(usize),
     Player,
     /// A car of the train or a signal: an index into `rail::drawables`.
     Rail(usize),
@@ -43,6 +46,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     bucking::draw(world, d);
     haul::draw(world, d);
     planting::draw_ghost(world, d);
+    animals::draw_flying(world, view, d);
     smoke::draw(world, d);
     clock::draw_lights(world, d);
     debug(world, view, d);
@@ -61,6 +65,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     planting::draw_shadows(world, view, d);
     wood::draw_shadows(&world.trunks, &world.map, view, d);
     cow::draw_shadow(world, d);
+    animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
     player::draw_shadow(&world.player, d);
     wood::draw(&world.trunks, &world.map, view, d);
@@ -96,6 +101,9 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(cow) = &world.cow {
         things.push((cow.at().1, Thing::Cow));
+    }
+    for (foot, index) in animals::standing(world, view) {
+        things.push((foot, Thing::Animal(index)));
     }
     things.push((world.player.feet().y as i32, Thing::Player));
     for (index, (foot, at, ..)) in rail::drawables(world).into_iter().enumerate() {
@@ -138,6 +146,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Sapling(index) => planting::draw(&world.planted[index], &world.map, d),
             Thing::Tree(index) => trees::draw(&world.trees[index], &world.map, d),
             Thing::Cow => cow::draw(world, d),
+            Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Player => {
                 player::draw_tool(&world.player, true, d);
@@ -156,5 +165,6 @@ fn debug(world: &World, view: Rect, d: &mut DrawList) {
     felling::draw_debug(&world.player, d);
     trees::draw_debug(&world.trees, &world.map, view, d);
     cow::draw_debug(world, d);
+    animals::draw_debug(world, d);
     rail::draw_debug(world, d);
 }

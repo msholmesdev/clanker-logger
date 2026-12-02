@@ -1,0 +1,164 @@
+# The forest's animals (D36): deer, rabbits, a fox or two and small birds, who
+# wander the grass and keep away from the logger. Each faces right, seen from
+# the side, its origin between its feet; the game flips it to face left. They
+# are drawn in the palette's ramps as every figure is, lit from the top left:
+# the deer in dirt's tan, the fox in barn red, the rabbits in bark with a
+# cream tail, and the birds in bark with a red breast.
+
+# A deer, 14 by 13: standing, grazing, a stride of two, and lying down for the
+# night.
+sprite deer
+origin 7 13
+shade topleft
+outline ramp k
+
+part deer_back
+.wmmmmmmmm.
+wmmmmmmmmmm
+.mmmmmmmmmm
+..wwwwwwwm.
+
+part deer_head
+.m...
+.mmmm
+.mkmm
+.mm..
+mm...
+m....
+
+part deer_head_down
+m....
+mm...
+.mm..
+.mmm.
+.mkmm
+
+part deer_stand
+..m.....m..
+..m.....m..
+..m.....m..
+..k.....k..
+
+part deer_stride
+..mm...mm..
+.m..m.m..m.
+.m..m.m..m.
+.k..k.k..k.
+
+pose deer_stand 0 9 deer_back 0 5 deer_head 9 0
+pose deer_stand 0 9 deer_back 0 5 deer_head_down 9 6
+pose deer_stride 0 9 deer_back 0 5 deer_head 9 0
+pose deer_stand 0 9 deer_back 0 6 deer_head 9 1
+pose deer_back 0 9 deer_head 9 4
+
+# A rabbit, 9 by 8, brown with a cream tail: sitting, nibbling, and mid-hop.
+sprite rabbit
+origin 4 8
+shade topleft
+outline ramp k
+.....ii..
+.....ii..
+....iiii.
+...iiikii
+.iiiiiiii
+wiiiiiii.
+.iiiiiii.
+.iiii.ii.
+
+.........
+.........
+..ii.....
+...iiii..
+.iiiiiiii
+wiiiiiiki
+.iiiiiiii
+.iiii.ii.
+
+.........
+......ii.
+.....ii..
+....iiiki
+.iiiiiiii
+wiiiiiii.
+ii....ii.
+i......i.
+
+# A fox, 14 by 8: standing, its tail raised, and a trot of two.
+sprite fox
+origin 7 8
+shade topleft
+outline ramp k
+
+part fox_body
+..........v.v.
+..........vvv.
+..........vkvk
+wvvv.....vvww.
+.vvvvvvvvvvw..
+..vvvvvvvvvw..
+
+part fox_tail_up
+ww............
+.vvv..........
+
+part fox_stand
+...k.k...k.k..
+...k.k...k.k..
+
+part fox_trot
+..k.k...k.k...
+.k...k.k...k..
+
+part fox_pass
+...kk....kk...
+...kk....kk...
+
+pose fox_stand 0 6 fox_body 0 0
+pose fox_stand 0 6 fox_body 0 0 fox_tail_up 0 2
+pose fox_trot 0 6 fox_body 0 0
+pose fox_pass 0 6 fox_body 0 1
+
+# A small bird, 6 by 5: standing, pecking, and in flight, its wings up and down.
+sprite bird
+origin 3 5
+shade topleft
+outline ramp k
+......
+...ii.
+..iikF
+iiixx.
+..k.k.
+
+......
+......
+iiiii.
+.ixxik
+..k.kF
+
+i....i
+.i..i.
+..iik.
+..xxF.
+......
+
+......
+..iik.
+.ixxiF
+i....i
+......
+
+# The animals' shadows, drawn darker over the ground (A100), each a little right
+# of its feet as the light puts it: a deer's, a fox's, a rabbit's and a bird's.
+sprite animal_shadow
+origin 5 1
+..kkkkkkkk..
+...kkkkkk...
+
+...kkkkkkk..
+....kkkkk...
+
+....kkkkk...
+.....kkk....
+
+......kk....
+............

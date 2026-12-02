@@ -5,12 +5,12 @@ use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
 use crate::{
-    Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, bucking, cow, felling, haul,
-    map_rect, planting, rail, warehouse, wood,
+    Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
+    haul, map_rect, planting, rail, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 26] = [
+pub const STARTS: [&str; 27] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -37,6 +37,7 @@ pub const STARTS: [&str; 26] = [
     "grove",
     "sawing",
     "chainsaw",
+    "wildlife",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -265,12 +266,35 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "ready_to_fell");
             world.bought.extend([crate::Item::BowSaw, crate::Item::Chainsaw]);
         }
+        // On grass in the clearing, as `planting` with no saplings, and one of
+        // each animal standing calm in view (D36), each further than its `shy`,
+        // for a minute, south of them over the clearing's grass.
+        "wildlife" => {
+            world.player = plant_spot(world, Facing::Down).expect("grass in the clearing");
+            let feet = world.player.feet();
+            for (kind, offset) in WILDLIFE {
+                let at = animals::ground_near(&world.map, feet + offset).expect("grass for an animal");
+                let id = animals::add(world, kind, at);
+                if let Some(animal) = world.wildlife.animals.iter_mut().find(|a| a.id == id) {
+                    animal.doing = animals::Doing::Idle { left: 3600 };
+                    animal.facing_left = offset.x > 0.0;
+                }
+            }
+        }
         other => panic!(
             "no start `{other}`; the starts are {}",
             STARTS.join(", ")
         ),
     }
 }
+
+/// Where `wildlife` stands each animal, from the logger's feet.
+pub const WILDLIFE: [(animals::Kind, Vec2); 4] = [
+    (animals::Kind::Deer, vec2(64.0, 32.0)),
+    (animals::Kind::Fox, vec2(16.0, 72.0)),
+    (animals::Kind::Rabbit, vec2(-56.0, 32.0)),
+    (animals::Kind::Bird, vec2(-16.0, 32.0)),
+];
 
 /// The saplings `grove` plants, one at each stage.
 pub const GROVE: u32 = 4;

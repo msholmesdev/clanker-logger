@@ -1,0 +1,338 @@
+//! The forest's animals (D36): they are there at the start, keep to the grass,
+//! bolt from the logger and from a blow of a tool, a bird flying off and coming
+//! down further on, never stop the logger, lie down or leave for the night and
+//! come back by day, and draw from no `Rng` but their own.
+
+mod common;
+
+use common::{A, RIGHT, draw_list, held, index_of, tuning_at, world_at};
+use engine::prelude::*;
+use logger::animals::{
+    ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, add, frame, ground_near,
+    on_ground,
+};
+use logger::camera::view;
+use logger::clock::{self, Part};
+use logger::planting::ahead;
+use logger::scenarios::WILDLIFE;
+use logger::{Event, Tuning, World};
+
+fn the(world: &World, kind: Kind) -> Vec<&Animal> {
+    (world.wildlife.animals.iter()).filter(|animal| animal.kind == kind).collect()
+}
+
+fn animal(world: &World, id: u32) -> &Animal {
+    (world.wildlife.animals.iter())
+        .find(|animal| animal.id == id)
+        .unwrap_or_else(|| panic!("no animal {id}"))
+}
+
+/// The id of the one `kind` the `wildlife` start stands near the logger.
+fn placed(world: &World, kind: Kind) -> u32 {
+    let index = WILDLIFE.iter().position(|(k, _)| *k == kind).expect("a placed kind");
+    world.wildlife.animals[index].id
+}
+
+/// The tuning at `start` with no animals but those a test adds.
+fn empty(start: &str) -> Tuning {
+    let mut tuning = tuning_at(start);
+    for kind in [
+        &mut tuning.animals.deer,
+        &mut tuning.animals.rabbit,
+        &mut tuning.animals.fox,
+        &mut tuning.animals.bird,
+    ] {
+        kind.day = 0;
+        kind.night = 0;
+    }
+    tuning
+}
+
+/// The world at `start` with no animals but those a test adds, which stay: no
+/// kind is over its count, and none arrive.
+fn alone(start: &str) -> World {
+    let mut world = World::new(1, empty(start));
+    let animals = &mut world.tuning.animals;
+    for kind in [&mut animals.deer, &mut animals.rabbit, &mut animals.fox, &mut animals.bird] {
+        kind.day = 99;
+        kind.night = 99;
+    }
+    animals.arrive_every = u32::MAX;
+    world
+}
+
+fn startled(events: &[Event], id: u32) -> bool {
+    (events.iter()).any(|event| matches!(event, Event::Startled { animal, .. } if *animal == id))
+}
+
+#[test]
+fn the_woods_have_their_animals_from_the_start_on_grass_and_none_near_the_logger() {
+    let world = world_at("clearing");
+    let tuning = &world.tuning.animals;
+    for kind in Kind::ALL {
+        assert_eq!(the(&world, kind).len(), tuning.of(kind).day as usize, "{kind:?} by day");
+    }
+    let feet = world.player.feet();
+    for animal in &world.wildlife.animals {
+        assert!(on_ground(&world.map, animal.at), "{animal:?} is on grass");
+        assert!(animal.at.distance(feet) > tuning.of(animal.kind).shy, "{animal:?} is calm");
+    }
+    // At night, no birds; the deer are there, lying down.
+    let night = world_at("night");
+    assert!(the(&night, Kind::Bird).is_empty());
+    assert_eq!(the(&night, Kind::Deer).len(), tuning.deer.night as usize);
+    assert_eq!(the(&night, Kind::Fox).len(), tuning.fox.night as usize);
+}
+
+#[test]
+fn the_animals_leave_the_orders_and_the_ids_of_everything_else_alone() {
+    let with = world_at("pieces");
+    let without = World::new(1, empty("pieces"));
+    assert!(!with.wildlife.animals.is_empty() && without.wildlife.animals.is_empty());
+    assert_eq!(with.orders, without.orders, "the orders' draws are the same");
+    assert_eq!(with.rng, without.rng);
+    assert_eq!(with.ids, without.ids);
+    assert_eq!(with.trunks, without.trunks);
+}
+
+#[test]
+fn an_animal_left_alone_grazes_and_wanders_on_grass() {
+    let mut world = world_at("wildlife");
+    let deer = placed(&world, Kind::Deer);
+    world.wildlife.animals[0].doing = Doing::Idle { left: 1 };
+    let from = animal(&world, deer).at;
+    let mut walked = false;
+    for _ in 0..600 {
+        held(&mut world, Input::NONE, 1);
+        let animal = animal(&world, deer);
+        assert!(on_ground(&world.map, animal.at), "the deer keeps to grass: {animal:?}");
+        walked |= matches!(animal.doing, Doing::Walk { .. });
+    }
+    assert!(walked, "the deer set off to wander");
+    let roam = world.tuning.animals.deer.roam;
+    assert!(animal(&world, deer).at != from, "it moved");
+    assert!(animal(&world, deer).at.distance(from) <= roam * 10.0, "and kept near");
+}
+
+#[test]
+fn walking_up_to_a_deer_startles_it_and_it_bolts_away_on_grass() {
+    let mut world = world_at("wildlife");
+    let deer = placed(&world, Kind::Deer);
+    let shy = world.tuning.animals.deer.shy;
+    let mut events = Vec::new();
+    // Walk toward it until it bolts.
+    for _ in 0..240 {
+        let toward = animal(&world, deer).at - world.player.feet();
+        let input = Input {
+            right: toward.x > 2.0,
+            left: toward.x < -2.0,
+            down: toward.y > 2.0,
+            up: toward.y < -2.0,
+            ..Input::NONE
+        };
+        events.extend(held(&mut world, input, 1));
+        if startled(&events, deer) {
+            break;
+        }
+    }
+    assert!(startled(&events, deer), "the deer was startled");
+    let near = animal(&world, deer).at.distance(world.player.feet());
+    assert!(near < shy + 2.0, "it was startled as the logger came within its {shy}: {near}");
+    assert!(animal(&world, deer).fleeing());
+    // Standing still now, the logger watches it bolt away.
+    let events = held(&mut world, Input::NONE, 30);
+    let far = animal(&world, deer).at.distance(world.player.feet());
+    assert!(far > near + 10.0, "it ran off: {near} to {far}");
+    assert!(on_ground(&world.map, animal(&world, deer).at));
+    assert!(!startled(&events, deer) || far < shy, "one startle a bolt");
+}
+
+#[test]
+fn a_bird_flies_off_in_an_arc_and_comes_down_on_grass_further_on() {
+    let mut world = alone("wildlife");
+    let feet = world.player.feet();
+    let spot = ground_near(&world.map, feet + vec2(-10.0, 14.0)).expect("grass");
+    let bird = add(&mut world, Kind::Bird, spot);
+    let events = held(&mut world, Input::NONE, 1);
+    assert_eq!(events, [Event::Startled { animal: bird, kind: Kind::Bird }]);
+    assert!(animal(&world, bird).flying());
+    let tuning = world.tuning.animals.clone();
+    let steps = (tuning.bird.flee * 60.0) as u32;
+    held(&mut world, Input::NONE, steps / 2);
+    let height = animal(&world, bird).height(&tuning);
+    assert!((height - tuning.fly_height).abs() < 1.0, "halfway, it is at its height: {height}");
+    let list = draw_list(&world);
+    let flying = &list.commands()[index_of(&list, FLYING_TAG, bird)];
+    let last_figure = (list.commands().iter())
+        .rposition(|c| c.tag.is_some_and(|t| t.kind == logger::PLAYER_TAG))
+        .expect("the logger");
+    assert!(index_of(&list, FLYING_TAG, bird) > last_figure, "drawn over the figures");
+    assert!(matches!(flying.op, Op::Sprite { frame: 2 | 3, .. }), "its wings beat");
+    held(&mut world, Input::NONE, steps);
+    let landed = animal(&world, bird);
+    assert!(!landed.flying(), "it came down");
+    assert!(on_ground(&world.map, landed.at));
+    assert!(landed.at.distance(feet) > spot.distance(feet) + 20.0, "further from the logger");
+}
+
+#[test]
+fn a_blow_of_the_axe_startles_an_animal_out_of_sight_of_the_logger() {
+    let mut world = alone("ready_to_fell");
+    let feet = world.player.feet();
+    let tuning = world.tuning.animals.clone();
+    // A fox beyond its shy but within a blow's reach.
+    let at = (1..40)
+        .flat_map(|turn| {
+            let way = Vec2::from_angle(turn as f32 * 0.16);
+            [64.0, 70.0, 76.0].map(|far| feet + way * far)
+        })
+        .find(|&at| on_ground(&world.map, at) && at.distance(feet) > tuning.fox.shy + 2.0)
+        .expect("grass within a blow's reach");
+    let fox = add(&mut world, Kind::Fox, at);
+    let events = held(&mut world, Input::NONE, 10);
+    assert!(!startled(&events, fox), "calm while the logger stands still");
+    let events = held(&mut world, A, 30);
+    assert!(events.iter().any(|e| matches!(e, Event::Chopped { .. })));
+    assert!(startled(&events, fox), "the chop startled it");
+}
+
+#[test]
+fn the_animals_never_stop_the_logger_and_a_tree_falls_over_one() {
+    let mut world = alone("wildlife");
+    let feet = world.player.feet();
+    // A rabbit whose shy is nothing, right in the logger's way.
+    world.tuning.animals.rabbit.shy = 0.0;
+    let at = ground_near(&world.map, feet + vec2(6.0, 0.0)).expect("grass ahead");
+    let rabbit = add(&mut world, Kind::Rabbit, at);
+    let x = world.player.body.x;
+    held(&mut world, RIGHT, 12);
+    assert_eq!(world.player.body.x, x + 12, "the logger walked on through");
+    assert!(world.wildlife.animals.iter().any(|a| a.id == rabbit));
+
+    // A deer that stays put where a tree will fall does not block the fall.
+    let mut world = alone("ready_to_fell");
+    let ghost = logger::felling::ghost(&world).expect("a fall");
+    let cell = *ghost.cells.last().expect("cells");
+    world.tuning.animals.deer.shy = 0.0;
+    world.tuning.animals.loud = 0.0;
+    let at = world.map.cell_rect(cell).center();
+    add(&mut world, Kind::Deer, at);
+    assert_eq!(logger::felling::ghost(&world).unwrap().blocked, None);
+    let events = held(&mut world, A, 400);
+    assert!(events.iter().any(|e| matches!(e, Event::TreeFelled { .. })), "the tree fell");
+}
+
+#[test]
+fn a_sapling_planted_at_an_animal_s_feet_moves_it_onto_grass() {
+    let mut world = alone("planting");
+    let cell = ahead(&world.player, &world.map).expect("a cell ahead");
+    // A rabbit whose shy is nothing, in the cell ahead.
+    world.tuning.animals.rabbit.shy = 0.0;
+    let at = world.map.cell_rect(cell).center();
+    let rabbit = add(&mut world, Kind::Rabbit, at);
+    common::press(&mut world, A);
+    assert_eq!(world.map.kind(cell), Some("sapling"));
+    assert!(on_ground(&world.map, animal(&world, rabbit).at), "it stepped off");
+}
+
+#[test]
+fn a_passing_train_startles_an_animal_by_the_line() {
+    let mut world = alone("train_due");
+    let mut events = Vec::new();
+    while world.rail.train.is_none() {
+        events.extend(held(&mut world, Input::NONE, 1));
+    }
+    let train = &world.rail.train.clone().unwrap();
+    let rect = logger::rail::train_rect(train, &world.map, &world.tuning.rail);
+    let beside = vec2(rect.right() + 20.0, rect.bottom().min(world.map_rect().bottom() - 8.0));
+    let at = ground_near(&world.map, beside).expect("grass by the line");
+    let deer = add(&mut world, Kind::Deer, at);
+    let events = held(&mut world, Input::NONE, 240);
+    assert!(startled(&events, deer), "the train startled the deer");
+}
+
+/// A tuning with a day of a minute: 30 s of day, 10 of dusk, 10 of night and
+/// 10 of dawn, and arrivals every second.
+fn quick_days(start: &str) -> Tuning {
+    let mut tuning = tuning_at(start);
+    tuning.clock.day = 30.0;
+    tuning.clock.dusk = 10.0;
+    tuning.clock.night = 10.0;
+    tuning.clock.dawn = 10.0;
+    tuning.animals.arrive_every = 60;
+    tuning
+}
+
+#[test]
+fn deer_lie_down_at_night_birds_leave_at_dusk_and_all_come_back_by_day() {
+    let mut world = World::new(1, quick_days("clearing"));
+    let [dusk, night, dawn, end] = world.tuning.clock.bounds();
+    let birds = world.tuning.animals.bird.day as usize;
+    assert_eq!(the(&world, Kind::Bird).len(), birds);
+    held(&mut world, Input::NONE, dusk + 1);
+    assert_eq!(clock::now(&world), Part::Dusk);
+    // At dusk every bird leaves, flying off if it is in view and gone if not.
+    let seen = view(world.camera);
+    for bird in the(&world, Kind::Bird) {
+        assert!(bird.leaving() && seen.contains(bird.at), "{bird:?} leaves where it is seen");
+    }
+    held(&mut world, Input::NONE, night - dusk);
+    assert!(the(&world, Kind::Bird).is_empty(), "no birds at night");
+    // The deer lie down, and stay put.
+    held(&mut world, Input::NONE, 60);
+    let deer: Vec<Animal> = the(&world, Kind::Deer).into_iter().cloned().collect();
+    held(&mut world, Input::NONE, (dawn - night) / 2);
+    for before in &deer {
+        let after = animal(&world, before.id);
+        assert_eq!(after.at, before.at, "deer {} rests", before.id);
+        assert_eq!(frame(after, &world.tuning.animals, true), 4, "lying down");
+    }
+    let list = draw_list(&world);
+    for command in list.tagged(ANIMAL_TAG) {
+        let id = command.tag.unwrap().id;
+        if animal(&world, id).kind == Kind::Deer {
+            assert!(matches!(command.op, Op::Sprite { frame: 4, .. }));
+        }
+    }
+    // By the next day, the birds have come back, out of view, one at a time.
+    let mut seen = Vec::new();
+    for _ in 0..(end - world.clock.tick + 600) {
+        held(&mut world, Input::NONE, 1);
+        let shown = view(world.camera);
+        for bird in the(&world, Kind::Bird) {
+            if !seen.contains(&bird.id) {
+                assert!(!shown.contains(bird.at), "bird {} arrived out of view", bird.id);
+                seen.push(bird.id);
+            }
+        }
+    }
+    assert_eq!(the(&world, Kind::Bird).len(), birds, "the birds are back");
+}
+
+#[test]
+fn every_animal_casts_a_shadow_and_stands_among_the_figures_by_its_feet() {
+    let world = world_at("wildlife");
+    let list = draw_list(&world);
+    let commands = list.commands();
+    for (kind, _) in WILDLIFE {
+        let id = placed(&world, kind);
+        let shadow = index_of(&list, ANIMAL_SHADOW_TAG, id);
+        assert_eq!(commands[shadow].blend, Blend::Darker);
+        let body = index_of(&list, ANIMAL_TAG, id);
+        assert!(shadow < body);
+        match &commands[body].op {
+            Op::Sprite { name, pos, .. } => {
+                assert_eq!(*name, kind.sprite());
+                assert_eq!(*pos, logger::animals::px(animal(&world, id).at));
+            }
+            _ => panic!("an animal is a sprite"),
+        }
+    }
+}
+
+#[test]
+fn a_long_run_with_the_logger_about_keeps_every_animal_on_grass() {
+    // The checks run every step: every animal on grass, its own id, a flight
+    // within itself.
+    common::after("wildlife", "right:200 down:300 left:400 up:200 a:60 right+down:600 wait:600");
+}

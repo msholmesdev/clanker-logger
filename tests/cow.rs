@@ -50,7 +50,7 @@ fn led_in_the_yard() -> World {
     let cell = world.map.spawns_of(cow::SPAWN).next().unwrap();
     walk_to(&mut world, cell, &mut |_| {});
     assert_eq!(bar(&world), "Z lead cow");
-    assert_eq!(press(&mut world, A), [Event::LeadTaken]);
+    assert!(matches!(press(&mut world, A)[..], [Event::LeadTaken { .. }]));
     world
 }
 
@@ -398,7 +398,7 @@ fn a_full_log_is_delivered_with_the_cow_from_cow_owned() {
     // Fetch the cow.
     let yard = world.map.spawns_of(cow::SPAWN).next().unwrap();
     walk_to(&mut world, yard, clear);
-    assert_eq!(press(&mut world, A), [Event::LeadTaken]);
+    assert!(matches!(press(&mut world, A)[..], [Event::LeadTaken { .. }]));
     // Lead it onto the trunk's first cell and load the whole trunk.
     let first = trunk.cells(&world.map)[0];
     walk_to(&mut world, first, clear);

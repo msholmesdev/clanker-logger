@@ -211,9 +211,17 @@ hz = 3136
 modes = [[1.0, 1.0, 0.14], [2.76, 0.3, 0.06]]
 level = 0.12
 
-# The cow's lead taken: `moo.wav` (D33), a voice made by `scripts/make_moo.py`,
-# since no layer is a voice. Each play a little higher or lower.
-[moo]
+# The cow's lead taken: one of three moos (D35), `moo_1.wav` to `moo_3.wav`,
+# recordings of a cow from BigSoundBank (CC0) cut by `scripts/cut_moos.py`.
+# The game picks one each time (`sound::moo`); each play a little higher or
+# lower besides.
+[moo_1]
+vary = 1.0
+
+[moo_2]
+vary = 1.0
+
+[moo_3]
 vary = 1.0
 
 # The cow's lead let go: a rope dropped, soft and low.

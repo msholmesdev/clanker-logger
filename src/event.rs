@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, planting};
+use crate::{Facing, Item, Tool, animals, planting};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -53,8 +53,9 @@ pub enum Event {
     Bought { item: Item, price: u32, money: u32 },
     /// `item` costs `price`, more than the `money` there is.
     PurchaseRefused { item: Item, price: u32, money: u32 },
-    /// The logger took the cow's lead.
-    LeadTaken,
+    /// The logger took the cow's lead, and it mooed: `moo`, from 1, is which of
+    /// its moos (`sound::MOOS`, D35).
+    LeadTaken { moo: u32 },
     /// The logger let go of the cow's lead.
     LeadDropped,
     /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
@@ -81,4 +82,6 @@ pub enum Event {
     /// Sapling `tree` grew into a standing tree, with the same id, in the
     /// morning.
     TreeGrown { tree: u32 },
+    /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
+    Startled { animal: u32, kind: animals::Kind },
 }

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W};
 use crate::wood::{PX_PER_M, Piece};
-use crate::{Event, Facing, Item, World, felling, haul, map_rect, shop, warehouse};
+use crate::{Event, Facing, Item, World, felling, haul, map_rect, shop, sound, warehouse};
 
 /// The tags of the cow, its shadow, the sled, the log on it by the piece's id,
 /// and the lead.
@@ -290,12 +290,13 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
 /// Takes the lead: the trail runs on from the cow to the logger's feet.
 pub fn take(world: &mut World, events: &mut Vec<Event>) {
     let to = feet(world);
+    let moo = sound::moo(&world.clock);
     let Some(cow) = world.cow.as_mut() else { return };
     let Some(path) = way(&world.map, cow.at(), to) else { return };
     cow.trail.truncate(cow.place + 1);
     cow.trail.extend(path);
     cow.led = true;
-    events.push(Event::LeadTaken);
+    events.push(Event::LeadTaken { moo });
 }
 
 /// Lets go of the lead: the cow stands where it is, and the trail ends there.

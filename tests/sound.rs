@@ -7,10 +7,12 @@ mod common;
 use common::{held, world_at};
 use engine::assets::Assets;
 use engine::prelude::*;
+use logger::animals::Kind;
 use logger::rail::FLASH_STEPS;
 use logger::scenarios::TRAIN_DUE_IN;
 use logger::planting::Refusal;
-use logger::{Event, Facing, Item, Tool, World};
+use logger::sound::{self, MOOS};
+use logger::{Clock, Event, Facing, Item, Tool, World};
 
 /// One of every kind of event.
 fn every_event() -> Vec<Event> {
@@ -34,7 +36,9 @@ fn every_event() -> Vec<Event> {
         Event::ScrapSold { piece: 2, pay: 6, money: 6 },
         Event::Bought { item: Item::Cow, price: 500, money: 0 },
         Event::PurchaseRefused { item: Item::Cow, price: 500, money: 0 },
-        Event::LeadTaken,
+        Event::LeadTaken { moo: 1 },
+        Event::LeadTaken { moo: 2 },
+        Event::LeadTaken { moo: 3 },
         Event::LeadDropped,
         Event::Loaded { trunk: 3, kg: 160 },
         Event::TrainDue { heading: Facing::Down },
@@ -47,6 +51,7 @@ fn every_event() -> Vec<Event> {
         Event::Planted { sapling: 5, cell: Cell::new(30, 50), left: 4 },
         Event::PlantRefused { cell: Cell::new(30, 50), why: Refusal::Ground },
         Event::TreeGrown { tree: 5 },
+        Event::Startled { animal: 3, kind: Kind::Deer },
     ]
 }
 
@@ -64,10 +69,10 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
     for sound in assets().sounds() {
         assert!(played.contains(&sound.name.as_str()), "no event plays `{}`", sound.name);
     }
-    // Only the train leaving, and the order rotated off and a pine grown in the
-    // night, are silent.
+    // Only the train leaving, the order rotated off and a pine grown in the
+    // night, and an animal startled (D36), are silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 3, "{silent:?}");
+    assert_eq!(silent.len(), 4, "{silent:?}");
 }
 
 #[test]
@@ -110,18 +115,47 @@ fn every_sound_is_short_and_none_clips() {
 }
 
 #[test]
-fn the_moo_is_a_voice_heard_on_small_speakers() {
-    // `moo.wav`, made by `scripts/make_moo.py` (D33): over a second, swelling
-    // and sagging, its energy over the mouth's formants and not the
-    // fundamental alone, which small speakers barely play, and no one band
-    // ringing as a note.
-    let moo = assets().sound("moo").expect("a moo").sound();
-    assert!(moo.seconds() > 1.0, "the moo lasts {} s", moo.seconds());
-    let makeup = moo.makeup();
-    let half = makeup.half_hz.expect("a pitch");
-    assert!((200.0..600.0).contains(&half), "the moo: {makeup}");
-    assert!(makeup.bands[0].0 < 0.45, "the moo: {makeup}");
-    assert!(makeup.rise > 0.1, "the moo swells: {makeup}");
+fn the_moos_are_a_cow_heard_on_small_speakers_and_as_loud_as_one_another() {
+    // `moo_1.wav` to `moo_3.wav`, recordings of one cow cut by
+    // `scripts/cut_moos.py` (D35): each over a second, swelling out of a quiet
+    // start to its loudest near its end, half its energy between 200 and 600 Hz,
+    // which small speakers play, and each at the energy the made moo had.
+    for name in MOOS {
+        let moo = assets().sound(name).expect("a moo").sound();
+        assert!(moo.seconds() > 1.0, "`{name}` lasts {} s", moo.seconds());
+        let makeup = moo.makeup();
+        let half = makeup.half_hz.expect("a pitch");
+        assert!((200.0..600.0).contains(&half), "`{name}`: {makeup}");
+        assert!(makeup.rise > 0.5, "`{name}` swells: {makeup}");
+        let energy = moo.energy_db().expect("an energy");
+        assert!((energy + 18.5).abs() < 0.5, "`{name}` at {energy} dB");
+    }
+}
+
+#[test]
+fn taking_the_lead_moos_one_of_three_as_if_at_random() {
+    // `sound::moo` picks by a hash of the day and its step (D35): over a minute
+    // of steps each moo comes about a third of the time, the moo changes from
+    // step to step, and the same step of the same day gives the same moo.
+    let mut clock = Clock::new();
+    let mut count = [0; 3];
+    let mut changes = 0;
+    let mut last = 0;
+    for tick in 0..3600 {
+        clock.tick = tick;
+        let moo = sound::moo(&clock);
+        assert!((1..=3).contains(&moo), "moo {moo}");
+        count[moo as usize - 1] += 1;
+        changes += usize::from(moo != last);
+        last = moo;
+        assert_eq!(moo, sound::moo(&clock));
+    }
+    for n in count {
+        assert!((1000..1400).contains(&n), "{count:?}");
+    }
+    assert!(changes > 2000, "the moo changes {changes} times in 3600 steps");
+    let event = Event::LeadTaken { moo: 2 };
+    assert_eq!(World::sound(&event), Some("moo_2"));
 }
 
 #[test]

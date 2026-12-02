@@ -6,9 +6,10 @@
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
 //! shop. The shop's bow saw and chainsaw cut faster, the shop's cow, led, follows their trail with a sled that takes a
-//! whole trunk, and its saplings, planted, grow each morning into pines.
+//! whole trunk, and its saplings, planted, grow each morning into pines. Deer,
+//! rabbits, foxes and birds wander the grass and keep away from the logger.
 //!
-//! Each system is a module with its types, its step and its draw: `player`,
+//! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
 //! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
@@ -17,6 +18,7 @@
 //! in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
 //! window.
 
+pub mod animals;
 pub mod bucking;
 pub mod camera;
 pub mod clock;
@@ -44,6 +46,7 @@ pub mod wood;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub use animals::{Animal, AnimalsTuning, Wildlife};
 pub use bucking::{BuckingTuning, Cut};
 pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
@@ -89,6 +92,7 @@ pub struct Tuning {
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
+    pub animals: AnimalsTuning,
     pub hud: HudTuning,
 }
 
@@ -149,6 +153,8 @@ pub struct World {
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
     pub clock: Clock,
+    /// The forest's animals, wandering the grass (D36).
+    pub wildlife: Wildlife,
     /// The warehouse's spawn: the bottom-left cell of its footprint.
     pub warehouse: Cell,
     /// The top-left of the view in the world, in whole pixels.
@@ -211,6 +217,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/train.sprites"),
         },
         AssetFile {
+            name: "animals.sprites",
+            bytes: include_bytes!("../assets/animals.sprites"),
+        },
+        AssetFile {
             name: "homestead.map",
             bytes: include_bytes!("../assets/homestead.map"),
         },
@@ -219,8 +229,16 @@ impl Game for World {
             bytes: include_bytes!("../assets/sounds.toml"),
         },
         AssetFile {
-            name: "moo.wav",
-            bytes: include_bytes!("../assets/moo.wav"),
+            name: "moo_1.wav",
+            bytes: include_bytes!("../assets/moo_1.wav"),
+        },
+        AssetFile {
+            name: "moo_2.wav",
+            bytes: include_bytes!("../assets/moo_2.wav"),
+        },
+        AssetFile {
+            name: "moo_3.wav",
+            bytes: include_bytes!("../assets/moo_3.wav"),
         },
     ];
 
@@ -260,6 +278,7 @@ impl Game for World {
             cow: None,
             rail,
             clock: Clock::new(),
+            wildlife: Wildlife::new(seed),
             warehouse,
             prev_input: Input::NONE,
         };
@@ -268,6 +287,7 @@ impl Game for World {
         cow::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), &world.map);
+        animals::populate(&mut world);
         world
     }
 
@@ -275,6 +295,7 @@ impl Game for World {
         // Asleep, the buttons do nothing; the last step's buttons are still the
         // ones held, so a button held through sleep is not pressed anew after it.
         let held = *input;
+        let first = events.len();
         let asleep = clock::asleep(self);
         let input = if asleep { &Input::NONE } else { input };
         clock::step(self, events);
@@ -306,6 +327,8 @@ impl Game for World {
         // The line keeps to the clock, which stands still through sleep's fade.
         if !asleep {
             rail::step(self, events);
+            let fresh = events[first..].to_vec();
+            animals::step(self, &fresh, events);
         }
         self.camera = camera::follow(self.player.feet(), &self.map);
         self.prev_input = held;
@@ -336,6 +359,7 @@ impl Game for World {
         cow::check(self)?;
         rail::check(self)?;
         clock::check(self)?;
+        animals::check(self)?;
         camera::check(self.camera, &self.map)
     }
 
