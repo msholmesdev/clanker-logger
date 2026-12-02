@@ -8,14 +8,15 @@
 //! down. Carrying, `b` puts the piece down from the edge of the cell under their
 //! feet, the way they face, where a ghost shows it will lie, refused where a fall
 //! would be (`felling::blocker`); `a` in the drop zone delivers it
-//! (`warehouse`). Their hands full, they neither chop nor cut.
+//! (`warehouse`), and `a` at the truck loads it onto the bed (`truck`, D39).
+//! Their hands full, they neither chop nor cut.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, Blocker, CLEAR_COLOR};
 use crate::wood::{self, Look, Piece, Trunk};
-use crate::{Event, Facing, Species, World, bucking, cow, warehouse};
+use crate::{Event, Facing, Species, World, bucking, cow, truck, warehouse};
 
 /// The tag of the piece being carried, and of the ghost of where it would lie.
 pub const LOAD_TAG: &str = "load";
@@ -154,6 +155,8 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.a && warehouse::in_zone(world) {
         warehouse::deliver(world, events);
+    } else if pressed.a && truck::can_load(world) {
+        truck::load(world, events);
     } else if pressed.b {
         put_down(world, events);
     }
@@ -174,10 +177,13 @@ pub fn put_spot(world: &World) -> Option<Trunk> {
 }
 
 /// What keeps the piece carried from lying at `put_spot`, if anything: what
-/// would block a fall there, but for the logger, who walks over it.
+/// would block a fall there, but for the logger, who walks over it, and the
+/// truck (D39).
 pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
     let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters);
-    felling::blocker(&world.map, &trunk.cells(&world.map), count, &world.trunks, None)
+    let cells = trunk.cells(&world.map);
+    (felling::blocker(&world.map, &cells, count, &world.trunks, None))
+        .or_else(|| truck::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
 }
 
 /// Puts the piece carried, or else the sled's log, down at `put_spot`, or
@@ -253,6 +259,7 @@ pub fn check(world: &World) -> Result<(), String> {
     ids.extend(world.carry.iter().map(|piece| piece.id));
     ids.extend(world.stock.iter().map(|piece| piece.id));
     ids.extend(world.cow.iter().filter_map(|cow| cow.load.as_ref()).map(|piece| piece.id));
+    ids.extend(world.truck.iter().flat_map(|truck| truck.load.iter()).map(|piece| piece.id));
     ids.sort_unstable();
     if let Some(pair) = ids.windows(2).find(|pair| pair[0] == pair[1]) {
         return Err(format!("two pieces have the id {}", pair[0]));

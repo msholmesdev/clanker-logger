@@ -1,0 +1,471 @@
+//! The small truck (D39): bought, it stands in the yard; `a` at it gets in and
+//! `b` gets out; it drives fast off grass and slowly on it, turns only where it
+//! fits, and never gets stuck; carrying a piece, `a` at it loads the bed, and
+//! driven into the drop zone, `a` unloads the bed into stock. Trees do not fall
+//! on it, saplings are not planted round it, the closed track keeps it off and
+//! the train waits for it, and a save keeps what is on its bed.
+
+mod common;
+
+use common::{A, B, DOWN, LEFT, RIGHT, UP, draw_list, held, index_of, press, walk_feet, walk_to};
+use engine::prelude::*;
+use logger::felling::{self, Blocker};
+use logger::hud::{hints, line};
+use logger::planting::{self, Refusal};
+use logger::truck::{self, ACROSS, ALONG, TRUCK_LOAD_TAG, TRUCK_SHADOW_TAG, TRUCK_TAG, footprint};
+use logger::{Event, Facing, Item, PLAYER_TAG, Piece, Truck, Tuning, World, shop, warehouse};
+
+/// The tuning at `start` with the numbers these tests count in: the truck at
+/// 120 px/s off grass and 30 on it, a bed of 6, the shop's prices and a stock
+/// of 12, and no train for a long while unless a test brings one.
+fn tuning(start: &str) -> Tuning {
+    let mut tuning = common::priced(start);
+    tuning.truck.road_speed = 120.0;
+    tuning.truck.grass_speed = 30.0;
+    tuning.truck.capacity = 6;
+    tuning
+}
+
+fn world_at(start: &str) -> World {
+    let mut world = World::new(1, tuning(start));
+    if !start.contains("train") && !start.contains("track") {
+        world.rail.until = 1_000_000;
+    }
+    world
+}
+
+fn bar(world: &World) -> String {
+    line(&hints(world))
+}
+
+fn the_truck(world: &World) -> &Truck {
+    world.truck.as_ref().expect("a truck")
+}
+
+/// Stands a truck, owned, with its middle at `at`, facing `facing`, and gets
+/// the logger in it if `driven`.
+fn place(world: &mut World, at: (i32, i32), facing: Facing, driven: bool) {
+    if !world.bought.contains(&Item::Truck) {
+        world.bought.push(Item::Truck);
+    }
+    world.truck = Some(Truck {
+        at,
+        facing,
+        ..Truck::standing_at(at)
+    });
+    if driven {
+        truck::board(world, &mut Vec::new());
+    }
+    world.check_invariants().unwrap();
+}
+
+/// Walks the logger to just below the truck in the yard, facing up at it.
+fn below_the_truck(world: &mut World) {
+    let spawn = world.map.spawns_of(truck::SPAWN).next().unwrap();
+    walk_to(world, Cell::new(spawn.col, spawn.row + 1), &mut |_| {});
+    let rect = the_truck(world).rect();
+    let x = the_truck(world).at.0;
+    walk_feet(world, (x, rect.bottom() as i32 + 4), &mut |_| {});
+    world.player.facing = Facing::Up;
+}
+
+/// Stands a truck, owned and empty, on the first of `places` where it fits.
+fn place_first(world: &mut World, places: &[((i32, i32), Facing)]) {
+    let &(at, facing) = (places.iter())
+        .find(|(at, facing)| truck::fits(&world.map, footprint(*at, *facing)))
+        .expect("a place the truck fits");
+    place(world, at, facing, false);
+}
+
+/// The middle of a cell.
+fn middle(world: &World, cell: Cell) -> (i32, i32) {
+    let center = world.map.cell_rect(cell).center();
+    (center.x as i32, center.y as i32)
+}
+
+fn on_grass(world: &World, at: (i32, i32)) -> bool {
+    let cell = world.map.cell_at(vec2(at.0 as f32, at.1 as f32));
+    cell.and_then(|cell| world.map.kind(cell)) == Some("grass")
+}
+
+/// The first middle, in reading order, from which a truck facing right drives
+/// `px` along open grass: every footprint on the way fits and every middle is
+/// on grass.
+fn open_grass(world: &World, px: i32) -> (i32, i32) {
+    let area = logger::map_rect(&world.map);
+    for y in (area.y as i32 + 8..area.bottom() as i32 - 8).step_by(4) {
+        for x in (area.x as i32 + 16..area.right() as i32 - px - 16).step_by(4) {
+            let clear = (0..=px).all(|k| {
+                let at = (x + k, y);
+                truck::fits(&world.map, footprint(at, Facing::Right)) && on_grass(world, at)
+            });
+            if clear {
+                return (x, y);
+            }
+        }
+    }
+    panic!("no open grass {px} px long");
+}
+
+#[test]
+fn bought_the_truck_stands_in_the_yard_and_the_menu_still_opens() {
+    let mut world = world_at("at_warehouse");
+    assert!(world.truck.is_none());
+    world.money = 800;
+    assert!(shop::buy(&mut world, Item::Truck, &mut Vec::new()));
+    assert_eq!(world.money, 0);
+    let cell = world.map.spawns_of(truck::SPAWN).next().expect("the map has a truck");
+    let truck = the_truck(&world);
+    assert_eq!(truck.at, middle(&world, cell));
+    assert_eq!(truck.facing, Facing::Right);
+    assert!(!truck.driven && truck.load.is_empty());
+    assert_eq!(truck.rect().w as i32, ACROSS.0);
+    world.check_invariants().unwrap();
+    // Clear of the drop zone, so the menu still opens there.
+    assert!(!warehouse::drop_zone(&world.map, world.warehouse).overlaps(truck.rect()));
+    assert!(logger::menu::can_open(&world));
+    // The start `truck_owned` is the clearing with the same truck.
+    let owned = world_at("truck_owned");
+    assert_eq!(owned.truck.as_ref(), Some(truck));
+}
+
+#[test]
+fn a_at_the_truck_gets_in_and_b_gets_out_beside_it_facing_it() {
+    let mut world = world_at("truck_owned");
+    below_the_truck(&mut world);
+    assert_eq!(bar(&world), "Z drive");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Boarded]);
+    assert!(truck::driving(&world));
+    assert_eq!(world.player.body.rect().center(), the_truck(&world).middle());
+    assert_eq!(bar(&world), "X get out");
+    // In it, the logger and their shadow are not drawn; the truck is.
+    let list = draw_list(&world);
+    assert!(list.tagged(PLAYER_TAG).next().is_none());
+    index_of(&list, TRUCK_TAG, 0);
+    let events = common::no_calls(press(&mut world, B));
+    assert_eq!(events, [Event::GotOut]);
+    assert!(!truck::driving(&world));
+    // Out below it, facing up at it, where `a` gets in again.
+    let rect = the_truck(&world).rect();
+    assert_eq!(world.player.body.rect().y, rect.bottom());
+    assert_eq!(world.player.facing, Facing::Up);
+    assert_eq!(bar(&world), "Z drive");
+}
+
+#[test]
+fn leading_the_cow_the_logger_does_not_get_in() {
+    let mut world = world_at("cow_owned");
+    let cell = world.map.spawns_of(logger::cow::SPAWN).next().unwrap();
+    walk_to(&mut world, cell, &mut |_| {});
+    assert!(matches!(common::no_calls(press(&mut world, A))[..], [Event::LeadTaken { .. }]));
+    let feet = world.player.feet();
+    world.player.facing = Facing::Right;
+    let at = (feet.x as i32 + 3 + ACROSS.0 / 2, feet.y as i32 - 2);
+    place(&mut world, at, Facing::Right, false);
+    assert!(truck::held_by_lead(&world));
+    assert!(bar(&world).contains("let go of cow to drive"), "{}", bar(&world));
+    press(&mut world, A);
+    assert!(!truck::driving(&world));
+}
+
+#[test]
+fn off_grass_it_drives_two_pixels_a_step_and_on_grass_one_every_other() {
+    let mut world = world_at("truck_owned");
+    // The road east from the yard, a row of dirt to the crossing.
+    let road = Cell::new(30, 48);
+    assert_eq!(world.map.kind(road), Some("dirt"));
+    let at = middle(&world, road);
+    place(&mut world, at, Facing::Right, true);
+    let from = the_truck(&world).at;
+    held(&mut world, RIGHT, 30);
+    assert_eq!(the_truck(&world).at, (from.0 + 60, from.1));
+    // On open grass, a quarter as fast: as the loaded walk.
+    let grass = open_grass(&world, 40);
+    place(&mut world, grass, Facing::Right, true);
+    held(&mut world, RIGHT, 30);
+    assert_eq!(the_truck(&world).at, (grass.0 + 15, grass.1));
+    // Back the other way, on the same line, at the same pace.
+    held(&mut world, LEFT, 30);
+    assert_eq!(the_truck(&world).at, grass);
+    assert_eq!(the_truck(&world).facing, Facing::Left);
+}
+
+#[test]
+fn its_footprint_is_long_the_way_it_faces_and_turns_on_its_middle() {
+    let mut world = world_at("truck_owned");
+    let area = logger::map_rect(&world.map);
+    let at = (area.y as i32 + 16..area.bottom() as i32 - 16)
+        .flat_map(|y| (area.x as i32 + 16..area.right() as i32 - 16).map(move |x| (x, y)))
+        .find(|&at| {
+            Facing::ALL.iter().all(|&facing| truck::fits(&world.map, footprint(at, facing)))
+                && on_grass(&world, at)
+                && truck::fits(&world.map, footprint((at.0, at.1 - 1), Facing::Up))
+        })
+        .expect("open grass to turn on");
+    place(&mut world, at, Facing::Right, true);
+    assert_eq!((the_truck(&world).rect().w as i32, the_truck(&world).rect().h as i32), ACROSS);
+    // A turn up keeps the middle and stands the box on end; on grass it moves
+    // on the first step, as the walk's beat does.
+    held(&mut world, UP, 1);
+    let truck = the_truck(&world);
+    assert_eq!(truck.facing, Facing::Up);
+    assert_eq!((truck.rect().w as i32, truck.rect().h as i32), ALONG);
+    assert_eq!(truck.at, (at.0, at.1 - 1));
+}
+
+#[test]
+fn a_turn_where_the_turned_truck_does_not_fit_is_refused_and_it_backs_out() {
+    let mut world = world_at("truck_owned");
+    // A place on grass among the trees where the truck fits facing right but
+    // not facing up, and backs a cell to the left.
+    let area = logger::map_rect(&world.map);
+    let spot = (area.y as i32 + 8..area.bottom() as i32 - 8)
+        .flat_map(|y| (area.x as i32 + 24..area.right() as i32 - 24).map(move |x| (x, y)))
+        .find(|&at| {
+            let left = (at.0 - 8, at.1);
+            truck::fits(&world.map, footprint(at, Facing::Right))
+                && !truck::fits(&world.map, footprint(at, Facing::Up))
+                && !truck::fits(&world.map, footprint(at, Facing::Down))
+                && (0..=8).all(|k| {
+                    truck::fits(&world.map, footprint((at.0 - k, at.1), Facing::Right)) && on_grass(&world, (at.0 - k, at.1))
+                })
+                && on_grass(&world, left)
+        })
+        .expect("a narrow place among the trees");
+    place(&mut world, spot, Facing::Right, true);
+    held(&mut world, UP, 8);
+    assert_eq!(the_truck(&world).at, spot, "it neither turns nor moves");
+    assert_eq!(the_truck(&world).facing, Facing::Right);
+    // Up and left together: the turn is refused, and it goes left along its line.
+    let up_left = Input { up: true, left: true, ..Input::NONE };
+    held(&mut world, up_left, 16);
+    assert_eq!(the_truck(&world).at, (spot.0 - 8, spot.1));
+    assert_eq!(the_truck(&world).facing, Facing::Left);
+}
+
+/// Some arrow moves the truck within a few steps.
+fn can_move(world: &World) -> bool {
+    [UP, DOWN, LEFT, RIGHT].iter().any(|&input| {
+        let mut probe = world.clone();
+        let from = the_truck(&probe).at;
+        held(&mut probe, input, 4);
+        the_truck(&probe).at != from
+    })
+}
+
+#[test]
+fn driven_every_way_through_the_woods_it_never_gets_stuck() {
+    let mut world = world_at("truck_owned");
+    // From the yard, a long drive of every arrow and diagonal, each held a
+    // while, over the yard and the grass, into the trees and out, as the dice
+    // of a fixed seed fall.
+    truck::board(&mut world, &mut Vec::new());
+    let mut rng = Rng::new(7);
+    let ways = [
+        UP,
+        DOWN,
+        LEFT,
+        RIGHT,
+        Input { up: true, left: true, ..Input::NONE },
+        Input { up: true, right: true, ..Input::NONE },
+        Input { down: true, left: true, ..Input::NONE },
+        Input { down: true, right: true, ..Input::NONE },
+    ];
+    let mut checked = 0;
+    let mut cells = std::collections::BTreeSet::new();
+    for _ in 0..240 {
+        let input = ways[rng.index(ways.len())];
+        let steps = rng.range_i32(4, 60) as u32;
+        held(&mut world, input, steps);
+        let at = the_truck(&world).at;
+        cells.insert((at.0 / 8, at.1 / 8));
+        assert!(can_move(&world), "stuck at {at:?} facing {:?}", the_truck(&world).facing);
+        checked += 1;
+    }
+    assert_eq!(checked, 240);
+    let grass = cells.iter().filter(|&&(col, row)| world.map.kind(Cell::new(col as u32, row as u32)) == Some("grass")).count();
+    assert!(cells.len() > 40 && grass > 20, "it went somewhere: {} cells, {grass} of grass", cells.len());
+}
+
+#[test]
+fn a_tree_does_not_fall_on_the_truck() {
+    let mut world = world_at("ready_to_fell");
+    let ghost = felling::ghost(&world).expect("a tree in reach");
+    assert_eq!(ghost.blocked, None);
+    // The truck stands across the fall, on one of its cells.
+    let places: Vec<((i32, i32), Facing)> = (ghost.cells.iter().rev())
+        .flat_map(|&cell| Facing::ALL.map(|facing| (middle(&world, cell), facing)))
+        .filter(|&(at, facing)| !footprint(at, facing).overlaps(world.player.body.rect()))
+        .collect();
+    place_first(&mut world, &places);
+    let ghost = felling::ghost(&world).expect("a tree in reach");
+    assert!(matches!(ghost.blocked, Some(Blocker::Truck { .. })), "{:?}", ghost.blocked);
+}
+
+#[test]
+fn no_sapling_goes_under_the_truck_or_beside_it() {
+    let mut world = world_at("planting");
+    let ahead = planting::ahead(&world.player, &world.map).expect("a cell ahead");
+    assert_eq!(planting::refusal(&world, ahead), None);
+    // The truck half a cell beyond the cell ahead, out of the logger's reach.
+    let cell = world.map.cell_rect(ahead);
+    let x = cell.center().x as i32;
+    let top = cell.y as i32 - 4;
+    place_first(
+        &mut world,
+        &[
+            ((x, top - ALONG.1 / 2), Facing::Up),
+            ((x, top - ACROSS.1 / 2), Facing::Right),
+            ((x - 8, top - ACROSS.1 / 2), Facing::Right),
+            ((x + 8, top - ACROSS.1 / 2), Facing::Right),
+        ],
+    );
+    assert!(!truck::at_hand(&world));
+    assert_eq!(planting::refusal(&world, ahead), Some(Refusal::Truck));
+    assert_eq!(bar(&world), "truck in the way");
+}
+
+#[test]
+fn carrying_a_piece_a_at_the_truck_loads_it_until_the_bed_is_full() {
+    let mut world = world_at("carrying");
+    world.bought.push(Item::Truck);
+    truck::arrive(&mut world);
+    below_the_truck(&mut world);
+    let piece = world.carry.clone().expect("carrying");
+    // Put down, it would lie on the truck: only loading is offered.
+    let spot = logger::haul::put_spot(&world).expect("a spot");
+    assert!(matches!(logger::haul::put_blocker(&world, &spot), Some(Blocker::Truck { .. })));
+    assert_eq!(bar(&world), "Z load truck 0/6");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::TruckLoaded { piece: piece.id, load: 1 }]);
+    assert!(world.carry.is_none());
+    assert_eq!(the_truck(&world).load, std::slice::from_ref(&piece));
+    // Drawn on the bed.
+    index_of(&draw_list(&world), TRUCK_LOAD_TAG, piece.id);
+    // A full bed refuses the next.
+    let more: Vec<Piece> = (0..5).map(|k| Piece { id: 1000 + k, ..piece.clone() }).collect();
+    world.truck.as_mut().unwrap().load.extend(more);
+    world.carry = Some(Piece { id: 2000, ..piece.clone() });
+    assert_eq!(bar(&world), "truck full 6/6");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::TruckFull { piece: 2000 }]);
+    assert_eq!(logger::sound::of(&events[0]), Some("refused"));
+    assert!(world.carry.is_some());
+}
+
+#[test]
+fn driven_into_the_drop_zone_a_unloads_the_bed_into_stock() {
+    let mut world = world_at("truck_loaded");
+    let load: Vec<u32> = the_truck(&world).load.iter().map(|piece| piece.id).collect();
+    assert_eq!(load.len(), 4);
+    assert_eq!(bar(&world), "X get out  load 4/6");
+    // Back west along the yard until the logger in it is in the zone.
+    let zone = warehouse::drop_zone(&world.map, world.warehouse);
+    for _ in 0..60 {
+        if warehouse::in_zone(&world) {
+            break;
+        }
+        held(&mut world, LEFT, 1);
+    }
+    assert!(warehouse::in_zone(&world), "the truck at {:?}, the zone {zone:?}", the_truck(&world).at);
+    held(&mut world, Input::NONE, 1);
+    assert_eq!(bar(&world), "Z unload 4  X get out");
+    // The stock has room for two of them: those go, the rest stay on.
+    let filler = world.truck.as_ref().unwrap().load[0].clone();
+    world.stock = (0..10).map(|k| Piece { id: 3000 + k, ..filler.clone() }).collect();
+    assert_eq!(bar(&world), "Z unload 2  X get out");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Unloaded { pieces: 2, stock: 12 }]);
+    assert_eq!(logger::sound::of(&events[0]), Some("stack"));
+    let stocked: Vec<u32> = world.stock[10..].iter().map(|piece| piece.id).collect();
+    assert_eq!(stocked, load[..2]);
+    assert_eq!(the_truck(&world).load.len(), 2);
+    // Full, the stock refuses.
+    assert_eq!(bar(&world), "stock full 12/12  X get out");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::StockFull { piece: load[2] }]);
+    // Room again, the rest go.
+    world.stock.truncate(8);
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Unloaded { pieces: 2, stock: 10 }]);
+    assert!(the_truck(&world).load.is_empty());
+}
+
+#[test]
+fn with_no_room_beside_it_the_logger_stays_in() {
+    let mut world = world_at("truck_owned");
+    let grass = open_grass(&world, 24);
+    place(&mut world, grass, Facing::Right, true);
+    // Water all round the truck's footprint, a cell out.
+    let rect = the_truck(&world).rect();
+    let round = Rect::new(rect.x - 8.0, rect.y - 8.0, rect.w + 16.0, rect.h + 16.0);
+    let cells: Vec<Cell> = world.map.cells_in(round).into_iter().map(|(cell, _)| cell).collect();
+    for cell in cells {
+        if !world.map.cell_rect(cell).overlaps(rect) && !world.map.is_solid(cell) {
+            world.map.set(cell, "water");
+        }
+    }
+    assert_eq!(truck::exit_spot(&world), None);
+    assert_eq!(bar(&world), "no room to get out");
+    let events = common::no_calls(press(&mut world, B));
+    assert_eq!(events, [Event::GetOutRefused]);
+    assert_eq!(logger::sound::of(&events[0]), Some("refused"));
+    assert!(truck::driving(&world));
+}
+
+#[test]
+fn the_closed_track_keeps_the_truck_off_and_the_train_waits_for_it_on_the_rails() {
+    // Four cells west of the rails on the road, a train due in a second.
+    let mut world = world_at("train_due");
+    let feet = world.player.feet();
+    place(&mut world, (feet.x as i32, feet.y as i32 - 4), Facing::Right, true);
+    held(&mut world, Input::NONE, 61);
+    assert!(world.rail.closed());
+    held(&mut world, RIGHT, 40);
+    let track = logger::rail::track(&world.map);
+    assert!(!the_truck(&world).rect().overlaps(track), "the truck is on the closed track");
+    assert!(world.rail.held_back);
+    assert!(bar(&world).ends_with("train passing"), "{}", bar(&world));
+
+    // Parked on the rails at the crossing, the train stops short and waits.
+    let mut world = world_at("on_track");
+    let feet = world.player.feet();
+    place(&mut world, (feet.x as i32, feet.y as i32 - 4), Facing::Up, false);
+    let crossing = logger::scenarios::crossing(&world);
+    world.player = logger::Player::on_cell(&world.map, Cell::new(crossing.col - 4, crossing.row));
+    let events = held(&mut world, Input::NONE, 60 * 12);
+    assert!(events.iter().any(|event| matches!(event, Event::TrainHeld { .. })));
+    let train = world.rail.train.as_ref().expect("the train waits");
+    assert!(train.held);
+}
+
+#[test]
+fn a_save_keeps_the_pieces_on_the_bed_and_the_truck_wakes_in_the_yard() {
+    let mut world = world_at("truck_loaded");
+    held(&mut world, RIGHT, 10);
+    let load = the_truck(&world).load.clone();
+    let kept = logger::save::kept(&world);
+    assert_eq!(kept.truck, load);
+    let loaded = logger::save::load(1, tuning("clearing"), &Save::of(&kept)).expect("the save loads");
+    let truck = the_truck(&loaded);
+    assert_eq!(truck.load, load);
+    assert!(!truck.driven);
+    let spawn = loaded.map.spawns_of(truck::SPAWN).next().unwrap();
+    assert_eq!(truck.at, middle(&loaded, spawn));
+    loaded.check_invariants().unwrap();
+}
+
+#[test]
+fn the_truck_is_drawn_among_the_figures_with_its_shadow_under_them() {
+    let world = world_at("truck_loaded");
+    let list = draw_list(&world);
+    let shadow = index_of(&list, TRUCK_SHADOW_TAG, 0);
+    let body = index_of(&list, TRUCK_TAG, 0);
+    let warehouse = index_of(&list, logger::WAREHOUSE_TAG, 0);
+    assert!(shadow < warehouse, "the shadow is with the others, under every figure");
+    assert!(body > warehouse, "the truck, lower on the screen, is drawn over the warehouse");
+    for piece in &the_truck(&world).load {
+        assert!(index_of(&list, TRUCK_LOAD_TAG, piece.id) > body);
+    }
+}

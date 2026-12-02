@@ -248,7 +248,9 @@ pub fn offer(world: &World) -> Option<Offer> {
         && world.press.is_none()
         && world.player.chop.is_none()
         && felling::target(&world.player, &world.map, &world.trees).is_none()
-        && haul::piece_at_hand(world).is_none();
+        && haul::piece_at_hand(world).is_none()
+        && !crate::truck::driving(world)
+        && !crate::truck::can_board(world);
     if !idle {
         return None;
     }

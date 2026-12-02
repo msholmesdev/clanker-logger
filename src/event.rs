@@ -60,6 +60,18 @@ pub enum Event {
     LeadDropped,
     /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
     Loaded { trunk: u32, kg: u32 },
+    /// The logger got into the truck (D39).
+    Boarded,
+    /// The logger got out of the truck.
+    GotOut,
+    /// There is no room beside the truck to get out, and the logger stays in.
+    GetOutRefused,
+    /// Piece `piece` went onto the truck's bed, which now holds `load`.
+    TruckLoaded { piece: u32, load: u32 },
+    /// The truck's bed is full, and piece `piece` stays carried.
+    TruckFull { piece: u32 },
+    /// `pieces` went from the truck's bed into stock, which now holds `stock`.
+    Unloaded { pieces: u32, stock: u32 },
     /// A train running `heading` is due: the signals flash and the track closes,
     /// and the bell rings at the crossing, at `x`, `y` (D38).
     TrainDue { heading: Facing, x: f32, y: f32 },

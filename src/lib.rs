@@ -1,17 +1,18 @@
 //! The game: a logger in a clearing of pine woods, with the warehouse, a pond and
-//! the rail line (M1 to M10 of `docs/plan.md`). The logger walks, standing trees
+//! the rail line (M1 to M11b of `docs/plan.md`). The logger walks, standing trees
 //! and buildings stop them, and the camera follows. Facing a tree they chop it
 //! down with the axe, or the chainsaw once bought, the way they face, onto the cells a ghost shows; at a
 //! trunk lying down they buck it into pieces at a mark they slide along it; and
 //! they carry the pieces one at a time to the warehouse's stock. There, a menu
 //! fills orders from the stock for money, sells the rest as scrap, and has a
 //! shop. The shop's bow saw and chainsaw cut faster, the shop's cow, led, follows their trail with a sled that takes a
-//! whole trunk, and its saplings, planted, grow each morning into pines. Deer,
+//! whole trunk, its truck, driven, takes several pieces home fast on the yard and
+//! the tracks and slowly over grass, and its saplings, planted, grow each morning into pines. Deer,
 //! rabbits, foxes and birds wander the grass and keep away from the logger.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `shop`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -40,6 +41,7 @@ pub mod smoke;
 pub mod sound;
 pub mod tools;
 pub mod trees;
+pub mod truck;
 pub mod warehouse;
 pub mod wood;
 
@@ -63,6 +65,7 @@ pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
 pub use tools::{Tool, ToolsTuning};
 pub use trees::{Look, Species, Stump, Tree};
+pub use truck::{Truck, TruckTuning};
 pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
 pub use wood::{Piece, Trunk};
 
@@ -89,6 +92,7 @@ pub struct Tuning {
     pub orders: OrdersTuning,
     pub shop: ShopTuning,
     pub cow: CowTuning,
+    pub truck: TruckTuning,
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
@@ -149,6 +153,8 @@ pub struct World {
     pub menu: Option<Menu>,
     /// The cow and its sled, once bought.
     pub cow: Option<Cow>,
+    /// The small truck, once bought (D39).
+    pub truck: Option<Truck>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -215,6 +221,10 @@ impl Game for World {
         AssetFile {
             name: "train.sprites",
             bytes: include_bytes!("../assets/train.sprites"),
+        },
+        AssetFile {
+            name: "truck.sprites",
+            bytes: include_bytes!("../assets/truck.sprites"),
         },
         AssetFile {
             name: "animals.sprites",
@@ -320,6 +330,7 @@ impl Game for World {
             bought: Vec::new(),
             menu: None,
             cow: None,
+            truck: None,
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -329,6 +340,7 @@ impl Game for World {
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
         cow::arrive(&mut world);
+        truck::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), &world.map);
         animals::populate(&mut world);
@@ -350,17 +362,23 @@ impl Game for World {
             true
         } else if self.cut.is_some() {
             bucking::step(self, input, events)
+        } else if truck::driving(self) {
+            truck::drive(self, input, events);
+            true
         } else if self.carry.is_some() {
             haul::step_loaded(self, input, events);
             false
         } else {
             felling::step(self, input, events)
                 || haul::step(self, input, events)
+                || truck::press(self, input, events)
                 || cow::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
-        self.rail.held_back = false;
+        if !truck::driving(self) {
+            self.rail.held_back = false;
+        }
         if !busy {
             let heavy = haul::heavy(self);
             let (before, fences) = (self.player.body, rail::fences(self));
@@ -401,6 +419,7 @@ impl Game for World {
         shop::check(self)?;
         menu::check(self)?;
         cow::check(self)?;
+        truck::check(self)?;
         rail::check(self)?;
         clock::check(self)?;
         animals::check(self)?;

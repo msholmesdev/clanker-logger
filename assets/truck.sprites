@@ -1,0 +1,75 @@
+# The small truck (D39): a red pickup with a wooden bed, lit from the top left
+# as every figure is. Its footprint is the game's (`truck::ACROSS`, `ALONG`),
+# its middle each sprite's origin; the pieces on its bed are drawn over it, and
+# its shadow is its own sprite drawn darker.
+
+# From the side, facing right, 28 by 13: the bed, 4 m long, then the cab and
+# the hood. The game flips it to face left.
+sprite truck_side
+origin 14 9
+shade topleft
+outline ramp k
+................vvvvvv......
+................vtttttv.....
+................vtttttvv....
+................vtttttvvv...
+iiiiiiiiiiiiiiiivvvvvvvvvvv.
+ihhhhhhhhhhhhhhivvvvvvvvvvvv
+ihhhhhhhhhhhhhhivvvvvvvvvvvE
+iiiiiiiiiiiiiiiivvvvvvvvvvvv
+pppppppppppppppppppppppppppp
+..kkk..............kkk......
+.kkpkk............kkpkk.....
+.kkkkk............kkkkk.....
+..kkk..............kkk......
+
+# From the front, facing down, 14 by 19: the bed behind the cab, then the
+# windshield, the hood, the headlights and the wheels.
+sprite truck_front
+origin 7 12
+shade topleft
+outline ramp k
+.iiiiiiiiiiii.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.iiiiiiiiiiii.
+..vvvvvvvvvv..
+..vvvvvvvvvv..
+.vttttttttttv.
+.vttttttttttv.
+.vttttttttttv.
+.vvvvvvvvvvvv.
+.vvvvvvvvvvvv.
+.vvvvvvvvvvvv.
+.EEvvppppvvEE.
+.pppppppppppp.
+kk..........kk
+kk..........kk
+kk..........kk
+
+# From behind, facing up, 14 by 18: the cab's back window, the bed, the
+# tailgate and its lights.
+sprite truck_back
+origin 7 12
+shade topleft
+outline ramp k
+..vvvvvvvvvv..
+..vvvvvvvvvv..
+.vttttttttttv.
+.vvvvvvvvvvvv.
+.iiiiiiiiiiii.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.iiiiiiiiiiii.
+.ijjjjjjjjjji.
+.iiiiiiiiiiii.
+.xppppppppppx.
+kk..........kk
+kk..........kk

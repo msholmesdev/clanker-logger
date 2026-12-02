@@ -3,12 +3,14 @@
 //! the day, the money, the stock, the board, what was bought, the saplings in
 //! hand, the woods as they were left (the map's pines felled, the pines grown
 //! from saplings, the stumps, the saplings growing, and the trunks and pieces
-//! lying on the ground), the log on the cow's sled, and where ids go on.
+//! lying on the ground), the log on the cow's sled, the pieces on the truck's
+//! bed, and where ids go on.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
-//! as a new game does: the logger in front of the warehouse's door, the cow, if
-//! bought, standing in the yard, and the line with its first train due.
+//! as a new game does: the logger in front of the warehouse's door, the cow and
+//! the truck, if bought, standing in the yard, and the line with its first train
+//! due.
 
 use std::collections::BTreeSet;
 
@@ -17,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::planting::SAPLING_KIND;
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
-use crate::{Event, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow};
+use crate::{Event, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
 
 /// What a save means. A change to what a field means bumps it, and `load`
 /// converts from the old.
@@ -53,6 +55,8 @@ pub struct Kept {
     pub trunks: Vec<Trunk>,
     /// The log on the cow's sled.
     pub sled: Option<Piece>,
+    /// The pieces on the truck's bed (D39).
+    pub truck: Vec<Piece>,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -74,6 +78,7 @@ impl Default for Kept {
             planted: Vec::new(),
             trunks: Vec::new(),
             sled: None,
+            truck: Vec::new(),
             next_id: 0,
         }
     }
@@ -125,6 +130,7 @@ pub fn kept(world: &World) -> Kept {
         planted: world.planted.clone(),
         trunks: world.trunks.clone(),
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
+        truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         next_id: world.ids.count(),
     }
 }
@@ -186,6 +192,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     cow::arrive(&mut world);
     if let Some(cow) = &mut world.cow {
         cow.load = kept.sled;
+    }
+    world.truck = None;
+    truck::arrive(&mut world);
+    if let Some(truck) = &mut world.truck {
+        truck.load = kept.truck;
     }
     while world.ids.count() < kept.next_id {
         world.ids.next_id();

@@ -41,6 +41,12 @@ fn every_event() -> Vec<Event> {
         Event::LeadTaken { moo: 3 },
         Event::LeadDropped,
         Event::Loaded { trunk: 3, kg: 160 },
+        Event::Boarded,
+        Event::GotOut,
+        Event::GetOutRefused,
+        Event::TruckLoaded { piece: 2, load: 1 },
+        Event::TruckFull { piece: 2 },
+        Event::Unloaded { pieces: 4, stock: 4 },
         Event::TrainDue { heading: Facing::Down, x: 620.0, y: 380.0 },
         Event::Bell { x: 620.0, y: 380.0 },
         Event::TrainHeld { x: 620.0, y: 300.0 },
@@ -92,6 +98,8 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "order_refused",
         "purchase_refused",
         "plant_refused",
+        "truck_full",
+        "get_out_refused",
     ];
     let events = every_event();
     for event in &events {

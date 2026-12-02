@@ -43,7 +43,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 ## Wood
 
-- Species get better farther from home. First pass: pine at the homestead, oak in the near woods, maple across the river, cedar on the far ridge. *Proposed* (D15)
+- Species get better farther from home. *Proposed* (D15). Pine at the homestead, oak in the near woods and, older and longer, in the hills, maple across the river, cedar on the far ridge. **Decided** (D40)
 - A felled trunk has a species and a length in meters, about 6 to 14 m by species and age. *Proposed*. A meter is 4 px, and a pine is 8 to 11 m by a hash of the tree. **Decided** (D19)
 - **Bucking** cuts a trunk into pieces at points you choose. A piece is an item with a species and a length. An 11 m trunk and an order for 3 m pieces give 3 + 3 + 3 and a 2 m offcut, which is scrap. Cutting to order is a small puzzle, not a chore. **Decided** (D16)
 - Bucking controls: standing on or facing a trunk, with no tree in reach, `a` opens cut mode. The mark starts at the half meter nearest the logger, and the arrows along the trunk (left and right for one lying east to west, up and down for one lying north to south) slide it in 0.5 m steps, past cuts already made; held, they repeat. A cut takes a few swings of the axe, 3 with the axe, and holding `a` keeps swinging. `b` leaves. While the mark is out, the lengths the cut would make show beside it as text, and ticks mark each meter from the cut or end before it; the lengths the orders on the board ask for join them as yellow ticks, measured from the same cut or end. **Decided** (D22)
@@ -62,7 +62,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **Cow and sled.** **Decided**: the cow pulls a full log. **Decided** (D27): you lead it. Bought, it stands in the yard; `a` at it takes its lead, and it follows the exact trail you walked, the sled behind it, colliding with nothing, so it goes through the dense woods and you walk through it. `b`, with empty hands and an empty sled, lets go, and it stands where it is. Leading it you still chop, cut and carry.
 - **The sled** takes what you cannot lift, one log at a time: leading the cow, holding `a` at a piece over your limit puts it on the sled, a whole trunk too. With an empty sled you walk at full speed; with a log on it, at half speed, as with a heavy piece in your arms. `b` puts the log down in front of you, where the ghost shows, anywhere, the yard included, to be bucked there, and `a` in the drop zone puts it into stock whole. **Decided** (D27). The cow keeps 16 px of trail behind you and the sled 14 behind it. *Chosen for M6*
 - *Proposed* (D12): the cow takes the ford, when the river is built (M12), and needs no feeding.
-- **Small truck.** **Decided**. *Proposed*: fast, carries several pieces, needs a road or open ground and cannot take the ford. How logs get onto it is *Open*.
+- **Small truck.** **Decided**. **Decided** (D39): it carries bucked pieces only, several at a time, loaded by hand as you carry them; whole logs stay the cow's. Something that lifts logs onto it may come late in the game. It is fast on a road and slow off it, but goes anywhere open, never only on roads, and it cannot take the ford. It must never get stuck among trees; how is *Open* (question 9). *Built for the designer to judge* (D41): its box is long the way it faces and turns only where it fits, so it can always go back the way it came; 120 px/s off grass, 30 on it; a bed of 6; $800.
 - **The passing train.** **Decided** (D28): the line that crosses the homestead carries a train every 3 minutes, the first 30 s after the start, north and south by turns, to look at only. Bells ring at the crossing a few seconds before it comes, and from then until it has passed no one steps onto the track; the train stops short of anyone, the cow or the sled already on it and waits until they are clear. It trails smoke that drifts west over the woods, seen from the yard. With days (D29) it passes at the same five times each day.
 - **Rail station.** **Decided**: a late purchase far from the warehouse that ships wood back. *Proposed*: it moves logs only, never you. A train comes on a schedule, you load a flatcar before it arrives, and the load turns up in stock while you drive back. (D7)
 - Anything towed, a sled or a trailer, follows the path its puller took and has no collision of its own, so it cannot snag. **Decided** (D2, D27)
@@ -98,16 +98,22 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 
 **Decided**: one premade map, with the difficulty placed by hand (D4). The bridge is in a fixed place, broken down, and you pay to repair it (D6). A railroad already crosses your land (D7).
 
-*Proposed* layout, from home outward:
+**Decided** (D39): the map grows past the homestead's 100×70 cells before the truck is built, so a truck has somewhere to go: the woods beyond the clearing, a road, and the ground the truck is for.
 
-| Zone | Wood | Reached by | In it |
-|---|---|---|---|
-| Homestead clearing | pine | on foot | the warehouse; the rail line crosses east of it, its train's smoke in view from the start (D28) |
-| Near woods | oak | on foot; the cow in the dense parts | |
-| River | | the ford on foot or with the cow; the bridge once repaired | ford, broken bridge |
-| Far bank and hills | maple | the cow; the truck once the bridge is fixed, on the logging road | logging road |
-| Far ridge | cedar | the truck | the station site, a cabin site, the rail line again |
+**Decided** (D40): the layout. The map is about 300×220 cells, 7.5 screens across and about 10 down. The homestead stays as it is, the map's top-left corner, and the way out is a horseshoe: east along the road, south over the river, and west again to the rail line. The hills are on the home side of the river, so the truck has them before the bridge.
 
+| Zone | Where | Wood | Reached by | In it |
+|---|---|---|---|---|
+| Homestead and its woods | the west, north of the river | pine | on foot | the warehouse, the pond, the south woods; the rail line crosses east of the yard, its train's smoke in view from the start (D28) |
+| Near woods | east of the rail line, north of the river | young oak, dense | on foot; the cow | the road east through it, and the old foot trail to the ford |
+| Hills | the north-east | old oak, longer trunks, in open stands | the truck, on the hill road | the fork, the hill road's loop, three landings to park, load and turn in |
+| River | the whole width, south of all three | | the ford on foot or with the cow; the bridge once repaired | the ford, the broken bridge 30 cells upstream of it, the rail line's trestle |
+| Far bank | the south-east | maple | the cow, by the ford; the truck once the bridge is fixed | the logging road, a cabin site |
+| Far ridge | the south-west, over the river from the south woods | cedar | the truck, by the logging road | the station site on the rail line |
+
+- The rail line is one straight line, the map's whole height. It crosses the river on a trestle, which no one walks: it is solid, as water is. The station site is on the same line far south, so the train that takes a load passes the homestead's crossing. **Decided** (D40)
+- The far ridge is seen early, over the river from the south woods, and reached only round the horseshoe. **Decided** (D40)
+- The hills' trees stand in clumps with wide lanes, and the hill road is a loop, so the layout does part of keeping the truck from getting stuck (question 9). **Decided** (D40)
 - The ford is there from the start, so you see the far bank's timber before you can haul much of it. Repairing the bridge buys throughput, not access. *Proposed* (D6)
 - A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
 - Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. **Decided** (D31)
@@ -173,11 +179,12 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 
 ## Open questions
 
-1. How do logs get onto the truck? A loader attachment, a crane at the landing, or does the truck carry only bucked pieces while the cow drags whole logs?
+1. Answered (D39): the truck carries bucked pieces only, and the cow drags whole logs; a log lifter may come late.
 2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber.
 3. Does the tractor also buck, or do you still cut to length by hand after it fells?
 4. Answered (D27): you lead the cow on foot, and it follows your trail.
-5. Map size: how many screens across. (A meter of trunk is 4 px: D19.)
+5. Answered (D40): the map is about 300×220 cells, 7.5 screens across and about 10 down. (A meter of trunk is 4 px: D19.)
 6. Answered (D31): a tree's grid cell is 16 px, two map cells, as M1 built it, and planting (M9) is built on it.
 7. Answered (D30): sound effects for what happens; music is still open.
 8. Answered (D28): bells, then the track is closed, and the train waits for anyone already on it.
+9. How is the truck kept from getting stuck among trees off the road? Candidates are in D39. Built, for the designer to judge (D41): a box long the way it faces, turned only where it fits, so it can always go back the way it came.

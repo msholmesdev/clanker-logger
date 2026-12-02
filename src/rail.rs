@@ -180,7 +180,8 @@ pub fn parts(train: &Train, map: &Map, tuning: &RailTuning) -> Vec<(Rect, &'stat
 }
 
 /// What is on the track: the logger's feet's box, and the cow's and the sled's,
-/// each the box the logger's feet had at its point of the trail. The logger
+/// each the box the logger's feet had at its point of the trail, and the
+/// truck's footprint (D39). The logger
 /// never steps into the train, and the train stops `stop_gap` short of all
 /// three, so the cow and sled, coming along a trail whose bends between them
 /// reach at most half their gap toward it, never run into it either.
@@ -190,6 +191,9 @@ pub fn on_track(world: &World) -> Vec<Rect> {
     if let Some(cow) = &world.cow {
         boxes.push(cow::body_at(cow.at()));
         boxes.push(cow.sled_rect(&world.tuning.cow));
+    }
+    if let Some(truck) = &world.truck {
+        boxes.push(truck.rect());
     }
     boxes.retain(|rect| rect.overlaps(track));
     boxes

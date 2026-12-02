@@ -230,6 +230,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
             format!("{:<2}{:<22}{}", "", "Bow saw", "$300"),
+            format!("{:<2}{:<22}{}", "", "Small truck", "$800"),
         ]
     );
     assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));

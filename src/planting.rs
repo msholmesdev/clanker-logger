@@ -63,6 +63,8 @@ pub enum Refusal {
     Trunk { trunk: u32 },
     /// The cow, its sled or its trail is on it.
     Cow,
+    /// The truck stands on it or beside it (D39).
+    Truck,
 }
 
 /// The cell ahead and, if it takes no sapling, why.
@@ -128,6 +130,9 @@ pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     if cow::on_cell(world, cell) {
         return Some(Refusal::Cow);
     }
+    if crate::truck::near_cell(world, cell) {
+        return Some(Refusal::Truck);
+    }
     None
 }
 
@@ -143,6 +148,8 @@ pub fn offered(world: &World) -> bool {
         && world.player.chop.is_none()
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && haul::piece_at_hand(world).is_none()
+        && !crate::truck::driving(world)
+        && !crate::truck::can_board(world)
         && cow::offer(world).is_none()
         && !menu::can_open(world)
 }

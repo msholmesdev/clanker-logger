@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
-    haul, map_rect, planting, rail, warehouse, wood,
+    haul, map_rect, planting, rail, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 27] = [
+pub const STARTS: [&str; 30] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -38,6 +38,9 @@ pub const STARTS: [&str; 27] = [
     "sawing",
     "chainsaw",
     "wildlife",
+    "truck_owned",
+    "driving",
+    "truck_loaded",
 ];
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
@@ -279,6 +282,28 @@ pub fn build(world: &mut World, name: &str) {
                     animal.doing = animals::Doing::Idle { left: 3600 };
                     animal.facing_left = offset.x > 0.0;
                 }
+            }
+        }
+        // The clearing with the truck bought: it stands in the yard right of
+        // the door, facing east, empty (D39).
+        "truck_owned" => {
+            world.bought.push(Item::Truck);
+            truck::arrive(world);
+        }
+        // That, the logger in it.
+        "driving" => {
+            build(world, "truck_owned");
+            truck::board(world, &mut Vec::new());
+        }
+        // That, with the pieces of `pieces` on the bed, 2, 3, 3 and 3 m, and
+        // no money.
+        "truck_loaded" => {
+            build(world, "pieces");
+            let pieces: Vec<Piece> = world.trunks.drain(..).map(|trunk| Piece::of(&trunk)).collect();
+            world.player = Player::on_cell(&world.map, (world.map.spawns_of("start").next()).expect("a start"));
+            build(world, "driving");
+            if let Some(truck) = world.truck.as_mut() {
+                truck.load = pieces;
             }
         }
         other => panic!(

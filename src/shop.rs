@@ -1,6 +1,7 @@
 //! The shop (D5, D26): what the warehouse sells with the money orders and
 //! scrap bring. The cow and its sled, a bigger warehouse, which adds to the
-//! stock's capacity, and the bow saw and the chainsaw (D34) are each bought
+//! stock's capacity, the bow saw and the chainsaw (D34) and the small truck
+//! (D39) are each bought
 //! once; saplings, by the bundle, as often as there is money (D31). A purchase
 //! without the money is refused. The chainsaw is on sale only once the bow saw
 //! is owned: till then the shop does not list it.
@@ -23,15 +24,18 @@ pub enum Item {
     BowSaw,
     /// The chainsaw, which fells and cuts fastest (D34).
     Chainsaw,
+    /// The small truck, which takes several pieces home (D39).
+    Truck,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 5] = [
+    pub const ALL: [Item; 6] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
         Item::BowSaw,
+        Item::Truck,
         Item::Chainsaw,
     ];
 
@@ -43,6 +47,7 @@ impl Item {
             Item::Saplings => tuning.saplings_price,
             Item::BowSaw => tuning.bow_saw_price,
             Item::Chainsaw => tuning.chainsaw_price,
+            Item::Truck => tuning.truck_price,
         }
     }
 
@@ -54,6 +59,7 @@ impl Item {
             Item::Saplings => format!("{} pine saplings", tuning.saplings_bundle),
             Item::BowSaw => "Bow saw".to_string(),
             Item::Chainsaw => "Chainsaw".to_string(),
+            Item::Truck => "Small truck".to_string(),
         }
     }
 
@@ -77,6 +83,8 @@ pub struct ShopTuning {
     /// The price of the bow saw, and of the chainsaw (D34).
     pub bow_saw_price: u32,
     pub chainsaw_price: u32,
+    /// The price of the small truck (D39).
+    pub truck_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -118,6 +126,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         world.saplings += world.tuning.shop.saplings_bundle;
     }
     crate::cow::arrive(world);
+    crate::truck::arrive(world);
     events.push(Event::Bought {
         item,
         price,

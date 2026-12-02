@@ -70,11 +70,16 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Bucked { .. } => "split",
         Event::Lifted { .. } => "lift",
         Event::PutDown { .. } | Event::Loaded { .. } => "thud",
-        Event::Delivered { .. } => "stack",
+        Event::Delivered { .. } | Event::Unloaded { .. } => "stack",
+        Event::Boarded => "truck_start",
+        Event::GotOut => "door",
+        Event::TruckLoaded { .. } => "bed",
         Event::FellRefused { .. }
         | Event::LiftRefused { .. }
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }
+        | Event::TruckFull { .. }
+        | Event::GetOutRefused
         | Event::OrderRefused { .. }
         | Event::PurchaseRefused { .. } => "refused",
         Event::OrderFilled { .. } => "coin",

@@ -395,3 +395,61 @@ Turned down: elk bugles and stag roars for the deer, a coyote for the fox, wing 
 - **What this replaces:** D37 heard a call only from an animal within 48 px of the view (`heard`), because every sound was as loud anywhere. Now an animal calls only within the game's hearing, and the engine makes it quieter with distance; `heard` is gone. The bell and the whistle, as loud across the map as at the crossing since D30, now fade with distance: from the yard's door the bell is quiet and to the right, and from far in the west woods it is not heard. The closed track keeps the logger safe, so a bell not heard costs nothing (pillar 2).
 
 Chosen while building it, not asked: what is placed, the ear, and the owl's distance. The engine's default `HEARING` is kept.
+
+## D39. The truck takes pieces, crawls off the road, and the map grows first
+
+**Decided** (2026-12-02, before M11), the designer's answers to the truck's questions. It answers Open question 1 and settles the truck's Proposed line in design.md.
+
+- **Loading.** "pieces only, we could maybe late game add something that lifts logs. leave full logs for cow for now". The truck carries bucked pieces, several at a time, put on it by hand as you carry them; a whole log is the cow's and sled's. A log lifter is a late purchase to think about, not planned.
+- **Where it drives.** The Proposed line (fast, several pieces, a road or open ground, no ford) is taken, but "lets just make it slow on offroad not unable": fast on a road, slow off it, never kept to roads. It cannot take the ford. So the cow keeps the dense woods and the ford (D12), and the truck the long trips on roads.
+- **Never stuck.** "we do need to be careful about it not getting \"stuck\" in trees". Driving off road through the woods must never leave the truck where it cannot get out (pillar 2). How is Open question 9. Candidates, for the session that builds the truck:
+  - It turns in place and its box is the same either way it faces (a square of one or two cells), so it can always leave the way it came in.
+  - It does not go between trees closer than it could turn in: a gap too narrow stops it, as a wall does, before it is in.
+  - Out of it, the logger can always walk home, so stuck costs a walk; this alone fights the player, and is a fallback, not the answer.
+  - Felling and planting already refuse what would land on or under the truck, as they do for the cow and sled (D17, D31), so nothing closes in on it while parked.
+- **The map grows first.** "growing map makes sense. just document it and i will have another session start it myself". A truck needs room to be worth buying, and the homestead's 100×70 cells give it none, so the map grows (the woods beyond the clearing, a road) as its own milestone before the truck. The layout in design.md is still Proposed; that session asks the designer to confirm it, and raises that the table puts the hills over the river while the progression gives them to the truck before the bridge.
+
+Turned down: a loader attachment and a crane at a landing, for now; a truck kept to roads and open ground.
+
+## D40. The wider map: home in the corner, a horseshoe out, the hills on the home side
+
+**Decided** (2026-12-02, before M11a), the designer's "Yes, record it" to the layout offered as a sketch. It settles the layout D39 left Proposed, the snag D39 names, and Open question 5.
+
+- **The snag.** The hills are on the home side of the river, and the far bank keeps maple. The hills hold old oak, the near woods' species with longer trunks, in open stands along a road, so the truck has its ground before the bridge, as the progression says. No fifth species: the palette is full.
+- **The size.** About 300×220 cells of 8: 7.5 screens across and about 10 down, 9 times the homestead's area.
+- **Home in the corner.** The homestead's 100×70 cells stay as they are, the map's top-left, and the map grows east and south. Every cell keeps its place, so the tests that walk from the start and the saves made before are untouched, and the map can grow south or east again later the same way. The world's edge is already 15 cells west of the yard.
+- **A horseshoe out.** East along the road over the crossing, south over the river, then west again to the rail line. The zones, in cells:
+  - *Homestead and its pine*: the map's west, cols 0 to 100, down to the river: the clearing, and the south woods below the pond.
+  - *Near woods*, young oak, dense: cols 100 to 180, north of the river, both sides of the road. The cow's ground.
+  - *Hills*, old oak, open stands: cols 180 to 300, north of the river. The truck's ground.
+  - *The river*: the whole width, about rows 118 to 126, 6 to 8 cells wide, in from the east edge and out the west.
+  - *Far bank*, maple: south of the river, cols 130 to 300.
+  - *Far ridge*, cedar: south of the river, cols 0 to 130, both sides of the rail line.
+- **Roads.** The homestead's road east goes on to a fork near col 180, row 50. One branch is the hill road, a loop through the hills with three landings, small clearings to park, load and turn in. The other runs south to the broken bridge near col 182. Over the bridge the logging road goes south-west across the far bank to the station site, with a spur east to a cabin site. An old foot trail, too narrow for the truck, cuts from just east of the crossing through the near woods to the ford.
+- **The ford beside the bridge.** The ford is near col 150, about 30 cells downstream of the bridge, so one view holds both (D6).
+- **One rail line.** The line stays straight, the map's whole height, as the rail code has it. It crosses the river on a trestle, and the station site is on the same line far south, near row 180, on its east side, so the logging road reaches it without a second crossing to signal. The train that takes a load passes the homestead's crossing on its way.
+- **The trestle is not a way over.** It is solid to the logger, as water is. Open, it would be a way to the far bank 35 cells from the door, nearer than the ford.
+- **Far by road, near on the map.** The far ridge is straight over the river from the south woods, seen early (pillar 3), and reached only round the horseshoe.
+- **Never stuck, in the layout.** The hills' trees stand in clumps with wide lanes between, and the hill road is a loop, not dead ends. This is part of Open question 9's answer, not all of it.
+- **Distances** by path from the warehouse's door, on foot at 60 px/s: the crossing 55 cells, 7 s; the ford by the trail 135, 18 s; the fork 155, 21 s; the landings 200 to 280, 27 to 37 s; the bridge 230, 31 s; the station site 375, 50 s. A cow's round trip with a log is about 55 s to the ford and about 95 s to the hills. A truck at the train's 120 px/s would reach the landings in 13 to 19 s and the station site in 25; its speed is not set.
+
+The cells are the sketch's and first guesses: the session that draws the map moves them as the ground asks, and keeps the order of the zones, the horseshoe and the corner.
+
+Proposed with it and taken with the layout, for M11a: the whole frame is laid at once, the river as plain solid water and its far side as woods to be redone, so the train's timing and the cost of the size are met once, and M12 adds the ford, the bridge and the far side's detail. Each zone's trees get their own letter in the map, all pines until their species is built; no milestone builds oak yet.
+
+Turned down: home in the middle of the map, which moves every cell and halves the reach; a line of zones east with a second rail line at its end, which the rail code does not have; the hills over the river with the bridge bought before the truck, which makes the two one purchase; a fifth species for the hills; a trestle the logger walks.
+
+## D41. The truck as built: a box long the way it faces, turned only where it fits
+
+**Built** (2026-12-02, M11b), at the designer's "start on truck (1 and 2)", on D39's answers, before the wider map (D40). It drives on the homestead as it is; the map session's roads and hills are where it is for.
+
+- **Never stuck (Open question 9), chosen while building it, for the designer to judge.** The truck's footprint is a box that depends only on the way it faces: 24×8 px facing along x, 12×14 along y, about one middle it turns on. It turns only where the turned box fits; a turn that does not is refused, and the arrow pressed along its own line still drives it. Driving the way it came keeps the box, so every place it drove through stays open behind it: nothing solid appears there but a sapling, and planting refuses a cell under the truck or next to it (`Refusal::Truck`). Felling and putting a piece down refuse to land on it, as for the cow. So it can always go back the way it came. A test drives it 240 legs of every arrow and diagonal from the yard into the grass and trees, and after each one some arrow moves it. What is left: a ring of saplings planted round a truck, a cell off, walls it in for the four mornings until they are pines to fell.
+- **Speeds.** 120 px/s off grass (the yard, the tracks, the gravel: the cell under its middle), the train's speed, 2 a step; 30 px/s on grass, the loaded walk's, 1 every other step. Both even beats (D21), and tuning (`[truck]`). D39's "slow on offroad" taken as slower than walking; 60 would be the walk's.
+- **Getting in and out.** With empty hands, `a` at the truck (its box under the logger's feet or in reach) gets in; the logger sits at its middle and is not drawn, the camera following the truck. `b` gets out below it, else above, left or right, the first spot free and off the closed track, facing back at it; with none, refused. Leading the cow, the logger does not get in: the hint says to let go first.
+- **The bed.** Carrying a piece, `a` at the truck loads it, up to `capacity` (6); full, refused. Driven into the drop zone, `a` unloads the bed into stock, oldest first, as much as the stock holds, and the rest stays on. The pieces show on the bed: from the side, stacked logs; from the front or behind, their cut ends. Whole logs stay the sled's.
+- **The track and the train.** The closed track's gate holds the truck as it holds the logger, and the train stops short of a truck on the rails and waits.
+- **The shop.** "Small truck", $800, between the bow saw ($300) and the chainsaw ($1,200), as D14 puts it; always on sale. It arrives on the map's `T` spawn in the yard, right of the door, facing east.
+- **A save** keeps the pieces on its bed; a load stands it in the yard, as the cow.
+- **Sounds.** `truck_start` (the starter turning it over, then an idle) getting in, `door` getting out, `bed` a piece loaded (wood on boards over steel), `stack` unloading, `refused` for a full bed and no room to get out. Made by numbers and not yet heard. No sound while it drives.
+
+Turned down: a square box, which turns anywhere but is as wide as it is long and so either too big for the woods or smaller than the sprite both ways; a truck that never collides with trees, which would drive through them; a truck kept off grass among trees, which D39 turned down.

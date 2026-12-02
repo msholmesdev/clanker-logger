@@ -13,7 +13,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
-    trees, warehouse, wood,
+    trees, truck, warehouse, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -24,6 +24,7 @@ enum Thing {
     Sapling(usize),
     Tree(usize),
     Cow,
+    Truck,
     /// An animal on the ground: an index into the wildlife's animals.
     Animal(usize),
     Player,
@@ -65,9 +66,12 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     planting::draw_shadows(world, view, d);
     wood::draw_shadows(&world.trunks, &world.map, view, d);
     cow::draw_shadow(world, d);
+    truck::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
-    player::draw_shadow(&world.player, d);
+    if !truck::driving(world) {
+        player::draw_shadow(&world.player, d);
+    }
     wood::draw(&world.trunks, &world.map, view, d);
     warehouse::draw_pile(world, d);
     cow::draw_ground(world, d);
@@ -105,7 +109,12 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     for (foot, index) in animals::standing(world, view) {
         things.push((foot, Thing::Animal(index)));
     }
-    things.push((world.player.feet().y as i32, Thing::Player));
+    if let Some(truck) = &world.truck {
+        things.push((truck::foot(truck), Thing::Truck));
+    }
+    if !truck::driving(world) {
+        things.push((world.player.feet().y as i32, Thing::Player));
+    }
     for (index, (foot, at, ..)) in rail::drawables(world).into_iter().enumerate() {
         let tall = (foot as f32 - at.y).max(0.0);
         if Rect::new(at.x - 10.0, foot as f32 - tall - 32.0, 30.0, tall + 36.0).overlaps(view) {
@@ -146,6 +155,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Sapling(index) => planting::draw(&world.planted[index], &world.map, d),
             Thing::Tree(index) => trees::draw(&world.trees[index], &world.map, d),
             Thing::Cow => cow::draw(world, d),
+            Thing::Truck => truck::draw(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Player => {
@@ -165,6 +175,7 @@ fn debug(world: &World, view: Rect, d: &mut DrawList) {
     felling::draw_debug(&world.player, d);
     trees::draw_debug(&world.trees, &world.map, view, d);
     cow::draw_debug(world, d);
+    truck::draw_debug(world, d);
     animals::draw_debug(world, d);
     rail::draw_debug(world, d);
 }

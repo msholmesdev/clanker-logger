@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Tab, World, bucking, cow, felling, haul, warehouse};
+use crate::{Tab, World, bucking, cow, felling, haul, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -104,10 +104,32 @@ fn keys(world: &World) -> Vec<Hint> {
         hints.push(key("X", "done"));
         return hints;
     }
+    if let Some(truck) = truck::driven(world) {
+        let mut hints = Vec::new();
+        if warehouse::in_zone(world) && !truck.load.is_empty() {
+            hints.push(unload(world, truck.load.len()));
+        }
+        if truck::exit_spot(world).is_some() {
+            hints.push(key("X", "get out"));
+        } else {
+            hints.push(note("no room to get out"));
+        }
+        if !truck.load.is_empty() && !warehouse::in_zone(world) {
+            hints.push(note(&format!("load {}/{}", truck.load.len(), world.tuning.truck.capacity)));
+        }
+        return hints;
+    }
     if let Some(piece) = &world.carry {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
             hints.push(deliver(world));
+        } else if truck::can_load(world) {
+            let (load, capacity) = (world.truck.as_ref().map_or(0, |truck| truck.load.len()), world.tuning.truck.capacity);
+            hints.push(if truck::full(world) {
+                note(&format!("truck full {load}/{capacity}"))
+            } else {
+                key("Z", &format!("load truck {load}/{capacity}"))
+            });
         }
         let put = haul::put_spot(world).filter(|spot| haul::put_blocker(world, spot).is_none());
         if put.is_some() {
@@ -142,6 +164,11 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(note("too heavy to lift"));
         }
     }
+    if truck::can_board(world) {
+        hints.push(key("Z", "drive"));
+    } else if truck::held_by_lead(world) {
+        hints.push(note("let go of cow to drive"));
+    }
     match cow::offer(world) {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
         Some(cow::Offer::Deliver) => hints.push(deliver(world)),
@@ -158,6 +185,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Some(Refusal::TooClose { .. }) => note("too close to plant"),
             Some(Refusal::Trunk { .. }) => note("wood in the way"),
             Some(Refusal::Cow) => note("cow in the way"),
+            Some(Refusal::Truck) => note("truck in the way"),
         });
     }
     if let Some(log) = cow::led_load(world) {
@@ -181,6 +209,18 @@ fn deliver(world: &World) -> Hint {
         note(&format!("stock full {stock}/{capacity}"))
     } else {
         key("Z", &format!("deliver {stock}/{capacity}"))
+    }
+}
+
+/// The hint for `a` in the drop zone, driving with `count` pieces on the bed:
+/// what the stock takes of them, or that it is full.
+fn unload(world: &World, count: usize) -> Hint {
+    let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
+    let room = (capacity as usize).saturating_sub(stock);
+    if room == 0 {
+        note(&format!("stock full {stock}/{capacity}"))
+    } else {
+        key("Z", &format!("unload {}", count.min(room)))
     }
 }
 

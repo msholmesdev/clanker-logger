@@ -328,3 +328,73 @@ hz = 523.25
 attack = 0.01
 modes = [[1.0, 1.0, 0.1], [2.76, 0.2, 0.05]]
 notes = [[0.0, 523.25], [0.18, 783.99]]
+
+# The logger gets into the truck (D39): the starter turning the engine over a
+# few times, then it catching and settling into a low idle.
+[truck_start]
+energy = -26
+
+[[truck_start.layer]]
+kind = "thump"
+hz = [95, 70]
+decay = 0.04
+notes = [[0.0, 95, 0.6], [0.13, 95, 0.6], [0.25, 98, 0.7], [0.34, 105], [0.41, 110], [0.47, 112], [0.53, 112], [0.59, 110], [0.66, 108], [0.73, 106], [0.80, 105, 0.8], [0.87, 105, 0.6], [0.94, 105, 0.4]]
+
+[[truck_start.layer]]
+kind = "noise"
+filter = "low"
+hz = 260
+rise = 0.3
+hold = 0.3
+decay = 0.15
+seconds = 1.3
+level = 0.5
+
+[[truck_start.layer]]
+kind = "noise"
+filter = "band"
+hz = 1800
+q = 2.0
+decay = 0.12
+seconds = 0.3
+level = 0.15
+
+# The logger gets out of the truck: its door shut, a dull thump with a little
+# ring of sheet steel in it.
+[door]
+energy = -26
+
+[[door.layer]]
+kind = "thump"
+hz = [150, 80]
+decay = 0.05
+level = 0.5
+
+[[door.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+q = 1.2
+decay = 0.02
+level = 0.5
+
+[[door.layer]]
+kind = "modes"
+hz = 520
+modes = [[1.0, 0.4, 0.05], [2.31, 0.25, 0.03], [3.7, 0.1, 0.02]]
+level = 0.12
+
+# A piece goes onto the truck's bed: wood dropped on boards over steel.
+[bed]
+energy = -27
+vary = 1.0
+
+[[bed.layer]]
+preset = "thud"
+
+[[bed.layer]]
+kind = "modes"
+hz = 330
+at = 0.005
+modes = [[1.0, 0.5, 0.06], [2.7, 0.3, 0.04], [5.1, 0.12, 0.02]]
+level = 0.1

@@ -1,0 +1,471 @@
+//! The small truck (D39). Bought at the shop, it stands in the yard. With empty
+//! hands, `a` at it gets in; driving, the arrows drive it the way it faces, at
+//! `road_speed` on any ground but grass and `grass_speed` on grass, and `b`
+//! gets out beside it. It carries bucked pieces only, put on its bed by hand:
+//! carrying a piece, `a` at the truck loads it, up to `capacity`. Driven into
+//! the drop zone, `a` unloads the bed into stock, as much as the stock holds.
+//! Whole logs stay the cow's.
+//!
+//! It never gets stuck among trees. Its footprint is a box that depends only on
+//! the way it faces, long along it, about the middle it turns on, and it turns
+//! only where the turned box is free. Driving the way it came keeps the box, so
+//! every place it drove through stays open behind it: nothing solid ever
+//! appears where it is or was, but a sapling planted, and planting refuses the
+//! cells round the truck. So it can always go back the way it came.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::player::{self, BEAT_START, BODY_H, BODY_W, STEPS_PER_S};
+use crate::trees::GROUND_KIND;
+use crate::wood::{PX_PER_M, Piece};
+use crate::{Event, Facing, Item, World, felling, haul, map_rect, rail, shop, warehouse};
+
+/// The tags of the truck, its shadow and a piece on its bed, by the piece's id.
+pub const TRUCK_TAG: &str = "truck";
+pub const TRUCK_SHADOW_TAG: &str = "truck_shadow";
+pub const TRUCK_LOAD_TAG: &str = "truck_load";
+
+/// The map's spawn the truck arrives on, when bought.
+pub const SPAWN: &str = "truck";
+
+/// The footprint, in whole pixels, facing along x and along y. Each has a
+/// whole middle, which it turns on.
+pub const ACROSS: (i32, i32) = (24, 8);
+pub const ALONG: (i32, i32) = (12, 14);
+
+/// How far down and right of the truck its shadow, its own sprite drawn darker,
+/// falls (D20).
+pub const SHADOW: Vec2 = vec2(3.0, 2.0);
+
+/// The colors of a piece on the bed: the bark's light and dark, and the cut
+/// wood of its ends.
+const BARK_LIGHT: Color = Color::hex(0x85603f);
+const BARK_DARK: Color = Color::hex(0x36262a);
+const CUT_LIGHT: Color = Color::hex(0xa08257);
+const CUT_DARK: Color = Color::hex(0x7d6449);
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TruckTuning {
+    /// Pixels a second off grass: the yard, the tracks, the gravel. 120 is 2 a
+    /// step, the even beat (D21).
+    pub road_speed: f32,
+    /// Pixels a second on grass: 30 is 1 every other step.
+    pub grass_speed: f32,
+    /// Pieces the bed holds.
+    pub capacity: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Truck {
+    /// The middle of its footprint, which it turns on, in whole pixels.
+    pub at: (i32, i32),
+    /// The way it faces, and so drives.
+    pub facing: Facing,
+    /// The pieces on the bed, in the order they went on.
+    pub load: Vec<Piece>,
+    /// Whether the logger is in it, driving.
+    pub driven: bool,
+    /// How far toward the next pixel it has gone, in sixtieths of a pixel, as
+    /// the logger's walk keeps its beat.
+    pub beat: u32,
+}
+
+impl Truck {
+    /// The truck standing with its middle at `at`, facing right, empty.
+    pub fn standing_at(at: (i32, i32)) -> Truck {
+        Truck {
+            at,
+            facing: Facing::Right,
+            load: Vec::new(),
+            driven: false,
+            beat: BEAT_START,
+        }
+    }
+
+    /// Its footprint on the ground.
+    pub fn rect(&self) -> Rect {
+        footprint(self.at, self.facing)
+    }
+
+    /// The middle of its footprint.
+    pub fn middle(&self) -> Vec2 {
+        vec2(self.at.0 as f32, self.at.1 as f32)
+    }
+}
+
+/// The footprint of a truck with its middle at `at`, facing `facing`.
+pub fn footprint(at: (i32, i32), facing: Facing) -> Rect {
+    let (w, h) = if facing.is_across() { ACROSS } else { ALONG };
+    Rect::new((at.0 - w / 2) as f32, (at.1 - h / 2) as f32, w as f32, h as f32)
+}
+
+fn body_of(rect: Rect) -> Body {
+    Body::new(rect.x as i32, rect.y as i32, rect.w as i32, rect.h as i32)
+}
+
+/// Whether a footprint fits: on the map, on no solid cell.
+pub fn fits(map: &Map, rect: Rect) -> bool {
+    map_rect(map).contains_rect(rect) && !map.blocks(rect)
+}
+
+/// The truck, if the logger is driving it.
+pub fn driven(world: &World) -> Option<&Truck> {
+    world.truck.as_ref().filter(|truck| truck.driven)
+}
+
+/// Whether the logger is in the truck.
+pub fn driving(world: &World) -> bool {
+    driven(world).is_some()
+}
+
+/// Whether the truck stands within the logger's reach: its footprint under
+/// their feet or in front of them.
+pub fn at_hand(world: &World) -> bool {
+    let Some(truck) = &world.truck else { return false };
+    let rect = truck.rect();
+    !truck.driven && (rect.overlaps(world.player.body.rect()) || rect.overlaps(felling::reach(&world.player)))
+}
+
+/// Whether the logger stands still with nothing else to do with `a`: hands
+/// empty, no menu, cut or press open, no swing, no tree in reach and no piece
+/// at hand, which have the press first.
+fn idle(world: &World) -> bool {
+    world.menu.is_none()
+        && world.carry.is_none()
+        && world.cut.is_none()
+        && world.press.is_none()
+        && world.player.chop.is_none()
+        && !driving(world)
+        && felling::target(&world.player, &world.map, &world.trees).is_none()
+        && haul::piece_at_hand(world).is_none()
+}
+
+/// Whether the logger leads the cow, and so does not get into the truck.
+pub fn leading(world: &World) -> bool {
+    world.cow.as_ref().is_some_and(|cow| cow.led)
+}
+
+/// Whether a fresh `a` would get into the truck: at it, idle, the cow not led.
+pub fn can_board(world: &World) -> bool {
+    at_hand(world) && idle(world) && !leading(world)
+}
+
+/// Whether the truck is at hand but the cow's lead keeps the logger out of it.
+pub fn held_by_lead(world: &World) -> bool {
+    at_hand(world) && idle(world) && leading(world)
+}
+
+/// Whether a fresh `a`, carrying a piece out of the drop zone, would load it
+/// onto the bed, or be refused with the bed full.
+pub fn can_load(world: &World) -> bool {
+    world.carry.is_some() && at_hand(world) && !warehouse::in_zone(world)
+}
+
+/// Whether the bed is full.
+pub fn full(world: &World) -> bool {
+    world.truck.as_ref().is_some_and(|truck| truck.load.len() as u32 >= world.tuning.truck.capacity)
+}
+
+/// Stands the truck in the yard, on the map's `truck` spawn, once it is owned.
+pub fn arrive(world: &mut World) {
+    if world.truck.is_some() || !shop::owned(world, Item::Truck) {
+        return;
+    }
+    let cell = (world.map.spawns_of(SPAWN).next()).expect("homestead.map has a truck");
+    let center = world.map.cell_rect(cell).center();
+    world.truck = Some(Truck::standing_at((center.x as i32, center.y as i32)));
+}
+
+/// The truck's part of a step with empty hands, after felling and lifting have
+/// had the buttons: a fresh `a` at it gets in. Returns whether it used `a`.
+pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    if !input.newly_pressed(&world.prev_input).a || !can_board(world) {
+        return false;
+    }
+    board(world, events);
+    true
+}
+
+/// Gets the logger into the truck: they sit at its middle.
+pub fn board(world: &mut World, events: &mut Vec<Event>) {
+    let Some(truck) = world.truck.as_mut() else { return };
+    truck.driven = true;
+    truck.beat = BEAT_START;
+    seat(world);
+    events.push(Event::Boarded);
+}
+
+/// Puts the logger's feet's box at the middle of the truck, inside its
+/// footprint whichever way it faces.
+fn seat(world: &mut World) {
+    let Some(truck) = &world.truck else { return };
+    let (x, y) = truck.at;
+    world.player.body = Body::new(x - BODY_W / 2, y - BODY_H / 2, BODY_W, BODY_H);
+    world.player.facing = truck.facing;
+    world.player.walk = 0;
+    world.player.way = (0, 0);
+    world.player.beat = BEAT_START;
+}
+
+/// Loads the piece carried onto the bed, or refuses it with the bed full.
+pub fn load(world: &mut World, events: &mut Vec<Event>) {
+    let Some(id) = world.carry.as_ref().map(|piece| piece.id) else { return };
+    if full(world) {
+        events.push(Event::TruckFull { piece: id });
+        return;
+    }
+    let Some(truck) = world.truck.as_mut() else { return };
+    let Some(piece) = world.carry.take() else { return };
+    truck.load.push(piece);
+    events.push(Event::TruckLoaded {
+        piece: id,
+        load: truck.load.len() as u32,
+    });
+}
+
+/// Where the logger would stand, got out: their feet below the truck, above
+/// it, left of it or right of it, the first where they could stand off the
+/// closed track and out of the train, facing back at the truck.
+pub fn exit_spot(world: &World) -> Option<((i32, i32), Facing)> {
+    let truck = world.truck.as_ref()?;
+    let rect = truck.rect();
+    let (x, y) = truck.at;
+    let (top, bottom) = (rect.y as i32, rect.bottom() as i32);
+    let (left, right) = (rect.x as i32, rect.right() as i32);
+    let fences = rail::fences(world);
+    [
+        ((x, bottom + BODY_H), Facing::Up),
+        ((x, top), Facing::Down),
+        ((left - BODY_W / 2, y + BODY_H / 2), Facing::Right),
+        ((right + BODY_W / 2, y + BODY_H / 2), Facing::Left),
+    ]
+    .into_iter()
+    .find(|&(feet, _)| {
+        let body = crate::cow::body_at(feet);
+        crate::cow::free(&world.map, feet) && !fences.iter().any(|fence| fence.overlaps(body))
+    })
+}
+
+/// Gets the logger out at `exit_spot`, or refuses where there is no room.
+pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
+    let Some((feet, facing)) = exit_spot(world) else {
+        events.push(Event::GetOutRefused);
+        return;
+    };
+    let Some(truck) = world.truck.as_mut() else { return };
+    truck.driven = false;
+    truck.beat = BEAT_START;
+    world.player = crate::Player::standing_at(feet);
+    world.player.facing = facing;
+    events.push(Event::GotOut);
+}
+
+/// Puts what the bed holds into stock, the oldest first, as much as the stock
+/// has room for; with no room, refuses.
+pub fn unload(world: &mut World, events: &mut Vec<Event>) {
+    let room = warehouse::capacity(world).saturating_sub(world.stock.len() as u32) as usize;
+    let Some(truck) = world.truck.as_mut() else { return };
+    let Some(first) = truck.load.first() else { return };
+    if room == 0 {
+        events.push(Event::StockFull { piece: first.id });
+        return;
+    }
+    let count = room.min(truck.load.len());
+    world.stock.extend(truck.load.drain(..count));
+    events.push(Event::Unloaded {
+        pieces: count as u32,
+        stock: world.stock.len() as u32,
+    });
+}
+
+/// Whether the truck's middle is on a road: any ground but grass.
+pub fn on_road(map: &Map, truck: &Truck) -> bool {
+    map.cell_at(truck.middle()).and_then(|cell| map.kind(cell)) != Some(GROUND_KIND)
+}
+
+/// The way the truck turns to for a press of `x` and `y`: the way pressed,
+/// keeping the way it faces on a diagonal that holds it. A turn across, which
+/// changes its footprint, only where the turned footprint fits off the closed
+/// track; failing that, the other way pressed along its own line, or none.
+pub fn heading(world: &World, truck: &Truck, x: f32, y: f32) -> Option<Facing> {
+    let want = player::facing_for(x, y, truck.facing);
+    if want.is_across() == truck.facing.is_across() {
+        return Some(want);
+    }
+    let turned = footprint(truck.at, want);
+    let fences = rail::fences(world);
+    let newly = fences.iter().any(|fence| fence.overlaps(turned) && !fence.overlaps(truck.rect()));
+    if fits(&world.map, turned) && !newly {
+        return Some(want);
+    }
+    if truck.facing.is_across() {
+        (x < 0.0).then_some(Facing::Left).or((x > 0.0).then_some(Facing::Right))
+    } else {
+        (y < 0.0).then_some(Facing::Up).or((y > 0.0).then_some(Facing::Down))
+    }
+}
+
+/// One step in the truck: a fresh `b` gets out, a fresh `a` in the drop zone
+/// unloads, and the arrows drive it the way it faces, turning where it may.
+pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
+    let pressed = input.newly_pressed(&world.prev_input);
+    if pressed.b {
+        get_out(world, events);
+        return;
+    }
+    if pressed.a && warehouse::in_zone(world) {
+        unload(world, events);
+    }
+    let Some(truck) = world.truck.clone() else { return };
+    let (x, y) = (input.axis_x(), input.axis_y());
+    let mut moved = truck.clone();
+    let mut held_back = false;
+    if (x, y) == (0.0, 0.0) {
+        moved.beat = BEAT_START;
+    } else if let Some(facing) = heading(world, &truck, x, y) {
+        moved.facing = facing;
+        let tuning = &world.tuning.truck;
+        let speed = if on_road(&world.map, &truck) { tuning.road_speed } else { tuning.grass_speed };
+        moved.beat += speed.round().max(0.0) as u32;
+        let whole = moved.beat / STEPS_PER_S;
+        moved.beat %= STEPS_PER_S;
+        let before = body_of(footprint(truck.at, facing));
+        let mut body = before;
+        if whole > 0 {
+            let (dx, dy) = facing.delta();
+            world.map.move_body(&mut body, vec2(dx as f32, dy as f32) * whole as f32);
+            player::keep_on_map(&mut body, &world.map);
+            held_back = rail::gate(&mut body, before, &world.map, &rail::fences(world));
+        }
+        let (w, h) = if facing.is_across() { ACROSS } else { ALONG };
+        moved.at = (body.x + w / 2, body.y + h / 2);
+    }
+    world.rail.held_back = held_back;
+    world.truck = Some(moved);
+    seat(world);
+    world.player.idle = world.player.idle.saturating_add(1);
+}
+
+/// The first of `cells` the truck stands on: no tree falls and no piece is put
+/// down there.
+pub fn in_the_way(world: &World, cells: &[Cell]) -> Option<Cell> {
+    let rect = world.truck.as_ref()?.rect();
+    (cells.iter().copied()).find(|&cell| world.map.cell_rect(cell).overlaps(rect))
+}
+
+/// Whether `cell` is under the truck or next to its footprint: no sapling goes
+/// there, so the truck always has room to leave the way it came.
+pub fn near_cell(world: &World, cell: Cell) -> bool {
+    let Some(truck) = &world.truck else { return false };
+    let (w, h) = world.map.cell_size();
+    let rect = truck.rect();
+    let round = Rect::new(rect.x - w as f32, rect.y - h as f32, rect.w + 2.0 * w as f32, rect.h + 2.0 * h as f32);
+    world.map.cell_rect(cell).overlaps(round)
+}
+
+/// The sprite the truck shows facing `facing`: from the side, flipped to face
+/// left, from the front, or from behind.
+pub fn sprite(facing: Facing) -> &'static str {
+    match facing {
+        Facing::Left | Facing::Right => "truck_side",
+        Facing::Down => "truck_front",
+        Facing::Up => "truck_back",
+    }
+}
+
+/// The y of the truck's foot, for the world's sort: the bottom of its
+/// footprint.
+pub fn foot(truck: &Truck) -> i32 {
+    truck.rect().bottom() as i32
+}
+
+/// The truck's shadow: its own sprite, `SHADOW` down and right, drawn darker
+/// with the other shadows.
+pub fn draw_shadow(world: &World, d: &mut DrawList) {
+    let Some(truck) = &world.truck else { return };
+    d.sprite(sprite(truck.facing), truck.middle() + SHADOW)
+        .flip_x(truck.facing == Facing::Left)
+        .blend(Blend::Darker)
+        .tag(TRUCK_SHADOW_TAG, 0);
+}
+
+/// The truck among the figures, and the pieces on its bed over it.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(truck) = &world.truck else { return };
+    d.sprite(sprite(truck.facing), truck.middle())
+        .flip_x(truck.facing == Facing::Left)
+        .tag(TRUCK_TAG, 0);
+    draw_load(truck, d);
+}
+
+/// The bed's floor, from the truck's middle: seen from the side, its left end
+/// and the row the lowest piece lies on; from the front or behind, the box the
+/// pieces' cut ends show in, which they fill from the bottom.
+const SIDE_BED: (f32, f32, f32) = (-14.0, -3.0, 16.0);
+const FRONT_BED: Rect = Rect::new(-5.0, -11.0, 10.0, 4.0);
+const BACK_BED: Rect = Rect::new(-5.0, -7.0, 10.0, 7.0);
+
+/// The pieces on the bed: from the side, each lying along it, two pixels high,
+/// stacked from the floor; from the front or behind, their cut ends, three to
+/// a row.
+fn draw_load(truck: &Truck, d: &mut DrawList) {
+    let middle = truck.middle();
+    if truck.facing.is_across() {
+        let (left, floor, long) = SIDE_BED;
+        for (k, piece) in truck.load.iter().enumerate() {
+            let len = ((piece.half_meters * PX_PER_M / 2) as f32).min(long);
+            let x = if truck.facing == Facing::Right { middle.x + left + long - len } else { middle.x - left - long };
+            let y = middle.y + floor - 2.0 * k as f32;
+            let tag = (TRUCK_LOAD_TAG, piece.id);
+            d.rect(Rect::new(x, y - 1.0, len, 1.0), BARK_LIGHT).tag(tag.0, tag.1);
+            d.rect(Rect::new(x, y, len, 1.0), BARK_DARK).tag(tag.0, tag.1);
+            d.rect(Rect::new(x, y - 1.0, 1.0, 2.0), CUT_LIGHT).tag(tag.0, tag.1);
+            d.rect(Rect::new(x + len - 1.0, y - 1.0, 1.0, 2.0), CUT_LIGHT).tag(tag.0, tag.1);
+        }
+        return;
+    }
+    let bed = if truck.facing == Facing::Down { FRONT_BED } else { BACK_BED };
+    for (k, piece) in truck.load.iter().enumerate() {
+        let (col, row) = ((k % 3) as f32, (k / 3) as f32);
+        let at = middle + vec2(bed.x + 1.0 + 3.0 * col, bed.bottom() - 2.0 - 2.0 * row);
+        d.rect(Rect::new(at.x, at.y, 2.0, 2.0), CUT_DARK).tag(TRUCK_LOAD_TAG, piece.id);
+        d.rect(Rect::new(at.x, at.y, 1.0, 1.0), CUT_LIGHT).tag(TRUCK_LOAD_TAG, piece.id);
+    }
+}
+
+/// The footprint, in the debug layer.
+pub fn draw_debug(world: &World, d: &mut DrawList) {
+    let Some(truck) = &world.truck else { return };
+    d.debug().rect_outline(truck.rect(), Color::CYAN);
+}
+
+/// A truck there is has been bought; its footprint fits; its bed holds no more
+/// than its capacity, of pieces the logger could lift; and driving, the logger
+/// sits at its middle with nothing else under way.
+pub fn check(world: &World) -> Result<(), String> {
+    let Some(truck) = &world.truck else { return Ok(()) };
+    if !shop::owned(world, Item::Truck) {
+        return Err("a truck that was never bought".to_string());
+    }
+    let rect = truck.rect();
+    if !fits(&world.map, rect) {
+        return Err(format!("the truck at {:?} facing {:?} is off the map or on a solid cell", truck.at, truck.facing));
+    }
+    let capacity = world.tuning.truck.capacity;
+    if truck.load.len() as u32 > capacity {
+        return Err(format!("{} pieces on the truck, over its {capacity}", truck.load.len()));
+    }
+    if truck.driven {
+        let seat = world.player.body.rect().center();
+        if seat != truck.middle() {
+            return Err(format!("driving with the logger at {seat:?}, not the truck's middle {:?}", truck.middle()));
+        }
+        if world.carry.is_some() || world.cut.is_some() || world.menu.is_some() || world.player.chop.is_some() {
+            return Err("driving while carrying, cutting, in the menu or swinging".to_string());
+        }
+    }
+    Ok(())
+}

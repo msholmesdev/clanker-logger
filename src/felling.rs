@@ -6,7 +6,7 @@
 //! The ghost is the trunk's box on the ground, shown whenever a tree is in reach.
 //! It is red when the fall is blocked: by a cell off the map, a solid cell (a
 //! standing tree, a building, water), the rail line, another trunk, the logger,
-//! or the cow and its sled.
+//! the cow and its sled, or the truck.
 //! Then the last chop is refused; the chops before it still land.
 
 use engine::prelude::*;
@@ -54,6 +54,8 @@ pub enum Blocker {
     Logger { cell: Cell },
     /// The cow or its sled.
     Cow { cell: Cell },
+    /// The truck (D39).
+    Truck { cell: Cell },
 }
 
 /// Where a tree would fall one way: the box the trunk would lie in, its cells,
@@ -155,17 +157,21 @@ pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
 }
 
 /// Where `tree` would fall `toward` in `world`: its `preview`, which the cow
-/// and its sled block too.
+/// and its sled block too, and the truck.
 pub fn fall(world: &World, tree: &Tree, toward: Facing) -> Preview {
     let mut fall = preview(tree, toward, &world.map, &world.trunks, &world.player);
     if fall.blocked.is_none() {
-        fall.blocked = crate::cow::in_the_way(world, &fall.cells).map(|cell| Blocker::Cow { cell });
+        fall.blocked = (crate::cow::in_the_way(world, &fall.cells).map(|cell| Blocker::Cow { cell }))
+            .or_else(|| crate::truck::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }));
     }
     fall
 }
 
 /// The preview of the tree in reach, the way the logger faces.
 pub fn ghost(world: &World) -> Option<Preview> {
+    if crate::truck::driving(world) {
+        return None;
+    }
     let index = target(&world.player, &world.map, &world.trees)?;
     Some(fall(world, &world.trees[index], world.player.facing))
 }
