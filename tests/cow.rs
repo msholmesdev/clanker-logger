@@ -404,7 +404,7 @@ fn a_full_log_is_delivered_with_the_cow_from_cow_owned() {
     walk_to(&mut world, first, clear);
     assert_eq!(logger::haul::piece_at_hand(&world), Some(0));
     let kg = world.tuning.haul.kg(trunk.species, trunk.half_meters);
-    let events = held(&mut world, A, 18);
+    let events = common::no_calls(held(&mut world, A, 18));
     assert_eq!(events, [Event::Loaded { trunk: trunk.id, kg }], "{}", bar(&world));
     held(&mut world, Input::NONE, 1);
     // Home, at the loaded pace, the sled on the trail the whole way.

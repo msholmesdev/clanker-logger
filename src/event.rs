@@ -84,4 +84,11 @@ pub enum Event {
     TreeGrown { tree: u32 },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
+    /// Animal `animal`, or an owl never seen, gave a call of `voice`: `take`,
+    /// from 1, is which of its recordings (D37).
+    Called {
+        animal: Option<u32>,
+        voice: animals::Voice,
+        take: u32,
+    },
 }

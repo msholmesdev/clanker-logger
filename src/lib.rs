@@ -240,6 +240,50 @@ impl Game for World {
             name: "moo_3.wav",
             bytes: include_bytes!("../assets/moo_3.wav"),
         },
+        AssetFile {
+            name: "bird_alarm_1.wav",
+            bytes: include_bytes!("../assets/bird_alarm_1.wav"),
+        },
+        AssetFile {
+            name: "bird_alarm_2.wav",
+            bytes: include_bytes!("../assets/bird_alarm_2.wav"),
+        },
+        AssetFile {
+            name: "bird_alarm_3.wav",
+            bytes: include_bytes!("../assets/bird_alarm_3.wav"),
+        },
+        AssetFile {
+            name: "bird_song_1.wav",
+            bytes: include_bytes!("../assets/bird_song_1.wav"),
+        },
+        AssetFile {
+            name: "bird_song_2.wav",
+            bytes: include_bytes!("../assets/bird_song_2.wav"),
+        },
+        AssetFile {
+            name: "bird_song_3.wav",
+            bytes: include_bytes!("../assets/bird_song_3.wav"),
+        },
+        AssetFile {
+            name: "bird_song_4.wav",
+            bytes: include_bytes!("../assets/bird_song_4.wav"),
+        },
+        AssetFile {
+            name: "fox_bark_1.wav",
+            bytes: include_bytes!("../assets/fox_bark_1.wav"),
+        },
+        AssetFile {
+            name: "fox_bark_2.wav",
+            bytes: include_bytes!("../assets/fox_bark_2.wav"),
+        },
+        AssetFile {
+            name: "owl_hoot_1.wav",
+            bytes: include_bytes!("../assets/owl_hoot_1.wav"),
+        },
+        AssetFile {
+            name: "owl_hoot_2.wav",
+            bytes: include_bytes!("../assets/owl_hoot_2.wav"),
+        },
     ];
 
     type Tuning = Tuning;

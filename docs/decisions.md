@@ -364,3 +364,22 @@ Chosen while building it, not asked:
 - All of it is `[animals]` in `tuning.toml`.
 
 Turned down: animals that ignore the logger, as the cow does, and curious ones that watch from a distance and run when near; the same animals through day and night.
+
+## D37. The animals are heard: a bird's alarm, birdsong, a fox and an owl
+
+**Decided** (2026-12-01, after D36), at the designer's word. The engine had just gained a library of recordings free to use in a game and `sound_pick.py`, which searches it, cuts the calls and orders them by the ear (the engine's A129). Asked to "compile what you think we should use", the agent searched for each animal and recommended eleven clips; the designer said "for now just use the ones you selected".
+
+- **A bird startled** gives an alarm as it takes off: one of three blackbird "chinks" (BigSoundBank's Common blackbird 22, 16 and 15, CC0), 0.2 to 0.4 s, at -28 dB.
+- **Birdsong by day:** every 6 to 16 s a bird on the ground near the view sings, one of four robins (BigSoundBank's Robin 1, 5, 2 and 7, CC0), the bird the game draws, at -32 dB.
+- **A fox at dusk and at night:** every 15 to 40 s a fox near the view barks, one of two cuts of the National Park Service's Red Fox (public domain), 0.6 s, at -27 dB. The ear put a coyote's howl first; it is the wrong animal.
+- **An owl at night,** never seen: every 20 to 50 s, far off, one of two tawny owls (BigSoundBank's Tawny owl 1 and 2, CC0), the "hoo-hoooo" everyone knows, at -32 dB. The ear put a long-eared owl first, a flat note of one pitch.
+- **Silent:** deer, since the library's deer are rut roars and elk bugles and a startled deer snorts, which it has not; rabbits, near silent in life, the library having only one eating; and wing flaps, whose energy lies under 100 Hz, a big bird's beat that small speakers drop.
+
+Chosen while building it, not asked:
+
+- A sound plays as loud anywhere on the map, so a call is heard only from an animal within `heard` (48 px) of the view; the owl, which is no animal, is heard anywhere at night. A song or bark comes when its wait runs out, from an animal there picked at random, or the wait begins again.
+- The event `Called { animal, voice, take }` names the call and which recording, picked from the animals' own `Rng`, so a run is the same every time and the orders' draws are untouched. `Startled` stays silent; a bird's alarm is its own `Called` beside it.
+- Each clip was taken by `sound_pick.py take` at its energy, with its credit in `CREDITS.txt`, which `cargo ship` ships (none of them owes one). Three robins ran past the 2 s every sound keeps under, so `scripts/fit_clips.py` cuts them to 1.9 s with a fade. Each plays with `vary = 1.0`.
+- Tests of one action's events or sounds leave the calls out (`common::no_calls`), as birdsong goes on through whatever happens: a bird by a felled tree now gives its alarm at the first chop.
+
+Turned down: elk bugles and stag roars for the deer, a coyote for the fox, wing flaps on take-off, and a rabbit's munching.

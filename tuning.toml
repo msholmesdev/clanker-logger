@@ -108,6 +108,10 @@ train = 32.0            # pixels from a passing train that startle
 fly_height = 14.0       # pixels a bird's flight rises at its middle
 hop_steps = 10          # steps of each hop_every that a rabbit's or a bird's hop moves
 hop_every = 24
+heard = 48.0            # pixels past the view in which an animal's call is heard (D37)
+song = [6.0, 16.0]      # seconds between a bird's songs by day, from a bird near the view
+bark = [15.0, 40.0]     # seconds between a fox's barks at dusk and at night, from a fox near the view
+hoot = [20.0, 50.0]     # seconds between the owl's hoots at night, far off
 deer = { day = 6, night = 6, walk = 10.0, run = 50.0, shy = 48.0, roam = 64.0, rest = [2.0, 8.0], flee = 1.5, frame_steps = 10 }
 rabbit = { day = 10, night = 10, walk = 8.0, run = 45.0, shy = 32.0, roam = 40.0, rest = [1.0, 6.0], flee = 1.0, frame_steps = 6 }
 fox = { day = 2, night = 3, walk = 18.0, run = 55.0, shy = 56.0, roam = 120.0, rest = [1.0, 5.0], flee = 1.5, frame_steps = 8 }

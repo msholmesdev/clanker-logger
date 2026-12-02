@@ -224,6 +224,46 @@ vary = 1.0
 [moo_3]
 vary = 1.0
 
+# The animals' calls (D37): recordings from the engine's library, taken by
+# `sound_pick.py take` with their credits in CREDITS.txt, the robins' songs cut
+# to 1.9 s by `scripts/fit_clips.py`. The game picks one each time; each play a
+# little higher or lower besides. A blackbird's alarm as a bird takes off:
+[bird_alarm_1]
+vary = 1.0
+
+[bird_alarm_2]
+vary = 1.0
+
+[bird_alarm_3]
+vary = 1.0
+
+# A robin's song, now and then by day.
+[bird_song_1]
+vary = 1.0
+
+[bird_song_2]
+vary = 1.0
+
+[bird_song_3]
+vary = 1.0
+
+[bird_song_4]
+vary = 1.0
+
+# A red fox's bark, now and then at dusk and at night.
+[fox_bark_1]
+vary = 1.0
+
+[fox_bark_2]
+vary = 1.0
+
+# A tawny owl, far off, now and then at night.
+[owl_hoot_1]
+vary = 1.0
+
+[owl_hoot_2]
+vary = 1.0
+
 # The cow's lead let go: a rope dropped, soft and low.
 [let_go]
 energy = -27

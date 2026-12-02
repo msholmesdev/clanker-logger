@@ -2,11 +2,35 @@
 //! game holds no samples: `play` plays the sound the moment the step runs, and
 //! `sim` writes its name beside the event.
 
+use crate::animals::Voice;
 use crate::{Clock, Event, Tool, trees};
 
 /// The cow's moos (D35), three recordings of one cow: `LeadTaken`'s `moo` names
 /// one, from 1.
 pub const MOOS: [&str; 3] = ["moo_1", "moo_2", "moo_3"];
+
+/// The animals' calls (D37), recordings from the engine's library, each
+/// `Called`'s `take` naming one, from 1: a blackbird's alarm, a robin's song, a
+/// red fox's bark and a tawny owl's hoot.
+pub const BIRD_ALARMS: [&str; 3] = ["bird_alarm_1", "bird_alarm_2", "bird_alarm_3"];
+pub const BIRD_SONGS: [&str; 4] = ["bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"];
+pub const FOX_BARKS: [&str; 2] = ["fox_bark_1", "fox_bark_2"];
+pub const OWL_HOOTS: [&str; 2] = ["owl_hoot_1", "owl_hoot_2"];
+
+/// The recordings of `voice`.
+pub fn calls(voice: Voice) -> &'static [&'static str] {
+    match voice {
+        Voice::Alarm => &BIRD_ALARMS,
+        Voice::Song => &BIRD_SONGS,
+        Voice::Bark => &FOX_BARKS,
+        Voice::Hoot => &OWL_HOOTS,
+    }
+}
+
+/// How many recordings `voice` has to pick from.
+pub fn takes(voice: Voice) -> usize {
+    calls(voice).len()
+}
 
 /// The moo the cow gives at this step of the day, from 1: one of `MOOS` by a
 /// hash of the day and its step, so it changes from one taking of the lead to
@@ -20,7 +44,7 @@ pub fn moo(clock: &Clock) -> u32 {
 /// The sound `event` plays, or None for an event that is heard as another's:
 /// the train leaving, and the order rotated off the board and a sapling grown
 /// into a pine in the night, under the morning's chime; and an animal startled,
-/// which is silent for now (D36).
+/// which is silent, a bird's alarm heard as its own `Called` (D36, D37).
 pub fn of(event: &Event) -> Option<&'static str> {
     Some(match event {
         Event::Chopped { tool: Tool::Chainsaw, .. } => "chainsaw",
@@ -50,6 +74,10 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Morning { .. } => "morning",
         Event::Planted { .. } => "plant",
         Event::PlantRefused { .. } => "refused",
+        Event::Called { voice, take, .. } => {
+            let calls = calls(*voice);
+            calls[(*take as usize).clamp(1, calls.len()) - 1]
+        }
         Event::TrainPassed { .. }
         | Event::OrderRotated { .. }
         | Event::TreeGrown { .. }

@@ -172,7 +172,9 @@ fn the_tool_at_work_is_drawn_in_the_loggers_hands() {
 
 #[test]
 fn the_saw_and_the_chainsaw_are_heard() {
-    let sounds = |events: &[Event]| -> Vec<&'static str> { events.iter().filter_map(World::sound).collect() };
+    let sounds = |events: &[Event]| -> Vec<&'static str> {
+        events.iter().filter(|e| !common::is_call(e)).filter_map(World::sound).collect()
+    };
     let (_, events) = cutting_steps(&[Item::BowSaw]);
     assert_eq!(sounds(&events), ["saw", "saw", "saw", "split"]);
     let (_, events) = cutting_steps(&[Item::BowSaw, Item::Chainsaw]);

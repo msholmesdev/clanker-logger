@@ -1,0 +1,17 @@
+# Credits
+
+Sounds of this game that are other people's recordings, each cut from the
+original and converted to one channel. The game's own code, art and sounds are
+not listed here.
+
+assets/bird_alarm_1.wav: "Common blackbird 22" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/common-blackbird-22-s3495.html
+assets/bird_alarm_2.wav: "Common blackbird 16" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/common-blackbird-16-s3489.html
+assets/bird_alarm_3.wav: "Common blackbird 15" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/common-blackbird-15-s3488.html
+assets/bird_song_1.wav: "Robin 1" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-1-s1667.html
+assets/bird_song_2.wav: "Robin 5" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-5-s1671.html
+assets/bird_song_3.wav: "Robin 2" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-2-s1668.html
+assets/bird_song_4.wav: "Robin 7" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-7-s1673.html
+assets/fox_bark_1.wav: "Red Fox" by National Park Service, public domain. https://www.nps.gov/yell/learn/photosmultimedia/sounds-redfox.htm
+assets/fox_bark_2.wav: "Red Fox" by National Park Service, public domain. https://www.nps.gov/yell/learn/photosmultimedia/sounds-redfox.htm
+assets/owl_hoot_1.wav: "Tawny owl 1" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/tawny-owl-1-s1763.html
+assets/owl_hoot_2.wav: "Tawny owl 2" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/tawny-owl-2-s1764.html

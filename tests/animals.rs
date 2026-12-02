@@ -8,8 +8,8 @@ mod common;
 use common::{A, RIGHT, draw_list, held, index_of, tuning_at, world_at};
 use engine::prelude::*;
 use logger::animals::{
-    ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, add, frame, ground_near,
-    on_ground,
+    ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, Voice, add, frame,
+    ground_near, on_ground,
 };
 use logger::camera::view;
 use logger::clock::{self, Part};
@@ -154,7 +154,11 @@ fn a_bird_flies_off_in_an_arc_and_comes_down_on_grass_further_on() {
     let spot = ground_near(&world.map, feet + vec2(-10.0, 14.0)).expect("grass");
     let bird = add(&mut world, Kind::Bird, spot);
     let events = held(&mut world, Input::NONE, 1);
-    assert_eq!(events, [Event::Startled { animal: bird, kind: Kind::Bird }]);
+    assert_eq!(events[0], Event::Startled { animal: bird, kind: Kind::Bird });
+    assert!(
+        matches!(events[1..], [Event::Called { animal: Some(id), voice: Voice::Alarm, .. }] if id == bird),
+        "and gives its alarm as it goes: {events:?}"
+    );
     assert!(animal(&world, bird).flying());
     let tuning = world.tuning.animals.clone();
     let steps = (tuning.bird.flee * 60.0) as u32;
@@ -335,4 +339,74 @@ fn a_long_run_with_the_logger_about_keeps_every_animal_on_grass() {
     // The checks run every step: every animal on grass, its own id, a flight
     // within itself.
     common::after("wildlife", "right:200 down:300 left:400 up:200 a:60 right+down:600 wait:600");
+}
+
+
+/// The calls of `events`: each voice, the animal that gave it, and its take.
+fn calls(events: &[Event]) -> Vec<(Voice, Option<u32>, u32)> {
+    (events.iter())
+        .filter_map(|event| match event {
+            Event::Called { animal, voice, take } => Some((*voice, *animal, *take)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn by_day_the_birds_in_view_sing_now_and_then_and_nothing_else_calls() {
+    let mut world = world_at("wildlife");
+    let seconds = 120;
+    let events = held(&mut world, Input::NONE, seconds * 60);
+    let calls = calls(&events);
+    let [lo, hi] = world.tuning.animals.song;
+    assert!(calls.len() as f32 >= seconds as f32 / hi * 0.5, "a song every {lo} to {hi} s: {calls:?}");
+    assert!(calls.len() as f32 <= seconds as f32 / lo + 1.0);
+    let mut takes = Vec::new();
+    for (voice, animal, take) in calls {
+        assert_eq!(voice, Voice::Song, "only songs by day, the logger standing still");
+        let bird = animal.expect("a bird sings");
+        assert_eq!(world.wildlife.animals.iter().find(|a| a.id == bird).map(|a| a.kind), Some(Kind::Bird));
+        if !takes.contains(&take) {
+            takes.push(take);
+        }
+    }
+    assert!(takes.len() >= 3, "the songs vary among the recordings: {takes:?}");
+}
+
+#[test]
+fn no_bird_sings_out_of_hearing() {
+    let mut world = alone("clearing");
+    let far = ground_near(&world.map, vec2(20.0, 20.0)).expect("grass in the far corner");
+    add(&mut world, Kind::Bird, far);
+    let events = held(&mut world, Input::NONE, 60 * 60);
+    assert!(calls(&events).is_empty(), "a bird far off is not heard: {:?}", calls(&events));
+}
+
+#[test]
+fn at_night_a_fox_in_view_barks_and_an_owl_hoots_far_off_and_no_bird_sings() {
+    let mut world = alone("night");
+    let feet = world.player.feet();
+    let at = ground_near(&world.map, feet + vec2(-80.0, 40.0)).expect("grass for a fox");
+    let fox = add(&mut world, Kind::Fox, at);
+    let events = held(&mut world, Input::NONE, 150 * 60);
+    let calls = calls(&events);
+    let barks: Vec<_> = calls.iter().filter(|c| c.0 == Voice::Bark).collect();
+    let hoots: Vec<_> = calls.iter().filter(|c| c.0 == Voice::Hoot).collect();
+    assert!(barks.len() >= 2, "the fox barked: {calls:?}");
+    assert!(barks.iter().all(|c| c.1 == Some(fox)));
+    assert!(hoots.len() >= 2, "the owl hooted: {calls:?}");
+    assert!(hoots.iter().all(|c| c.1.is_none()), "no owl is seen");
+    assert_eq!(barks.len() + hoots.len(), calls.len(), "nothing else calls at night");
+}
+
+#[test]
+fn asleep_nothing_calls() {
+    let mut world = world_at("evening");
+    world.clock.tick = world.tuning.clock.bounds()[1] + 60;
+    world.clock.sleep = Some(0);
+    let mut events = Vec::new();
+    for _ in 0..30 {
+        world.step(&Input::NONE, &mut events);
+    }
+    assert!(calls(&events).is_empty());
 }

@@ -7,7 +7,7 @@ mod common;
 use common::{held, world_at};
 use engine::assets::Assets;
 use engine::prelude::*;
-use logger::animals::Kind;
+use logger::animals::{Kind, Voice};
 use logger::rail::FLASH_STEPS;
 use logger::scenarios::TRAIN_DUE_IN;
 use logger::planting::Refusal;
@@ -16,7 +16,7 @@ use logger::{Clock, Event, Facing, Item, Tool, World};
 
 /// One of every kind of event.
 fn every_event() -> Vec<Event> {
-    vec![
+    let mut events = vec![
         Event::Chopped { tree: 1, chops: 1, tool: Tool::Axe },
         Event::Chopped { tree: 1, chops: 1, tool: Tool::Chainsaw },
         Event::FellRefused { tree: 1, toward: Facing::Up },
@@ -52,7 +52,14 @@ fn every_event() -> Vec<Event> {
         Event::PlantRefused { cell: Cell::new(30, 50), why: Refusal::Ground },
         Event::TreeGrown { tree: 5 },
         Event::Startled { animal: 3, kind: Kind::Deer },
-    ]
+    ];
+    // Every recording of every animal's call (D37).
+    for voice in Voice::ALL {
+        for take in 1..=sound::takes(voice) as u32 {
+            events.push(Event::Called { animal: None, voice, take });
+        }
+    }
+    events
 }
 
 fn assets() -> &'static Assets {
@@ -200,6 +207,9 @@ fn felling_a_tree_is_heard_chop_by_chop_and_then_its_crash() {
     while runner.frame() < run.end() {
         runner.step();
     }
-    let sounds: Vec<&str> = runner.events().iter().filter_map(|e| World::sound(&e.event)).collect();
+    let sounds: Vec<&str> = (runner.events().iter())
+        .filter(|e| !common::is_call(&e.event))
+        .filter_map(|e| World::sound(&e.event))
+        .collect();
     assert_eq!(sounds, ["chop", "chop", "chop", "chop", "chop", "chop", "fell"]);
 }

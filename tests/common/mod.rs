@@ -108,6 +108,18 @@ pub fn held(world: &mut World, input: Input, steps: u32) -> Vec<logger::Event> {
     events
 }
 
+/// Whether `event` is an animal's call (D37): birdsong, a bird's alarm at a
+/// blow nearby, a fox or an owl, heard through whatever else happens. A test
+/// of one action's events or sounds leaves them out.
+pub fn is_call(event: &logger::Event) -> bool {
+    matches!(event, logger::Event::Called { .. })
+}
+
+/// `events` without the animals' calls.
+pub fn no_calls(events: Vec<logger::Event>) -> Vec<logger::Event> {
+    events.into_iter().filter(|event| !is_call(event)).collect()
+}
+
 /// A press of `input` for one step, then a step of nothing, with their events.
 pub fn press(world: &mut World, input: Input) -> Vec<logger::Event> {
     let mut events = held(world, input, 1);
