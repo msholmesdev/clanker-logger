@@ -14,8 +14,8 @@
 use engine::prelude::*;
 
 use crate::{
-    World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, smoke,
-    town, trees, truck, warehouse, wood,
+    World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, river,
+    smoke, town, trees, truck, warehouse, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -32,6 +32,8 @@ enum Thing {
     Player,
     /// A car of the train or a signal: an index into `rail::drawables`.
     Rail(usize),
+    /// The sign at the broken bridge (D47).
+    Sign,
 }
 
 /// The whole frame.
@@ -123,6 +125,9 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     if let Some(truck) = &world.truck {
         things.push((truck::foot(truck), Thing::Truck));
     }
+    if let Some(foot) = river::sign_foot(world) {
+        things.push((foot, Thing::Sign));
+    }
     if !truck::driving(world) {
         things.push((world.player.feet().y as i32, Thing::Player));
     }
@@ -169,6 +174,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Truck => truck::draw(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
+            Thing::Sign => river::draw_sign(world, d),
             Thing::Player => {
                 player::draw_tool(&world.player, true, d);
                 haul::draw_load(world, true, d);

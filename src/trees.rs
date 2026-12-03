@@ -3,8 +3,10 @@
 //! trunk is of the solid kind `trunk`, so bodies stop at it (A101), and its tile
 //! draws nothing, so the grass shows under the tree's sprite.
 //!
-//! The map's `pine` spawns are the pines at the start; each spawn's cell is a
-//! trunk cell. A tree's look, its frame, flip, nudge and stretch, comes from a
+//! The map's `pine` and `maple` spawns (D47) are the trees at the start; each
+//! spawn's cell is a trunk cell, and they take their ids in reading order over
+//! the map's rows, whatever their species, so a species added to the map never
+//! renumbers the trees a save names. A tree's look, its frame, flip, nudge and stretch, comes from a
 //! hash of its cell, as is the length of its trunk once felled, so the woods
 //! look the same on every run and no two neighbors match.
 //!
@@ -58,36 +60,36 @@ const TRUNK_COLOR: Color = Color::RED;
 #[serde(rename_all = "snake_case")]
 pub enum Species {
     Pine,
+    /// The far bank's wood (D47): heavier, longer and better paid than pine.
+    Maple,
 }
 
 impl Species {
-    pub const ALL: [Species; 1] = [Species::Pine];
+    pub const ALL: [Species; 2] = [Species::Pine, Species::Maple];
 
     /// Its name in the menu's text.
     pub fn name(self) -> &'static str {
         match self {
             Species::Pine => "pine",
+            Species::Maple => "maple",
         }
     }
 
     /// The name of its spawns in the map.
     pub fn spawn(self) -> &'static str {
-        match self {
-            Species::Pine => "pine",
-        }
+        self.name()
     }
 
     /// The name of its sprite.
     pub fn sprite(self) -> &'static str {
-        match self {
-            Species::Pine => "pine",
-        }
+        self.name()
     }
 
     /// The name of its stump's sprite.
     pub fn stump_sprite(self) -> &'static str {
         match self {
             Species::Pine => "pine_stump",
+            Species::Maple => "maple_stump",
         }
     }
 
@@ -95,19 +97,44 @@ impl Species {
     pub fn shadow_sprite(self) -> &'static str {
         match self {
             Species::Pine => "pine_shadow",
+            Species::Maple => "maple_shadow",
         }
     }
 
     pub fn stump_shadow_sprite(self) -> &'static str {
         match self {
             Species::Pine => "pine_stump_shadow",
+            Species::Maple => "maple_stump_shadow",
         }
     }
 
-    /// The shortest and longest its trunks are, in half meters (D19).
+    /// The shortest and longest its trunks are, in half meters (D19): pine 8 to
+    /// 11 m, maple 10 to 14 (D47).
     pub fn lengths(self) -> (u32, u32) {
         match self {
             Species::Pine => (16, 22),
+            Species::Maple => (20, 28),
+        }
+    }
+
+    /// The sprites of a lying log of it, its butt, its bark and its crown's tip,
+    /// pointing right (`across`) or down.
+    pub fn log_sprites(self, across: bool) -> [&'static str; 3] {
+        match (self, across) {
+            (Species::Pine, true) => ["log_butt_across", "log_across", "log_tip_across"],
+            (Species::Pine, false) => ["log_butt_down", "log_down", "log_tip_down"],
+            (Species::Maple, true) => ["maple_log_butt_across", "maple_log_across", "maple_log_tip_across"],
+            (Species::Maple, false) => ["maple_log_butt_down", "maple_log_down", "maple_log_tip_down"],
+        }
+    }
+
+    /// Its bark's colors, light and dark, and its cut wood's, light and dark,
+    /// for a log drawn small: on the sled and on the truck's bed.
+    pub fn colors(self) -> [Color; 4] {
+        let cut = [Color::hex(0xa08257), Color::hex(0x7d6449)];
+        match self {
+            Species::Pine => [Color::hex(0x85603f), Color::hex(0x36262a), cut[0], cut[1]],
+            Species::Maple => [Color::hex(0x9a9ba3), Color::hex(0x45475a), cut[0], cut[1]],
         }
     }
 }
@@ -207,22 +234,22 @@ pub fn tree_cell(cell: Cell) -> (u32, u32) {
 }
 
 /// The trees at the start: one at each of the map's spawns of each species, in
-/// the order of the species, then of the spawns.
+/// reading order over the map's rows, whatever their species.
 pub fn from_map(map: &Map, ids: &mut Ids) -> Vec<Tree> {
-    let mut trees = Vec::new();
-    for species in Species::ALL {
-        for trunk in map.spawns_of(species.spawn()) {
-            trees.push(Tree {
-                id: ids.next_id(),
-                species,
-                trunk,
-                look: Look::of(trunk),
-                chops: 0,
-                shake: 0,
-            });
-        }
-    }
-    trees
+    let mut trunks: Vec<(Cell, Species)> = (Species::ALL.into_iter())
+        .flat_map(|species| map.spawns_of(species.spawn()).map(move |trunk| (trunk, species)))
+        .collect();
+    trunks.sort_by_key(|(trunk, _)| (trunk.row, trunk.col));
+    (trunks.into_iter())
+        .map(|(trunk, species)| Tree {
+            id: ids.next_id(),
+            species,
+            trunk,
+            look: Look::of(trunk),
+            chops: 0,
+            shake: 0,
+        })
+        .collect()
 }
 
 /// Where the tree's sprite origin goes: the foot of its trunk.
@@ -251,18 +278,29 @@ pub fn step(trees: &mut [Tree]) {
     }
 }
 
-/// Whether the tree's canopy hides `point`: whether it is inside the triangle of
-/// needles from the tip, a pixel either side of the trunk's line, down to the
-/// lowest tier, 8 either side.
+/// Whether the tree's canopy hides `point`: for a pine, whether it is inside the
+/// triangle of needles from the tip, a pixel either side of the trunk's line,
+/// down to the lowest tier, 8 either side; for a maple, inside the oval of its
+/// crown, 8 either side of the trunk's line.
 pub fn hides(map: &Map, tree: &Tree, point: Vec2) -> bool {
     let foot = root(map, tree);
     let top = foot.y - 27.0 - tree.look.stretch as f32;
-    let bottom = foot.y - 5.0;
-    if point.y < top || point.y > bottom {
-        return false;
+    match tree.species {
+        Species::Pine => {
+            let bottom = foot.y - 5.0;
+            if point.y < top || point.y > bottom {
+                return false;
+            }
+            let half = 1.0 + 7.0 * (point.y - top) / (bottom - top);
+            (point.x - foot.x).abs() <= half
+        }
+        Species::Maple => {
+            let bottom = foot.y - 8.0;
+            let (middle, tall) = ((top + bottom) / 2.0, (bottom - top) / 2.0);
+            let (dx, dy) = ((point.x - foot.x) / 8.0, (point.y - middle) / tall);
+            dx * dx + dy * dy <= 1.0
+        }
     }
-    let half = 1.0 + 7.0 * (point.y - top) / (bottom - top);
-    (point.x - foot.x).abs() <= half
 }
 
 /// Whether a tree rooted at `root` may show in `view`: its sprite, at its widest

@@ -433,3 +433,199 @@ origin 3 2
 kkkkkkkkkkkk
 kkkkkkkkkkkk
 ..kkkkkkkk..
+
+# A maple (D47), the far bank's wood, 16 by 28, its origin at the foot of its
+# trunk, as a pine's: a broad round crown of leaves in clumps, frame 0, or a
+# narrower upright one, frame 1, on a grey trunk. Its crown hides what is
+# behind it inside a circle (`trees::hides`).
+sprite maple
+origin 8 27
+shade topleft
+outline ramp k
+......bccb......
+....cccccccc....
+...ccccccccccb..
+..cccccbcccccc..
+.ccccccbbccccccb
+.cccccccccccccc.
+cccbcccccccbcccc
+ccbbccccccbbcccc
+cccccccccccccccc
+ccccccbccccccccb
+.cccccbbcccccccc
+ccccccccccbccccc
+cccbccccccbbcccc
+ccbbcccccccccccb
+.cccccccccccccc.
+.ccccccbbccccccc
+..cccccccccccbc.
+..ccbccccccccb..
+...bbcccccbbb...
+.....bbbbbb.....
+......oppo......
+......pppp......
+......pppp......
+......pppp......
+......pppp......
+......pppp......
+.....pppppp.....
+....pp....pp....
+
+.......cc.......
+.....cccccc.....
+....cccccccc....
+...cccccbcccc...
+...ccccbbcccc...
+..cccccccccccc..
+..ccbcccccbccc..
+.ccbbccccbbcccc.
+.cccccccccccccc.
+.ccccccbccccccc.
+.ccccccbbcccccc.
+..cccccccccbcc..
+.cccbccccccbbcc.
+.ccbbcccccccccc.
+..cccccccccccc..
+..cccccbbccccc..
+...ccccccccbc...
+...cbcccccccb...
+....bbccccbb....
+......bbbb......
+......oppo......
+......pppp......
+......pppp......
+......pppp......
+......pppp......
+......pppp......
+.....pppppp.....
+....pp....pp....
+
+# A maple's stump: the cut top, then grey bark.
+sprite maple_stump
+origin 3 4
+shade topleft
+outline ramp k
+.nnnn.
+nnmmnn
+pnnnnp
+pppppp
+pppppp
+
+# Under a maple: round its foot, reaching right past the crown.
+sprite maple_shadow
+origin 5 3
+...kkkkkkkkkk...
+.kkkkkkkkkkkkkk.
+kkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkk
+.kkkkkkkkkkkkkk.
+...kkkkkkkkkk...
+
+sprite maple_stump_shadow
+origin 2 2
+.kkkkkk.
+kkkkkkkk
+.kkkkkk.
+
+# A felled maple's trunk, in pieces as a pine's: the cut butt, grey bark in
+# slices, and the crown's leafy tip.
+sprite maple_log_butt_across
+origin 0 3
+kk
+nq
+mp
+np
+mo
+kk
+
+sprite maple_log_across
+origin 0 3
+kk
+qq
+pp
+pp
+oo
+kk
+
+kk
+qp
+pp
+po
+oo
+kk
+
+kk
+qq
+op
+pp
+oo
+kk
+
+sprite maple_log_tip_across
+origin 0 4
+...dc...
+kk.dcc..
+qqdccbc.
+ppcccbcd
+ppcbcccc
+oocccbc.
+kk.cbc..
+...bc...
+
+sprite maple_log_butt_down
+origin 3 0
+knmnmk
+kqppok
+
+sprite maple_log_down
+origin 3 0
+kqppok
+kqppok
+
+kqppok
+kppook
+
+kqopok
+kqppok
+
+sprite maple_log_tip_down
+origin 4 0
+.kqppok.
+.kqppok.
+..dccc..
+.dcccbc.
+dccbcccb
+.dccccb.
+..dcbb..
+...cb...
+
+# The river's ways over (D47): a stone to step on in the ford, scattered, and
+# a pile left standing in the broken bridge's gap.
+sprite stone
+origin 1 1
+pq
+op
+
+sprite pile
+origin 1 3
+ji
+ih
+ih
+hh
+
+# The sign at the broken bridge's north end (D47), where the logger pays to
+# repair it: a board on two posts, 12 by 10, its origin at its foot between
+# them. The hint bar gives the price.
+sprite bridge_sign
+origin 6 9
+shade topleft
+kkkkkkkkkkkk
+knnnnnnnnnnk
+knmmmmmmmmnk
+knnnnnnnnnnk
+knmmmmmmmmnk
+kkkkkkkkkkkk
+..ki....ik..
+..ki....ik..
+..ki....ik..
+..ki....ik..

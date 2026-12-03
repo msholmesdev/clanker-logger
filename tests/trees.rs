@@ -17,13 +17,17 @@ use logger::trees::{
 };
 
 #[test]
-fn each_pine_spawn_is_a_standing_tree_on_a_solid_trunk_cell() {
+fn each_pine_and_maple_spawn_is_a_standing_tree_on_a_solid_trunk_cell() {
     let world = world_at("clearing");
-    let spawns: Vec<_> = world.map.spawns_of("pine").collect();
+    // The spawns of every species, in reading order over the map's rows (D47).
+    let mut spawns: Vec<_> = (logger::Species::ALL.into_iter())
+        .flat_map(|species| world.map.spawns_of(species.spawn()).map(move |cell| (cell, species)))
+        .collect();
+    spawns.sort_by_key(|(cell, _)| (cell.row, cell.col));
     assert_eq!(world.trees.len(), spawns.len());
-    assert!(spawns.len() > 500, "the woods are woods: {} pines", spawns.len());
-    for (tree, spawn) in world.trees.iter().zip(&spawns) {
-        assert_eq!(tree.trunk, *spawn);
+    assert!(spawns.len() > 500, "the woods are woods: {} trees", spawns.len());
+    for (tree, &(spawn, species)) in world.trees.iter().zip(&spawns) {
+        assert_eq!((tree.trunk, tree.species), (spawn, species));
         assert_eq!(world.map.kind(tree.trunk), Some(TRUNK_KIND));
         assert!(world.map.is_solid(tree.trunk), "trunk cell {} is solid", tree.trunk);
     }

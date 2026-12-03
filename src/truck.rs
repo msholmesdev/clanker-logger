@@ -37,13 +37,6 @@ pub const ALONG: (i32, i32) = (12, 14);
 /// falls (D20).
 pub const SHADOW: Vec2 = vec2(3.0, 2.0);
 
-/// The colors of a piece on the bed: the bark's light and dark, and the cut
-/// wood of its ends.
-const BARK_LIGHT: Color = Color::hex(0x85603f);
-const BARK_DARK: Color = Color::hex(0x36262a);
-const CUT_LIGHT: Color = Color::hex(0xa08257);
-const CUT_DARK: Color = Color::hex(0x7d6449);
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TruckTuning {
@@ -286,6 +279,14 @@ pub fn unload(world: &mut World, events: &mut Vec<Event>) {
     });
 }
 
+/// What holds the truck back: the closed track and the train (D28), and the
+/// ford, which it cannot take (D47).
+pub fn fences(world: &World) -> Vec<Rect> {
+    let mut fences = rail::fences(world);
+    fences.extend(world.ford);
+    fences
+}
+
 /// The way the truck turns to for a press of `x` and `y`: the way pressed,
 /// keeping the way it faces on a diagonal that holds it. A turn across, which
 /// changes its footprint, only where the turned footprint fits off the closed
@@ -296,7 +297,7 @@ pub fn heading(world: &World, truck: &Truck, x: f32, y: f32) -> Option<Facing> {
         return Some(want);
     }
     let turned = footprint(truck.at, want);
-    let fences = rail::fences(world);
+    let fences = fences(world);
     let newly = fences.iter().any(|fence| fence.overlaps(turned) && !fence.overlaps(truck.rect()));
     if fits(&world.map, turned) && !newly {
         return Some(want);
@@ -340,7 +341,9 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
             let way = if x != 0.0 && y != 0.0 { vec2(x, y) } else { vec2(dx as f32, dy as f32) };
             world.map.move_body(&mut body, way * whole as f32);
             player::keep_on_map(&mut body, &world.map);
+            let ford: Vec<Rect> = world.ford.into_iter().collect();
             held_back = rail::gate(&mut body, before, &world.map, &rail::fences(world));
+            rail::gate(&mut body, before, &world.map, &ford);
         }
         let (w, h) = if facing.is_across() { ACROSS } else { ALONG };
         moved.at = (body.x + w / 2, body.y + h / 2);
@@ -422,10 +425,11 @@ fn draw_load(truck: &Truck, d: &mut DrawList) {
             let x = if truck.facing == Facing::Right { middle.x + left + long - len } else { middle.x - left - long };
             let y = middle.y + floor - 2.0 * k as f32;
             let tag = (TRUCK_LOAD_TAG, piece.id);
-            d.rect(Rect::new(x, y - 1.0, len, 1.0), BARK_LIGHT).tag(tag.0, tag.1);
-            d.rect(Rect::new(x, y, len, 1.0), BARK_DARK).tag(tag.0, tag.1);
-            d.rect(Rect::new(x, y - 1.0, 1.0, 2.0), CUT_LIGHT).tag(tag.0, tag.1);
-            d.rect(Rect::new(x + len - 1.0, y - 1.0, 1.0, 2.0), CUT_LIGHT).tag(tag.0, tag.1);
+            let [bark_light, bark_dark, cut_light, _] = piece.species.colors();
+            d.rect(Rect::new(x, y - 1.0, len, 1.0), bark_light).tag(tag.0, tag.1);
+            d.rect(Rect::new(x, y, len, 1.0), bark_dark).tag(tag.0, tag.1);
+            d.rect(Rect::new(x, y - 1.0, 1.0, 2.0), cut_light).tag(tag.0, tag.1);
+            d.rect(Rect::new(x + len - 1.0, y - 1.0, 1.0, 2.0), cut_light).tag(tag.0, tag.1);
         }
         return;
     }
@@ -433,8 +437,9 @@ fn draw_load(truck: &Truck, d: &mut DrawList) {
     for (k, piece) in truck.load.iter().enumerate() {
         let (col, row) = ((k % 3) as f32, (k / 3) as f32);
         let at = middle + vec2(bed.x + 1.0 + 3.0 * col, bed.bottom() - 2.0 - 2.0 * row);
-        d.rect(Rect::new(at.x, at.y, 2.0, 2.0), CUT_DARK).tag(TRUCK_LOAD_TAG, piece.id);
-        d.rect(Rect::new(at.x, at.y, 1.0, 1.0), CUT_LIGHT).tag(TRUCK_LOAD_TAG, piece.id);
+        let [.., cut_light, cut_dark] = piece.species.colors();
+        d.rect(Rect::new(at.x, at.y, 2.0, 2.0), cut_dark).tag(TRUCK_LOAD_TAG, piece.id);
+        d.rect(Rect::new(at.x, at.y, 1.0, 1.0), cut_light).tag(TRUCK_LOAD_TAG, piece.id);
     }
 }
 

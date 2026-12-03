@@ -39,6 +39,8 @@ Turned down: equipment that removes the player's job, which leaves the late game
 
 Turned down: a pure pay-to-unlock gate, since the far side is abstract until you stand on it.
 
+Settled by D47 (2026-12-02): the ford, crossed at the walk's pace on foot or with the cow, never by truck, and the repair paid at the bridge's sign, $2,000.
+
 ## D7. A railroad already crosses your land; late in the game you buy a station far away
 
 **Decided.** The rail line is there from the start. Late in the game, far from the warehouse, you buy a station to ship wood back.
@@ -79,7 +81,7 @@ Turned down: needing to sleep, or a stamina bar. It is a timer that punishes you
 
 **Proposed.** The cow is slow, but it goes where vehicles cannot: the dense woods and the ford.
 
-Settled in part by D27 (2026-11-29): it is slow only with a log on its sled, and it goes through the dense woods because it follows your trail and collides with nothing. The ford waits for the river (M12) and stays *Proposed*, as does that it needs no feeding.
+Settled in part by D27 (2026-11-29): it is slow only with a log on its sled, and it goes through the dense woods because it follows your trail and collides with nothing. The ford is settled by D47 (2026-12-02): the cow wades it behind the logger. That it needs no feeding stays *Proposed*.
 
 Turned down: a cow that needs feeding. It is a stamina bar by another name, the same upkeep D10 turns down.
 
@@ -531,3 +533,23 @@ As built (2026-12-02):
 - **Silent.** The trip has no sound of its own yet; the refusal is every refusal's.
 
 Turned down while building: drawing the town over the homestead's map in the same place, which would have needed every system to ask where the logger is; clearing the pines in the road's way, for the ids above; outlining the shops' doors on the ground as the drop zone is, until the designer has seen the town without it.
+
+## D47. The river: a ford at the walk's pace, the bridge paid at its sign, maple
+
+**Decided** (2026-12-02) by the designer: "Start on M12", and the agent's recommended answer to each of four questions. It settles D6's ford, D12's ford, and maple's numbers in D15's curve; that the cow needs no feeding stays *Proposed* (D12).
+
+- **The ford, at full pace.** Shallow cells the logger walks as they walk grass, carrying a piece or leading the cow with a log on its sled, from the start. The truck cannot take it (D39): it is held at the ford's edge. The ford is the truck's gate, as D6 has it: the far bank is reached early on foot and with the cow, and the bridge buys a truck across.
+- **The bridge, paid at its sign, $2,000.** A sign stands at the broken bridge's north end; with the money, `a` there repairs it on the spot. It comes after the chainsaw ($1,200) in the order of purchases, and the logger has seen the bridge before they buy it.
+- **Maple pays twice pine and weighs half again.** Orders pay $20 a meter of maple, scrap $4. A meter weighs 30 kg, so the hand lifts 2.5 m and walks slowly with anything over 1.3 m. Its trunks are 10 to 14 m, against pine's 8 to 11. The cow and the truck count for more on the far bank.
+- **Maple orders once a maple piece reaches stock.** The board asks for pine until the first piece of maple comes into stock; from then on a new order is maple one time in three. A new player is never asked for wood they cannot reach.
+
+As built (2026-12-02):
+
+- **The map.** `scripts/make_map.py` lays the far side: the ford, kind `ford`, four columns across the river where the old foot trail meets it, with a trail on south to the logging road; the bridge, four columns on the road south, deck (`bridge`) two rows out from each bank and between them the gap (`bridge_gap`, solid, drawn as water with piles standing in it); the logging road from the bridge south-west to the station's site on the rail line's east side, with a spur east to the cabin's site, both clearings with a spawn, `station_site` and `cabin_site`; the sign's spawn, `bridge_sign`, two rows above the river west of the road; and `m` is `trunk + maple`. The new roads, clearings and the bridge's and ford's banks take 160 trees off the map and add none, 7,777 now, the first at row 117. The homestead's corner and the header are as they were but the new kinds, grounds, scatter and legend lines, which the script keeps in step.
+- **Ids in reading order, whatever the species.** `trees::from_map` gives the map's trees their ids in reading order over the rows, pines and maples together, as it gave the pines alone before, so every tree above row 117 keeps its id. Those after shift down; a save made before M12 that felled trees there keeps its stumps and pieces by their cells and its trees felled by cell, and only a lying log's bark pattern, hashed from its tree's id, may change. `save::VERSION` stays 2.
+- **The truck at the ford.** `World::ford` is the box round the ford's cells, found once at the start; `truck::fences` adds it to the closed track's, so the truck is held at its edge as at the track and does not turn into it. A trunk does not fall or lie in the ford or on the bridge (`felling::blocker`), so the ways over stay clear.
+- **The repair.** `Item::Bridge`, at the tuning's `bridge_price`, sold by no store (`Item::store` is `None`) but bought with `shop::buy` at the sign by a fresh `a` within 14 px (`river::press`); `river::repair` sets the gap's cells to deck, and a load does it again for a save that bought it. The hint bar: "Z fix bridge $2000", or "bridge: short $500". The sign, `bridge_sign` in `world.sprites`, stands among the figures until the repair. The repair is heard as any purchase, `bought`.
+- **What the board knows.** `World::known`, the species that have reached stock, learned each step by `orders::top_up`; a save keeps it (`Kept::known`), so a maple piece sold keeps maple on the board. The `Rng` is drawn once more for an order only once maple is known, so the board's draws before that are as they were.
+- **Maple's look.** A round crown of the grass ramp's greens in clumps on a grey trunk of the stone ramp, two frames, its stump, shadows, and logs with grey bark and a leafy tip; on the sled and the truck's bed its bark is grey. The palette is full (D40), so nothing new.
+
+Turned down: a ford at half pace, which lengthens every crossing with the cow; a ford on foot only, which goes against D12; the bridge in the warehouse's menu or in town, bought without being seen; maple orders from the start, which would wait unfillable, or once the cow is owned; writing the price on the sign, which the 8-px font does not fit.

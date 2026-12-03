@@ -104,11 +104,11 @@ fn a_trunk_lies_on_the_cells_from_its_stump_the_way_it_fell() {
 #[test]
 fn pines_are_8_to_11_meters_and_4_to_6_cells() {
     let world = world_at("clearing");
-    let lengths: std::collections::BTreeSet<u32> =
-        world.trees.iter().map(|tree| tree.length()).collect();
+    let pines = || world.trees.iter().filter(|tree| tree.species == logger::Species::Pine);
+    let lengths: std::collections::BTreeSet<u32> = pines().map(|tree| tree.length()).collect();
     assert_eq!(lengths.first(), Some(&16));
     assert_eq!(lengths.last(), Some(&22));
-    for tree in &world.trees {
+    for tree in pines() {
         let cells = (tree.length() * 2).div_ceil(8);
         assert!((4..=6).contains(&cells), "tree {} covers {cells} cells", tree.id);
     }

@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
-    haul, map_rect, planting, rail, town, truck, warehouse, wood,
+    haul, map_rect, planting, rail, river, town, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 34] = [
+pub const STARTS: [&str; 37] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -45,10 +45,16 @@ pub const STARTS: [&str; 34] = [
     "river",
     "west_road",
     "town",
+    "ford",
+    "maple",
+    "bridge",
 ];
 
 /// The money `town` starts with: enough for everything the town sells.
 pub const TOWN_MONEY: u32 = 3000;
+
+/// Where `bridge` stands the logger's feet from the bridge's sign's foot.
+pub const BRIDGE_SIGN_BESIDE: (i32, i32) = (12, 2);
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
 /// 3 m, which its stock fills, 2 of 2 m, of which it holds one, and 2 of 4 m.
@@ -321,8 +327,8 @@ pub fn build(world: &mut World, name: &str) {
             world.player = Player::on_cell(&world.map, fork);
             world.player.facing = Facing::Right;
         }
-        // At the end of the road south, where the bridge will be (M12), facing
-        // the river and the trestle downstream of it.
+        // At the end of the road south, at the broken bridge (D47), facing the
+        // river and the trestle downstream of it.
         "river" => {
             let bridge = (world.map.spawns_of("bridge").next()).expect("the map has a bridge site");
             world.player = Player::on_cell(&world.map, bridge);
@@ -343,6 +349,30 @@ pub fn build(world: &mut World, name: &str) {
             world.player = Player::on_cell(&world.town.map, cell);
             world.player.facing = Facing::Left;
             world.money = TOWN_MONEY;
+        }
+        // At the old foot trail's end on the river's bank, facing the ford
+        // (D47): walking down wades it to the far bank.
+        "ford" => {
+            let ford = (world.map.spawns_of(river::FORD).next()).expect("the map has a ford");
+            world.player = Player::on_cell(&world.map, ford);
+            world.player.facing = Facing::Down;
+        }
+        // On the far bank, by the maple nearest the ford that falls east in
+        // the open with the way clear, facing it (D47).
+        "maple" => {
+            let ford = (world.map.spawns_of(river::FORD).next()).expect("the map has a ford");
+            let index = tree_to_fell_from(world, ford, Facing::Right, true, Some(Species::Maple))
+                .expect("a maple to fell near the ford");
+            world.player = stand_by(world, index, Facing::Right);
+        }
+        // At the broken bridge's sign, beside it on the road's side, facing it,
+        // with the repair's price (D47).
+        "bridge" => {
+            let foot = river::sign(&world.map).expect("the map has the bridge's sign");
+            let (dx, dy) = BRIDGE_SIGN_BESIDE;
+            world.player = Player::standing_at((foot.x as i32 + dx, foot.y as i32 + dy));
+            world.player.facing = Facing::Left;
+            world.money = Item::Bridge.price(&world.tuning.shop);
         }
         other => panic!(
             "no start `{other}`; the starts are {}",
@@ -513,15 +543,29 @@ fn in_the_open(world: &World, player: &Player, trunk: Cell) -> bool {
 /// `clear` is false; ties go to the lower id.
 pub fn tree_to_fell(world: &World, toward: Facing, clear: bool) -> Option<usize> {
     let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    tree_to_fell_from(world, start, toward, clear, None)
+}
+
+/// The same, nearest `from` and of `species` if given.
+pub fn tree_to_fell_from(
+    world: &World,
+    from: Cell,
+    toward: Facing,
+    clear: bool,
+    species: Option<Species>,
+) -> Option<usize> {
     let distance = |cell: Cell| {
-        let dx = i64::from(cell.col) - i64::from(start.col);
-        let dy = i64::from(cell.row) - i64::from(start.row);
+        let dx = i64::from(cell.col) - i64::from(from.col);
+        let dy = i64::from(cell.row) - i64::from(from.row);
         dx * dx + dy * dy
     };
     (0..world.trees.len())
         .filter(|&index| {
-            let player = stand_by(world, index, toward);
             let tree = &world.trees[index];
+            if species.is_some_and(|species| species != tree.species) {
+                return false;
+            }
+            let player = stand_by(world, index, toward);
             can_stand(world, &player)
                 && in_the_open(world, &player, tree.trunk)
                 && felling::target(&player, &world.map, &world.trees) == Some(index)

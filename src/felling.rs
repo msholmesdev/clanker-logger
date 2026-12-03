@@ -109,6 +109,11 @@ pub fn blocker(
     cells.iter().find_map(|&cell| match map.kind(cell) {
         None => Some(Blocker::Edge),
         Some(_) if map.is_solid(cell) => Some(Blocker::Solid { cell }),
+        // The river's ways over stay clear (D47): a trunk in the ford or on the
+        // bridge is blocked as one on the water.
+        Some(kind) if [crate::river::FORD_KIND, crate::river::BRIDGE_KIND].contains(&kind) => {
+            Some(Blocker::Solid { cell })
+        }
         Some(kind) if RAIL_KINDS.contains(&kind) => Some(Blocker::Rail { cell }),
         Some(_) => (lying.iter())
             .find(|(_, on)| on.contains(&cell))

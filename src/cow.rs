@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W};
 use crate::wood::{PX_PER_M, Piece};
-use crate::{Event, Facing, Item, World, felling, haul, map_rect, shop, sound, warehouse};
+use crate::{Event, Facing, Item, Species, World, felling, haul, map_rect, shop, sound, warehouse};
 
 /// The tags of the cow, its shadow, the sled, the log on it by the piece's id,
 /// and the lead.
@@ -42,18 +42,22 @@ pub const JUMP: usize = 16;
 /// A point of the trail: where the logger's feet were, in whole pixels.
 pub type Point = (i32, i32);
 
-/// The colors of the lead and the traces, and of a log on the sled across its
-/// width: ink, the bark's three shades, ink.
+/// The colors of the lead and the traces.
 const ROPE_COLOR: Color = Color::hex(0xa08257);
 const TRACE_COLOR: Color = Color::hex(0x36262a);
-const LOG_COLORS: [Color; 6] = [
-    Color::hex(0x1a1c2c),
-    Color::hex(0x85603f),
-    Color::hex(0x5c3f2f),
-    Color::hex(0x5c3f2f),
-    Color::hex(0x36262a),
-    Color::hex(0x1a1c2c),
-];
+/// The ink each side of a log on the sled.
+const INK: Color = Color::hex(0x1a1c2c);
+
+/// The colors of a log of `species` on the sled across its width: ink, the
+/// bark's three shades, ink.
+fn log_colors(species: Species) -> [Color; 6] {
+    let middle = match species {
+        Species::Pine => Color::hex(0x5c3f2f),
+        Species::Maple => Color::hex(0x686b7a),
+    };
+    let [light, dark, ..] = species.colors();
+    [INK, light, middle, middle, dark, INK]
+}
 /// The cut wood of a log's end, the same four rows.
 const CUT_COLORS: [Color; 4] = [
     Color::hex(0xa08257),
@@ -460,7 +464,7 @@ fn draw_load(cow: &Cow, piece: &Piece, tuning: &CowTuning, d: &mut DrawList) {
         let off = row as f32 - 3.0;
         if across { vec2(0.0, off) } else { vec2(off, 0.0) }
     };
-    for (row, color) in LOG_COLORS.iter().enumerate() {
+    for (row, color) in log_colors(piece.species).iter().enumerate() {
         d.line(butt + side(row), end + side(row), *color).tag(SLED_LOAD_TAG, piece.id);
     }
     for (row, color) in CUT_COLORS.iter().enumerate() {
@@ -474,7 +478,7 @@ fn draw_load(cow: &Cow, piece: &Piece, tuning: &CowTuning, d: &mut DrawList) {
         }
     }
     if piece.crown {
-        d.sprite("log_tip_across", butt + way * (long - TIP).max(0.0))
+        d.sprite(piece.species.log_sprites(true)[2], butt + way * (long - TIP).max(0.0))
             .rotate(way.angle())
             .tag(SLED_LOAD_TAG, piece.id);
     }

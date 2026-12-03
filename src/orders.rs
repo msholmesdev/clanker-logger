@@ -7,6 +7,10 @@
 //! sleep, the order that has waited longest is replaced the same way (D29).
 //!
 //! Any piece in stock sells as scrap, one at a time, at the scrap rate a meter.
+//!
+//! The board asks for pine until a maple piece first reaches stock (D47); from
+//! then on a new order is maple one time in `maple_one_in`, by the same `Rng`,
+//! which is drawn once more only then.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +32,12 @@ pub struct OrdersTuning {
     pub pine_pay_per_m: u32,
     /// What a meter of pine sells for as scrap.
     pub pine_scrap_per_m: u32,
+    /// What an order pays for a meter of maple, and what a meter of it sells
+    /// for as scrap (D47).
+    pub maple_pay_per_m: u32,
+    pub maple_scrap_per_m: u32,
+    /// Once maple is known, a new order asks for it one time in this many.
+    pub maple_one_in: u32,
 }
 
 impl OrdersTuning {
@@ -36,6 +46,7 @@ impl OrdersTuning {
     pub fn pay(&self, species: Species, half_meters: u32, count: u32) -> u32 {
         let per_m = match species {
             Species::Pine => self.pine_pay_per_m,
+            Species::Maple => self.maple_pay_per_m,
         };
         count * half_meters * per_m / 2
     }
@@ -45,6 +56,7 @@ impl OrdersTuning {
     pub fn scrap(&self, species: Species, half_meters: u32) -> u32 {
         let per_m = match species {
             Species::Pine => self.pine_scrap_per_m,
+            Species::Maple => self.maple_scrap_per_m,
         };
         half_meters * per_m / 2
     }
@@ -110,12 +122,24 @@ fn draw_order(world: &mut World, not: Option<u32>) -> Option<Order> {
     let low = tuning.count_min.max(1);
     let high = tuning.count_max.max(low);
     let count = world.rng.range_i32(low as i32, high as i32 + 1) as u32;
-    Some(Order::new(world.ids.next_id(), Species::Pine, half_meters, count, &tuning))
+    let maple = world.known.contains(&Species::Maple) && world.rng.index(tuning.maple_one_in.max(1) as usize) == 0;
+    let species = if maple { Species::Maple } else { Species::Pine };
+    Some(Order::new(world.ids.next_id(), species, half_meters, count, &tuning))
 }
 
-/// Brings the board to the tuning's `slots` orders: new ones on the end, or the
-/// last ones off it.
+/// Learns each species in stock that the board did not know (D47).
+pub fn learn(world: &mut World) {
+    for piece in &world.stock {
+        if !world.known.contains(&piece.species) {
+            world.known.push(piece.species);
+        }
+    }
+}
+
+/// Learns the species in stock, then brings the board to the tuning's `slots`
+/// orders: new ones on the end, or the last ones off it.
 pub fn top_up(world: &mut World) {
+    learn(world);
     let slots = world.tuning.orders.slots as usize;
     world.orders.truncate(slots);
     while world.orders.len() < slots {
@@ -229,6 +253,9 @@ pub fn check(world: &World) -> Result<(), String> {
         }
         if world.orders[..index].iter().any(|other| other.id == order.id) {
             return Err(format!("two orders have the id {}", order.id));
+        }
+        if order.species != Species::Pine && !world.known.contains(&order.species) {
+            return Err(format!("order {} asks for {} before any reached stock", order.id, order.species.name()));
         }
     }
     Ok(())

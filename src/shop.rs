@@ -28,6 +28,8 @@ pub enum Item {
     Chainsaw,
     /// The small truck, which takes several pieces home (D39).
     Truck,
+    /// The broken bridge's repair (D6, D47), paid at its sign, not in a menu.
+    Bridge,
 }
 
 impl Item {
@@ -50,6 +52,7 @@ impl Item {
             Item::BowSaw => tuning.bow_saw_price,
             Item::Chainsaw => tuning.chainsaw_price,
             Item::Truck => tuning.truck_price,
+            Item::Bridge => tuning.bridge_price,
         }
     }
 
@@ -62,16 +65,18 @@ impl Item {
             Item::BowSaw => "Bow saw".to_string(),
             Item::Chainsaw => "Chainsaw".to_string(),
             Item::Truck => "Small truck".to_string(),
+            Item::Bridge => "Bridge repair".to_string(),
         }
     }
 
-    /// Who sells it (D46).
-    pub fn store(self) -> Store {
+    /// Who sells it (D46); none for the bridge, paid for at its sign (D47).
+    pub fn store(self) -> Option<Store> {
         match self {
-            Item::Capacity | Item::Saplings => Store::Warehouse,
-            Item::Cow => Store::Farm,
-            Item::BowSaw | Item::Chainsaw => Store::Hardware,
-            Item::Truck => Store::Garage,
+            Item::Capacity | Item::Saplings => Some(Store::Warehouse),
+            Item::Cow => Some(Store::Farm),
+            Item::BowSaw | Item::Chainsaw => Some(Store::Hardware),
+            Item::Truck => Some(Store::Garage),
+            Item::Bridge => None,
         }
     }
 
@@ -97,6 +102,8 @@ pub struct ShopTuning {
     pub chainsaw_price: u32,
     /// The price of the small truck (D39).
     pub truck_price: u32,
+    /// The price of the bridge's repair (D47).
+    pub bridge_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -113,14 +120,15 @@ pub fn on_sale(world: &World, item: Item) -> bool {
 /// What `store` lists, in its order.
 pub fn for_sale(world: &World, store: Store) -> Vec<Item> {
     (Item::ALL.into_iter())
-        .filter(|&item| item.store() == store && on_sale(world, item))
+        .filter(|&item| item.store() == Some(store) && on_sale(world, item))
         .collect()
 }
 
 /// Buys `item`, taking its price from the money, or refuses for want of it.
 /// Nothing happens to one already owned or not on sale. Saplings go into the logger's hands,
 /// the others into what is owned; the cow and the truck stand at the west
-/// road's end (D46). Returns whether it was bought.
+/// road's end (D46), and the bridge is repaired (D47). Returns whether it was
+/// bought.
 pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     if owned(world, item) || !on_sale(world, item) {
         return false;
@@ -143,6 +151,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     match item {
         Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
+        Item::Bridge => crate::river::repair(world),
         _ => {}
     }
     events.push(Event::Bought {

@@ -9,12 +9,14 @@
 //! leads to a town (D46), where a farm sells the cow, which, led, follows their
 //! trail with a sled that takes a whole trunk; a hardware store the bow saw and
 //! chainsaw, which cut faster; and a garage the truck, which, driven, takes
-//! several pieces home. Deer, rabbits, foxes and birds wander the grass and
-//! keep away from the logger.
+//! several pieces home. Over the river to the south, which the logger and the
+//! cow wade at the ford and the truck crosses once the bridge is repaired, the
+//! far bank grows maple, heavier and better paid (D47). Deer, rabbits, foxes
+//! and birds wander the grass and keep away from the logger.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `shop`, `town`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `shop`, `town`, `river`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -36,6 +38,7 @@ pub mod orders;
 pub mod planting;
 pub mod player;
 pub mod rail;
+pub mod river;
 pub mod save;
 pub mod scenarios;
 pub mod shop;
@@ -150,6 +153,9 @@ pub struct World {
     pub stock: Vec<Piece>,
     /// The orders on the board, a row each.
     pub orders: Vec<Order>,
+    /// The species that have reached stock, which orders may ask for beyond
+    /// pine (D47), in the order they came.
+    pub known: Vec<Species>,
     /// Dollars, from orders and scrap.
     pub money: u32,
     /// What has been bought at the shop, in the order it was.
@@ -170,6 +176,8 @@ pub struct World {
     pub warehouse: Cell,
     /// The town off the west edge, and whether the logger is there (D46).
     pub town: Town,
+    /// The box round the ford's cells, which the truck cannot enter (D47).
+    pub ford: Option<Rect>,
     /// The top-left of the view in the world, in whole pixels.
     pub camera: Vec2,
     /// The input of the last step, for the buttons newly pressed.
@@ -324,6 +332,7 @@ impl Game for World {
             .expect("homestead.map has a warehouse");
         let player = Player::on_cell(&map, start);
         let rail = Rail::new(&tuning.rail);
+        let ford = river::ford(&map);
         let mut world = World {
             rng: Rng::new(seed),
             camera: camera::follow(player.feet(), &map),
@@ -341,6 +350,7 @@ impl Game for World {
             carry: None,
             stock: Vec::new(),
             orders: Vec::new(),
+            known: Vec::new(),
             money: 0,
             bought: Vec::new(),
             menu: None,
@@ -351,6 +361,7 @@ impl Game for World {
             wildlife: Wildlife::new(seed),
             warehouse,
             town: Town::new(),
+            ford,
             prev_input: Input::NONE,
         };
         let start = world.tuning.start.clone();
@@ -394,6 +405,7 @@ impl Game for World {
                 || haul::step(self, input, events)
                 || truck::press(self, input, events)
                 || cow::press(self, input, events)
+                || river::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
@@ -445,6 +457,7 @@ impl Game for World {
         cow::check(self)?;
         truck::check(self)?;
         rail::check(self)?;
+        river::check(self)?;
         clock::check(self)?;
         animals::check(self)?;
         camera::check(self.camera, town::map(self))

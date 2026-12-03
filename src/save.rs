@@ -4,7 +4,8 @@
 //! hand, the woods as they were left (the map's pines felled, the pines grown
 //! from saplings, the stumps, the saplings growing, and the trunks and pieces
 //! lying on the ground), the log on the cow's sled, the pieces on the truck's
-//! bed, and where ids go on.
+//! bed, the species the board knows (D47), and where ids go on. The bridge's
+//! repair is among what was bought, and a load lays its deck again.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -65,6 +66,8 @@ pub struct Kept {
     pub sled: Option<Piece>,
     /// The pieces on the truck's bed (D39).
     pub truck: Vec<Piece>,
+    /// The species that have reached stock, which orders may ask for (D47).
+    pub known: Vec<Species>,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -87,6 +90,7 @@ impl Default for Kept {
             trunks: Vec::new(),
             sled: None,
             truck: Vec::new(),
+            known: Vec::new(),
             next_id: 0,
         }
     }
@@ -139,6 +143,7 @@ pub fn kept(world: &World) -> Kept {
         trunks: world.trunks.clone(),
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
+        known: world.known.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -196,6 +201,10 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.stock = kept.stock;
     world.orders = kept.orders;
     world.bought = kept.bought;
+    world.known = kept.known;
+    if crate::river::repaired(&world) {
+        crate::river::repair(&mut world);
+    }
     world.saplings = kept.saplings;
     world.cow = None;
     cow::arrive(&mut world);

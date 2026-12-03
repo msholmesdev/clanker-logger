@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Tab, World, bucking, cow, felling, haul, town, truck, warehouse};
+use crate::{Tab, World, bucking, cow, felling, haul, river, town, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -188,6 +188,11 @@ fn keys(world: &World) -> Vec<Hint> {
     match cow::offer(world) {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
         Some(cow::Offer::Deliver) => hints.push(deliver(world)),
+        None => {}
+    }
+    match river::offer(world) {
+        Some(river::Offer::Repair(price)) => hints.push(key("Z", &format!("fix bridge ${price}"))),
+        Some(river::Offer::Poor(short)) => hints.push(note(&format!("bridge: short ${short}"))),
         None => {}
     }
     if menu::can_open(world) {

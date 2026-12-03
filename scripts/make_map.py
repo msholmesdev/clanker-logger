@@ -6,8 +6,9 @@ Keeps the file's header (its kinds, ground, scatter and legend) and the top-left
 100x70 cells, the homestead as it was drawn by hand, exactly as they are, and
 lays out every other cell from the plan below: the woods round the homestead,
 the near woods, the hills with their loop road and landings, the river with the
-trestle that carries the line over it, and the woods over the river, which M12
-redoes. It writes the same bytes every time it runs, and running it again on its
+trestle that carries the line over it, the ford and the broken bridge (D47), and
+the far side: its maple and cedar, the logging road from the bridge to the
+station's site with its spur to the cabin's, and the trail from the ford. It writes the same bytes every time it runs, and running it again on its
 own output changes nothing, so the corner can be edited by hand and the rest
 laid out again. Edits outside the corner are lost when it runs.
 
@@ -29,6 +30,7 @@ RAIL = {76: ":", 77: ":", 78: "|", 79: "|", 80: ":", 81: ":"}
 
 # Keys of the legend.
 GRASS, DIRT, WATER, TRESTLE = ".", ",", "~", "%"
+FORD, BRIDGE, GAP = "f", "b", "x"
 PINE, OAK, OLD_OAK, MAPLE, CEDAR = "t", "o", "O", "m", "c"
 TREES = PINE + OAK + OLD_OAK + MAPLE + CEDAR
 
@@ -43,17 +45,29 @@ HEADER = [
     ),
     ("ground water rs noise 12 edge 2 8", "ground trestle hij streaks 8 1 0 edge 0 1"),
     (
+        "kind trestle solid",
+        "# The river's ways over (D47): the ford, shallow water that the logger and the\n"
+        "# cow wade and the truck cannot; the bridge's deck, walked and driven; and the\n"
+        "# gap in the broken bridge, solid as water is, until the bridge is repaired and\n"
+        "# the game lays deck over it.\n"
+        "kind ford\n"
+        "kind bridge\n"
+        "kind bridge_gap solid",
+    ),
+    ("ground water rs noise 12 edge 2 8", "ground ford st noise 5 edge 2 8\nground bridge_gap rs noise 12 edge 0 1"),
+    ("ground trestle hij streaks 8 1 0 edge 0 1", "ground bridge hij streaks 8 1 0 edge 0 1"),
+    (
         "scatter rail rail_right 100 left:rail",
         "scatter trestle rail_left 100 right:trestle\nscatter trestle rail_right 100 left:trestle",
     ),
     (
         "legend t = trunk + pine",
-        "# Each zone's trees (D40), all pines until their species is built: young oak\n"
-        "# in the near woods, old oak in the hills, maple on the far bank and cedar\n"
-        "# on the far ridge.\n"
+        "# Each zone's trees (D40), pines until their species is built: young oak in\n"
+        "# the near woods, old oak in the hills, maple on the far bank (D47) and\n"
+        "# cedar on the far ridge.\n"
         "legend o = trunk + pine\n"
         "legend O = trunk + pine\n"
-        "legend m = trunk + pine\n"
+        "legend m = trunk + maple\n"
         "legend c = trunk + pine\n"
         "legend % = trestle\n"
         "# The places of the wider map (D40), on its roads, for the game and its\n"
@@ -64,6 +78,24 @@ HEADER = [
         "legend L = dirt + landing\n"
         "legend B = dirt + bridge\n"
         "legend D = dirt + ford",
+    ),
+    (
+        "scatter trestle rail_right 100 left:trestle",
+        "# Stones to step on in the ford, and the broken bridge's piles in its gap.\n"
+        "scatter ford stone 30 spacing 7\n"
+        "scatter bridge_gap pile 45 spacing 8",
+    ),
+    (
+        "legend D = dirt + ford",
+        "# The river's ways over (D47): the ford, the bridge's deck at each bank, the\n"
+        "# gap in the broken bridge, the sign at its north end where the logger pays to\n"
+        "# repair it, and the far side's two sites on the logging road.\n"
+        "legend f = ford\n"
+        "legend b = bridge\n"
+        "legend x = bridge_gap\n"
+        "legend R = grass + bridge_sign\n"
+        "legend Q = dirt + cabin_site\n"
+        "legend Z = dirt + station_site",
     ),
 ]
 
@@ -133,11 +165,29 @@ HILL_LOOP = [
 ]
 # Its three landings, clearings to park, load and turn in: middle, size.
 LANDINGS = [((221, 17), (12, 8)), ((284, 48), (10, 12)), ((250, 96), (14, 8))]
-# The road south from the fork to where the bridge will be (M12).
+# The road south from the fork to the bridge.
 ROAD_SOUTH = [(181, 51), (186, 70), (183, 90), (182, 104), (182, 124)]
-# The old foot trail from the road east of the crossing to where the ford will
-# be (M12), a cell wide: too narrow for the truck where the trees close in.
+# The old foot trail from the road east of the crossing to the ford, a cell
+# wide: too narrow for the truck where the trees close in.
 TRAIL = [(101, 50), (110, 60), (122, 74), (134, 92), (146, 106), (151, 126)]
+
+# The ford (D47): these columns across the river, shallow from bank to bank.
+FORD_COLS = range(150, 154)
+# The bridge (D6, D47): these columns across the river, the road widened to
+# them at each end; its deck reaches this many rows out from each bank, and
+# the rest between is the gap until it is repaired.
+BRIDGE_COLS = range(181, 185)
+DECK_ROWS = 2
+# The column of the sign at the bridge's north end, beside the road, two rows
+# above the river, where the logger pays to repair it.
+SIGN_COL = 179
+# Over the river: the logging road from the bridge south-west across the far
+# bank to the station's site on the rail line's east side (D40), its spur east
+# to the cabin's site, and the trail from the ford south to the logging road.
+LOGGING_ROAD = [(182, 128), (180, 138), (168, 148), (150, 156), (130, 164), (110, 172), (92, 180)]
+SPUR = [(180, 138), (204, 146), (228, 152), (242, 158)]
+FORD_TRAIL = [(151, 128), (150, 140), (151, 158)]
+SITES = [((92, 180), (14, 10), "Z"), ((242, 158), (12, 10), "Q")]
 
 
 def lay_out(core):
@@ -152,11 +202,8 @@ def lay_out(core):
                     if 0 <= col + dc < WIDTH and 0 <= row + dr < HEIGHT:
                         open_[row + dr][col + dc] = True
 
-    for col, row in path(ROAD_EAST) + path(HILL_LOOP) + path(ROAD_SOUTH):
-        for dr in (0, 1):
-            for dc in (0, 1):
-                put(col + dc, row + dr, DIRT)
-    for (mc, mr), (w, h) in LANDINGS:
+    def clearing(middle, size):
+        (mc, mr), (w, h) = middle, size
         for row in range(mr - h // 2, mr + h - h // 2):
             for col in range(mc - w // 2, mc + w - w // 2):
                 # Rounded: the corners stay grass.
@@ -164,17 +211,49 @@ def lay_out(core):
                 dy = (row - mr + 0.5) / (h / 2)
                 if dx * dx + dy * dy <= 1.15:
                     put(col, row, DIRT)
-    for col, row in path(TRAIL):
+
+    roads = path(ROAD_EAST) + path(HILL_LOOP) + path(ROAD_SOUTH) + path(LOGGING_ROAD) + path(SPUR)
+    for col, row in roads:
+        for dr in (0, 1):
+            for dc in (0, 1):
+                put(col + dc, row + dr, DIRT)
+    for middle, size in LANDINGS:
+        clearing(middle, size)
+    for middle, size, _ in SITES:
+        clearing(middle, size)
+    for col, row in path(TRAIL) + path(FORD_TRAIL):
         put(col, row, DIRT, clear=0)
 
-    for col in range(WIDTH):
+    def wet(col, row):
         middle, half = river(col)
+        return abs(row + 0.5 - middle) <= half
+
+    for col in range(WIDTH):
         for row in range(HEIGHT):
-            if abs(row + 0.5 - middle) <= half:
+            if wet(col, row):
                 key = TRESTLE if col in (78, 79) else WATER
                 put(col, row, key)
             elif col in RAIL:
                 put(col, row, RAIL[col], clear=0)
+
+    # The ford, and the trail's ends widened to it on each bank.
+    for col in FORD_COLS:
+        rows = [row for row in range(HEIGHT) if wet(col, row)]
+        for row in rows:
+            put(col, row, FORD)
+        for row in (rows[0] - 1, rows[-1] + 1):
+            put(col, row, DIRT)
+    # The bridge: deck from each bank, the gap between, and the road four cells
+    # wide for a few rows at each end, so the truck lines up with it.
+    for col in BRIDGE_COLS:
+        rows = [row for row in range(HEIGHT) if wet(col, row)]
+        for i, row in enumerate(rows):
+            put(col, row, BRIDGE if i < DECK_ROWS or i >= len(rows) - DECK_ROWS else GAP)
+        for k in range(1, 5):
+            put(col, rows[0] - k, DIRT)
+            put(col, rows[-1] + k, DIRT)
+    sign = (SIGN_COL, min(row for row in range(HEIGHT) if wet(BRIDGE_COLS[0], row)) - 2)
+    put(*sign, GRASS)
 
     # The trees, one at most in each 2x2 cell of the tree grid (D31), on one of
     # its four cells by a hash, as the homestead's were drawn.
@@ -195,10 +274,21 @@ def lay_out(core):
     grid[ROAD_EAST[-1][1]][ROAD_EAST[-1][0]] = "F"
     for (col, row), _ in LANDINGS:
         grid[row][col] = "L"
-    for points, key in ((ROAD_SOUTH, "B"), (TRAIL, "D")):
-        cells = path(points)
-        wet = next(i for i, (col, row) in enumerate(cells) if grid[row][col] in (WATER, TRESTLE))
-        col, row = cells[wet - 1]
+    # The bridge's place is the road south's last cell before the deck; the
+    # ford's the bank's cell above the ford's second column, where the trail
+    # meets it.
+    cells = path(ROAD_SOUTH)
+    first = next(i for i, (col, row) in enumerate(cells) if grid[row][col] not in (DIRT, GRASS))
+    col, row = cells[first - 1]
+    assert grid[row][col] == DIRT, ("B", col, row)
+    grid[row][col] = "B"
+    col = FORD_COLS[1]
+    row = min(row for row in range(HEIGHT) if wet(col, row)) - 1
+    assert grid[row][col] == DIRT, ("D", col, row)
+    grid[row][col] = "D"
+    assert grid[sign[1]][sign[0]] == GRASS, sign
+    grid[sign[1]][sign[0]] = "R"
+    for (col, row), _, key in SITES:
         assert grid[row][col] == DIRT, (key, col, row)
         grid[row][col] = key
 
@@ -251,7 +341,13 @@ def main():
     grid = out[len(out) - HEIGHT :]
     count = {key: sum(r.count(key) for r in grid) for key in TREES}
     print(f"{WIDTH}x{HEIGHT} cells, trees {sum(count.values())}: " + ", ".join(f"{k} {n}" for k, n in count.items()))
-    for key, name in (("F", "fork"), ("L", "landing"), ("B", "bridge"), ("D", "ford")):
+    ways = {name: sum(r.count(key) for r in grid) for key, name in ((FORD, "ford"), (BRIDGE, "deck"), (GAP, "gap"))}
+    print("the river's ways over, in cells: " + ", ".join(f"{name} {n}" for name, n in ways.items()))
+    places = (
+        ("F", "fork"), ("L", "landing"), ("B", "bridge"), ("D", "ford"), ("R", "bridge_sign"),
+        ("Z", "station_site"), ("Q", "cabin_site"),
+    )
+    for key, name in places:
         print(name, [(c, r) for r, row in enumerate(grid) for c, ch in enumerate(row) if ch == key])
 
 

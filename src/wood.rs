@@ -243,6 +243,7 @@ pub fn draw(trunks: &[Trunk], map: &Map, view: Rect, d: &mut DrawList) {
     for trunk in trunks {
         if trunk.rect(map).overlaps(view) {
             let look = Look {
+                species: trunk.species,
                 tree: trunk.tree,
                 offset: trunk.offset,
                 half_meters: trunk.half_meters,
@@ -254,10 +255,12 @@ pub fn draw(trunks: &[Trunk], map: &Map, view: Rect, d: &mut DrawList) {
     }
 }
 
-/// What a log looks like: its tree and its place on the tree's line, which pick
-/// its slices' frames, its length, and whether it ends in the crown's tip.
+/// What a log looks like: its species' sprites, its tree and its place on the
+/// tree's line, which pick its slices' frames, its length, and whether it ends
+/// in the crown's tip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Look {
+    pub species: Species,
     pub tree: u32,
     pub offset: u32,
     pub half_meters: u32,
@@ -269,6 +272,7 @@ impl Look {
     /// slices are hashed as a butt piece's.
     pub fn of(piece: &Piece) -> Look {
         Look {
+            species: piece.species,
             tree: piece.tree,
             offset: 0,
             half_meters: piece.half_meters,
@@ -291,11 +295,8 @@ pub fn draw_log(
     tag: (&'static str, u32),
     d: &mut DrawList,
 ) {
-    let ([butt_sprite, slice_sprite, tip_sprite], step) = if toward.is_across() {
-        (["log_butt_across", "log_across", "log_tip_across"], vec2(1.0, 0.0))
-    } else {
-        (["log_butt_down", "log_down", "log_tip_down"], vec2(0.0, 1.0))
-    };
+    let [butt_sprite, slice_sprite, tip_sprite] = look.species.log_sprites(toward.is_across());
+    let step = if toward.is_across() { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) };
     let long = (look.half_meters * PX_PER_M / 2) as f32;
     let first = look.offset * PX_PER_M / 2;
     let sign = match toward {

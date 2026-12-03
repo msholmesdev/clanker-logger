@@ -28,8 +28,9 @@ pub const LOAD_HEIGHT: f32 = 6.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HaulTuning {
-    /// What a meter of pine weighs.
+    /// What a meter of pine weighs, and of maple (D47).
     pub pine_kg_per_m: u32,
+    pub maple_kg_per_m: u32,
     /// The most the logger lifts.
     pub limit_kg: u32,
     /// Carrying more than this, they walk at the loaded speeds.
@@ -44,6 +45,7 @@ impl HaulTuning {
     pub fn kg_per_m(&self, species: Species) -> u32 {
         match species {
             Species::Pine => self.pine_kg_per_m,
+            Species::Maple => self.maple_kg_per_m,
         }
     }
 

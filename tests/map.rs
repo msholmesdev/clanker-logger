@@ -125,9 +125,12 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
     );
     let homestead = (world.trees.iter()).filter(|tree| tree.trunk.col < 100 && tree.trunk.row < 70).count();
     assert_eq!(homestead, 934, "the homestead's pines");
-    // Every zone's trees, of their own letters, are pines for now.
+    // Every zone's trees, of their own letters, are pines for now but the far
+    // bank's, which are maple (D47).
     assert!(world.trees.len() > 7000, "{} trees", world.trees.len());
-    assert!(world.trees.iter().all(|tree| tree.species == logger::Species::Pine));
+    let maple = |tree: &&logger::Tree| tree.species == logger::Species::Maple;
+    assert!(world.trees.iter().filter(maple).all(|tree| tree.trunk.row > 115 && tree.trunk.col > 110));
+    assert!(world.trees.iter().filter(|tree| tree.trunk.row < 110).all(|tree| tree.species == logger::Species::Pine));
 }
 
 #[test]
@@ -162,10 +165,10 @@ fn the_places_lie_on_the_roads_and_the_bridge_and_the_ford_at_the_river() {
     // East of the near woods, the hills beyond it, all north of the river.
     assert!(fork[0].col >= 170 && fork[0].row < 70);
     assert!(landings.iter().all(|cell| cell.col >= 190 && cell.row < 110));
-    // The road south and the trail end a cell from the water, ford downstream.
-    for cell in [bridge[0], ford[0]] {
-        let below = (1..=2).map(|down| world.map.kind(Cell::new(cell.col, cell.row + down)));
-        assert!(below.into_iter().any(|kind| kind == Some("water")), "{cell} is at the river");
+    // The road south ends at the bridge's deck, the trail at the ford, ford
+    // downstream (D47).
+    for (cell, kind) in [(bridge[0], "bridge"), (ford[0], "ford")] {
+        assert_eq!(world.map.kind(Cell::new(cell.col, cell.row + 1)), Some(kind), "{cell} is at the {kind}");
     }
     assert!(ford[0].col + 20 < bridge[0].col, "the ford is downstream of the bridge");
 }
@@ -204,9 +207,10 @@ fn the_road_south_and_the_old_foot_trail_go_down_to_the_river() {
     // than the bridge, which is round by the fork.
     assert!(straight_to_ford < to_bridge, "ford {straight_to_ford} steps, bridge {to_bridge}");
     assert!(to_ford > 0);
-    // Across, nothing yet: the water is solid until M12.
-    let across = Cell::new(ford.col, ford.row + 1);
-    assert!(world.map.is_solid(across) || world.map.is_solid(Cell::new(ford.col, ford.row + 2)));
+    // Across, the ford wades and the broken bridge stops at its gap (D47).
+    assert!(!world.map.is_solid(Cell::new(ford.col, ford.row + 1)));
+    let gap = (1..10).map(|down| Cell::new(bridge.col, bridge.row + down));
+    assert!(gap.into_iter().any(|cell| world.map.is_solid(cell)), "the bridge is broken");
 }
 
 #[test]
