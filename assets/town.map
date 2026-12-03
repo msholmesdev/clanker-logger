@@ -90,6 +90,18 @@ legend f = paving + stall_front
 # None at the start: the asks done make them (D57).
 legend % = prop
 legend = = jetty
+# The truck in town (D59): where it comes in at the street's east end, and
+# its stops along the street's lower row, a cell before each place.
+legend T = gravel + truck_in
+legend e = gravel + stop_goods
+legend d = gravel + stop_garage
+legend b = gravel + stop_hardware
+legend a = gravel + stop_farm
+legend Y = gravel + stop_home_2
+legend U = gravel + stop_home_4
+legend Z = paving + stop_square
+legend I = gravel + stop_home_3
+legend H = gravel + stop_home_1
 ................................................................................
 ..t.......t..........t........t......t.......t......t.......t......t.......t....
 .....t..............................t....t..............t..............t........
@@ -103,7 +115,7 @@ t.........t......................t...............t.............t..............t.
 .cc5####.RDDqPPPsPPPhPPsPPP....6####......1######....2######....3######.4######.
 .rr,,,,,,,,,,PPPPPPPPPPPPPP,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..
 .ggggggggggggPPPPPPPPPPPPPPggggggggggggggggggggggggggggggggggggggggggggggggggggE
-.ggggggggggggPPPPPPPPPPPPPPggggggggggggggggggggggggggggggggggggggggggggggggggAgE
+.ggggHggIggggPPPPPPPZPPPPPPggggUgYgggggggggggagggggggggggbggggggggggdgggggggeATE
 ........,....PPPPPPPPPPPPPP....,..................,,Q...........................
 ........,....PPPVVPFFPPCPPP....,..................,pu......t....................
 ...#####,....PPPvPPWFPPxPPP....,#####.....t......~,,~~..........................

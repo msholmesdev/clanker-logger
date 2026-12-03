@@ -330,7 +330,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         dot(d, place(map, MAP_AT, vec2(x as f32, y as f32)), 2.0, TEXT_COLOR, Mark::Cow);
     }
     if let Some(truck) = &world.truck {
-        dot(d, place(map, MAP_AT, truck.middle()), 2.0, Color::hex(0x5f82bd), Mark::Truck);
+        // In town (D59), in the town's box.
+        let at = match crate::errand::middle(world) {
+            Some(middle) => place(&world.town.map, town_at(world), middle),
+            None => place(map, MAP_AT, truck.middle()),
+        };
+        dot(d, at, 2.0, Color::hex(0x5f82bd), Mark::Truck);
     }
     if let Some(tractor) = &world.tractor {
         dot(d, place(map, MAP_AT, tractor.middle()), 2.0, TRACTOR_COLOR, Mark::Tractor);

@@ -5,12 +5,18 @@
 //! warehouse refuses it. The stock shows as a woodpile beside the warehouse, in
 //! stacks of `PILE_ROWS`. With empty hands, `a` in the zone opens the menu
 //! (`menu`), where orders take the stock.
+//!
+//! The workshop's goods are kept on a shelf inside (D59), `goods`, apart from
+//! the wood. The menu's Stock tab takes what is kept out again (`take`): a
+//! piece or an armful into the logger's arms, or, with the truck standing at
+//! the door, its box over the drop zone, a load onto its bed. An armful
+//! brought back goes back on the shelf with `a` in the zone.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::wood::{self, Look};
-use crate::{Event, Facing, Item, World, shop};
+use crate::{Armful, Event, Facing, Good, Item, Species, World, haul, shop};
 
 /// The tags of the drop zone's outline and of each piece of the woodpile, by
 /// the piece's id.
@@ -66,9 +72,150 @@ pub fn in_zone(world: &World) -> bool {
     drop_zone(&world.map, world.warehouse).contains(world.player.body.rect().center())
 }
 
+/// Whether the truck stands at the door: its footprint over the drop zone, at
+/// home.
+pub fn truck_at_door(world: &World) -> bool {
+    let zone = drop_zone(&world.map, world.warehouse);
+    (world.truck.as_ref()).is_some_and(|truck| truck.errand.is_none() && !truck.driven && truck.rect().overlaps(zone))
+}
+
+/// What the Stock tab takes out: a piece of a kind, or goods.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// A piece of a species and length in half meters.
+    Wood(Species, u32),
+    /// Goods off the shelf.
+    Goods(Good),
+}
+
+/// The Stock tab's rows: the wood by kind, then the goods by kind, each with how
+/// many.
+pub fn stored(world: &World) -> Vec<(Stored, u32)> {
+    let wood = (crate::orders::kinds(&world.stock).into_iter())
+        .map(|(species, half_meters, count)| (Stored::Wood(species, half_meters), count));
+    let goods = (crate::workshop::kinds(&world.goods).into_iter()).map(|(good, count)| (Stored::Goods(good), count));
+    wood.chain(goods).collect()
+}
+
+/// Why `what` would not come out now, if it would not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakeRefusal {
+    /// The piece weighs this much, over what the logger lifts; the truck at
+    /// the door would take it.
+    TooHeavy(u32),
+    /// The truck at the door has no room on its bed.
+    BedFull,
+}
+
+/// Why taking `what` out would be refused, if it would.
+pub fn take_refusal(world: &World, what: Stored) -> Option<TakeRefusal> {
+    if truck_at_door(world) {
+        return crate::truck::full(world).then_some(TakeRefusal::BedFull);
+    }
+    match what {
+        Stored::Wood(species, half_meters) => {
+            let tuning = &world.tuning.haul;
+            let kg = tuning.kg(species, half_meters);
+            (kg > tuning.limit_kg).then_some(TakeRefusal::TooHeavy(kg))
+        }
+        Stored::Goods(_) => None,
+    }
+}
+
+/// Takes `what` out of the warehouse: onto the truck's bed at the door, or
+/// into the logger's arms, a piece or as many of the goods as an armful holds;
+/// or refuses. Returns whether it came out into the arms, which shuts the menu.
+pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
+    if let Some(why) = take_refusal(world, what) {
+        events.push(Event::TakeRefused { why });
+        return false;
+    }
+    let to_bed = truck_at_door(world);
+    match what {
+        Stored::Wood(species, half_meters) => {
+            let Some(index) = (world.stock.iter())
+                .rposition(|piece| piece.species == species && piece.half_meters == half_meters)
+            else {
+                return false;
+            };
+            let piece = world.stock.remove(index);
+            events.push(Event::TookOut {
+                piece: Some(piece.id),
+                good: None,
+                count: 1,
+            });
+            match (to_bed, world.truck.as_mut()) {
+                (true, Some(truck)) => {
+                    truck.load.push(piece);
+                    let load = crate::truck::loads(truck);
+                    events.push(Event::TruckLoaded { piece: piece_id(truck), load });
+                }
+                _ => world.carry = Some(piece),
+            }
+        }
+        Stored::Goods(good) => {
+            let have = world.goods.iter().filter(|&&held| held == good).count() as u32;
+            let count = have.min(good.armful());
+            if count == 0 {
+                return false;
+            }
+            for _ in 0..count {
+                if let Some(index) = world.goods.iter().rposition(|&held| held == good) {
+                    world.goods.remove(index);
+                }
+            }
+            events.push(Event::TookOut {
+                piece: None,
+                good: Some(good),
+                count,
+            });
+            let armful = Armful { good, count };
+            match (to_bed, world.truck.as_mut()) {
+                (true, Some(truck)) => {
+                    truck.goods.push(armful);
+                    let load = crate::truck::loads(truck);
+                    events.push(Event::GoodsLoaded { good, count, load });
+                }
+                _ => world.arms = Some(armful),
+            }
+        }
+    }
+    !to_bed
+}
+
+/// The id of the last piece put on the truck's bed.
+fn piece_id(truck: &crate::Truck) -> u32 {
+    truck.load.last().map_or(0, |piece| piece.id)
+}
+
+/// Puts the armful in the logger's arms back on the shelf, as many as it has
+/// room for, or refuses with the shelf full.
+pub fn shelve(world: &mut World, events: &mut Vec<Event>) {
+    let Some(arms) = world.arms else { return };
+    let room = world.tuning.workshop.shelf.saturating_sub(world.goods.len() as u32);
+    if room == 0 {
+        events.push(Event::ShelfFull { good: arms.good });
+        return;
+    }
+    let count = room.min(arms.count);
+    world.goods.extend(std::iter::repeat_n(arms.good, count as usize));
+    haul::drop_from_arms(world, count);
+    events.push(Event::Shelved {
+        good: arms.good,
+        count,
+        shelf: world.goods.len() as u32,
+    });
+}
+
 /// Puts the piece carried, or else the log on the sled of a cow being led, into
-/// stock, or refuses it when the stock is full.
+/// stock, or refuses it when the stock is full; goods in the arms go back on
+/// the shelf.
 pub fn deliver(world: &mut World, events: &mut Vec<Event>) {
+    if world.arms.is_some() {
+        shelve(world, events);
+        return;
+    }
     let Some(id) = crate::haul::put_piece(world).map(|piece| piece.id) else { return };
     if world.stock.len() as u32 >= capacity(world) {
         events.push(Event::StockFull { piece: id });

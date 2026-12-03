@@ -107,11 +107,11 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
     }
     // Right through the tabs and round, each from its first row.
     press(&mut world, DOWN);
-    for tab in [Tab::Stock, Tab::Shop, Tab::Sleep, Tab::Orders] {
+    for tab in [Tab::Stock, Tab::Scrap, Tab::Shop, Tab::Sleep, Tab::Orders] {
         press(&mut world, RIGHT);
         assert_eq!(menu(&world), (tab, 0));
     }
-    for tab in [Tab::Sleep, Tab::Shop, Tab::Stock, Tab::Orders] {
+    for tab in [Tab::Sleep, Tab::Shop, Tab::Scrap, Tab::Stock, Tab::Orders] {
         press(&mut world, LEFT);
         assert_eq!(menu(&world), (tab, 0));
     }
@@ -119,6 +119,7 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
     // four: the bigger warehouse, saplings, the workshop (D53) and the barn
     // (D56); the rest are the town's (D46).
     assert_eq!(row_count(&world, Tab::Stock), 2);
+    assert_eq!(row_count(&world, Tab::Scrap), 2);
     assert_eq!(row_count(&world, Tab::Shop), 4);
     // A held arrow moves once.
     held(&mut world, DOWN, 30);
@@ -133,7 +134,7 @@ fn the_menu_works_with_the_buttons_alone() {
     tuning.shop.capacity_price = 90;
     let start = World::new(1, tuning.clone());
     let (order, butt) = (start.orders[0].id, start.stock[0].id);
-    let script = "a wait a wait right wait a wait right wait a wait down wait a wait b wait";
+    let script = "a wait a wait right wait right wait a wait right wait a wait down wait a wait b wait";
     let run = Run::<World>::new(1, tuning, Script::parse_inline(script).unwrap());
     let mut runner = run.runner();
     while runner.frame() < run.end() {
@@ -168,7 +169,10 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
     // A short order is refused, out loud.
     let events = press(&mut world, A);
     assert_eq!(events, [Event::OrderRefused { order: world.orders[1].id, short: 1 }]);
-    // Held on the stock's 3 m pieces, `a` sells one of the three.
+    // The stock takes a piece out (D59); the scrap tab sells.
+    press(&mut world, RIGHT);
+    assert_eq!(offer(&world), Offer::TakeOut);
+    // Held on the scrap's 3 m pieces, `a` sells one of the three.
     press(&mut world, RIGHT);
     press(&mut world, DOWN);
     assert_eq!(offer(&world), Offer::Sell(6));
@@ -179,7 +183,7 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
     // Selling the last of a kind, the row picked moves up to one that is there.
     press(&mut world, A);
     press(&mut world, A);
-    assert_eq!((world.stock.len(), menu(&world)), (1, (Tab::Stock, 0)));
+    assert_eq!((world.stock.len(), menu(&world)), (1, (Tab::Scrap, 0)));
     assert_eq!(offer(&world), Offer::Sell(4));
     press(&mut world, A);
     assert_eq!(offer(&world), Offer::Nothing);
@@ -199,7 +203,7 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
 fn the_menu_reads_as_its_title_tabs_and_rows() {
     let mut world = open();
     let title = format!("{:<11}{:<21}{}", "WAREHOUSE", "Day 1", "$0");
-    let tabs = format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/12", "Shop", "Sleep");
+    let tabs = format!("{:<8}{:<7}{:<7}{:<6}{}", "Orders", "Stock", "Scrap", "Shop", "Sleep");
     let row = |mark: &str, wood: &str, pay: &str, have: &str| format!("{mark:<2}{wood:<15}{pay:<6}{have}");
     assert_eq!(
         lines(&world),
@@ -209,6 +213,17 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
             row(">", "3 pine 3 m", "$90", "have 3/3"),
             row("", "2 pine 2 m", "$40", "have 1/2"),
             row("", "2 pine 4 m", "$80", "have 0/2"),
+        ]
+    );
+    // The stock: each kind's weight, and what it holds of all it can.
+    press(&mut world, RIGHT);
+    assert_eq!(
+        lines(&world)[2..],
+        [
+            format!("{:<2}{:<14}{:<10}{}", ">", "1 pine 2 m", "40 kg", "wanted"),
+            format!("{:<2}{:<14}{:<10}{}", "", "3 pine 3 m", "60 kg", "wanted"),
+            "Wood 4/12.".to_string(),
+            "Taken out in your arms.".to_string(),
         ]
     );
     press(&mut world, RIGHT);
@@ -233,11 +248,13 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
             "The stock holds 6 more pieces.".to_string(),
         ]
     );
-    assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));
+    assert_eq!(lines(&world)[1], tabs);
     // An empty stock says so.
     world.stock.clear();
     press(&mut world, LEFT);
     assert_eq!(lines(&world)[2..], ["  No wood in stock."]);
+    press(&mut world, LEFT);
+    assert_eq!(lines(&world)[2..], ["  Nothing in stock.", "Wood 0/18.", "Taken out in your arms."]);
     // Shut, there is nothing to read.
     press(&mut world, B);
     assert!(lines(&world).is_empty());
@@ -308,8 +325,10 @@ fn every_row_fits_the_panel_over_mashed_runs() {
 #[test]
 fn the_shop_describes_the_item_picked_under_its_rows() {
     let mut world = open();
-    // The orders and the stock have no description.
+    // The orders and the scrap have no description, the stock how full it is.
     assert!(about(&world).is_empty());
+    press(&mut world, RIGHT);
+    assert_eq!(about(&world), ["Wood 4/12.", "Taken out in your arms."]);
     press(&mut world, RIGHT);
     assert!(about(&world).is_empty());
     press(&mut world, RIGHT);

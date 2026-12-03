@@ -288,8 +288,9 @@ fn a_bundle_bought_planted_and_grown_is_a_pine_to_fell() {
     let mut world = World::new(1, priced("at_warehouse"));
     world.money = 25;
     press(&mut world, A);
-    press(&mut world, RIGHT);
-    press(&mut world, RIGHT);
+    for _ in 0..3 {
+        press(&mut world, RIGHT);
+    }
     press(&mut world, DOWN);
     assert_eq!(bar(&world), "Z buy  ^v pick  <> tab  X close");
     let events = press(&mut world, A);

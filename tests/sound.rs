@@ -45,8 +45,8 @@ fn every_event() -> Vec<Event> {
         Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::Axe },
         Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::BowSaw },
         Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::Chainsaw },
-        Event::Made { good: Good::Stool, pack: 1 },
-        Event::MakeRefused { good: Good::Stool, why: workshop::Refusal::PackFull },
+        Event::Made { good: Good::Stool, shelf: 1 },
+        Event::MakeRefused { good: Good::Stool, why: workshop::Refusal::ShelfFull },
         Event::GoodSold { good: Good::Stool, pay: 30, money: 30 },
         Event::LeadTaken { moo: 1 },
         Event::LeadTaken { moo: 2 },
@@ -59,6 +59,17 @@ fn every_event() -> Vec<Event> {
         Event::TruckLoaded { piece: 2, load: 1 },
         Event::TruckFull { piece: 2 },
         Event::Unloaded { pieces: 4, stock: 4 },
+        Event::GoodsLoaded { good: Good::Stool, count: 2, load: 1 },
+        Event::BedFull { good: Good::Stool },
+        Event::GoodsUnloaded { goods: 2, shelf: 2 },
+        Event::TookOut { piece: Some(2), good: None, count: 1 },
+        Event::TookOut { piece: None, good: Some(Good::Stool), count: 2 },
+        Event::TakeRefused { why: logger::warehouse::TakeRefusal::TooHeavy(100) },
+        Event::Shelved { good: Good::Stool, count: 2, shelf: 2 },
+        Event::ShelfFull { good: Good::Stool },
+        Event::SetDownRefused { good: Good::Stool },
+        Event::Parked { stop: logger::errand::Stop::Home1 },
+        Event::Given { quest: logger::quests::Quest::Fence, count: 1, given: 1 },
         Event::TrainDue { heading: Facing::Down, x: 620.0, y: 380.0 },
         Event::Bell { x: 620.0, y: 380.0 },
         Event::TrainHeld { x: 620.0, y: 300.0 },
@@ -71,7 +82,9 @@ fn every_event() -> Vec<Event> {
         Event::TreeGrown { tree: 5 },
         Event::Startled { animal: 3, kind: Kind::Deer },
         Event::Traveled { to: Place::Town },
-        Event::TripRefused { why: Burden::Carrying },
+        Event::TripRefused { why: Burden::Leading },
+        Event::TripRefused { why: Burden::Tractor },
+        Event::TripRefused { why: Burden::Truck },
         Event::Talked { who: logger::folk::Who::Mabel, line: 0 },
         Event::ReadBoard,
         Event::QuestTaken { quest: logger::quests::Quest::Fence },
@@ -118,10 +131,11 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
     }
     // Only the train leaving, the order rotated off and a pine grown in the
     // night, an animal startled (D36), the trip to town or home (D46), a
-    // fade with no sound of its own yet, and the barn built at morning (D56),
-    // heard under the morning's chime, are silent.
+    // fade with no sound of its own yet, the barn built at morning (D56),
+    // heard under the morning's chime, and the truck parked in town (D59),
+    // heard as the logger gets out, are silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 6, "{silent:?}");
+    assert_eq!(silent.len(), 7, "{silent:?}");
 }
 
 #[test]
@@ -144,6 +158,10 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "swap_refused",
         "trailer_full",
         "bed_too_short",
+        "bed_full",
+        "shelf_full",
+        "take_refused",
+        "set_down_refused",
     ];
     let events = every_event();
     for event in &events {

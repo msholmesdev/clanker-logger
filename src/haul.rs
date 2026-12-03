@@ -10,13 +10,20 @@
 //! would be (`felling::blocker`); `a` in the drop zone delivers it
 //! (`warehouse`), and `a` at the truck loads it onto the bed (`truck`, D39).
 //! Their hands full, they neither chop nor cut.
+//!
+//! Or they carry an armful of one of the workshop's goods (D59), `Armful`,
+//! taken off the warehouse's shelf on the Stock tab: up to the good's
+//! `armful`, light, so they walk at the usual pace. `a` in the drop zone puts
+//! it back on the shelf, `a` at the truck loads it onto the bed as one load,
+//! and in town it is sold at the general store or handed to whoever asked for
+//! it. It is never set down on the ground: `b` is refused.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, Blocker, CLEAR_COLOR};
 use crate::wood::{self, Look, Piece, Trunk};
-use crate::{Event, Facing, Species, World, bucking, cow, truck, warehouse};
+use crate::{Event, Facing, Good, Species, World, bucking, cow, truck, warehouse};
 
 /// The tag of the piece being carried, and of the ghost of where it would lie.
 pub const LOAD_TAG: &str = "load";
@@ -24,6 +31,34 @@ pub const PUT_TAG: &str = "put_ghost";
 
 /// How far above the feet the middle of a carried piece is, in the arms.
 pub const LOAD_HEIGHT: f32 = 6.0;
+
+/// How far above each other the goods of an armful are drawn.
+pub const ARMFUL_STEP: f32 = 3.0;
+
+/// Some of one of the workshop's goods, held together: an armful in the
+/// logger's arms, or a load on the truck's bed (D59).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Armful {
+    pub good: Good,
+    pub count: u32,
+}
+
+/// Whether the logger's hands are full: a piece, or an armful of goods.
+pub fn hands_full(world: &World) -> bool {
+    world.carry.is_some() || world.arms.is_some()
+}
+
+/// Takes `count` of the good in the arms out of them, emptying them with the
+/// last.
+pub fn drop_from_arms(world: &mut World, count: u32) {
+    if let Some(arms) = world.arms.as_mut() {
+        arms.count = arms.count.saturating_sub(count);
+        if arms.count == 0 {
+            world.arms = None;
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -154,8 +189,10 @@ pub fn lift(world: &mut World, index: usize, events: &mut Vec<Event>) {
     world.press = None;
 }
 
-/// One step carrying a piece: a fresh `a` in the drop zone delivers it, and a
-/// fresh `b` puts it down. The logger walks on either way.
+/// One step with full hands: a fresh `a` in the drop zone delivers the piece
+/// or puts the goods back on the shelf, `a` at the truck loads them onto its
+/// bed, and a fresh `b` puts the piece down; the goods are not set down, and
+/// `b` is refused. The logger walks on either way.
 pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.a && warehouse::in_zone(world) {
@@ -163,7 +200,10 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     } else if pressed.a && truck::can_load(world) {
         truck::load(world, events);
     } else if pressed.b {
-        put_down(world, events);
+        match world.arms {
+            Some(arms) => events.push(Event::SetDownRefused { good: arms.good }),
+            None => put_down(world, events),
+        }
     }
 }
 
@@ -214,10 +254,13 @@ pub fn put_down(world: &mut World, events: &mut Vec<Event>) {
 /// (along x facing up or down). Facing up it is in front of them, so it is drawn
 /// before them; otherwise after. `before` says which of the two calls this is.
 pub fn draw_load(world: &World, before: bool, d: &mut DrawList) {
-    let Some(piece) = &world.carry else { return };
     if before != (world.player.facing == Facing::Up) {
         return;
     }
+    if let Some(arms) = world.arms {
+        draw_armful(arms, world.player.feet() - vec2(0.0, LOAD_HEIGHT - 4.0), LOAD_TAG, d);
+    }
+    let Some(piece) = &world.carry else { return };
     let long = (piece.half_meters * wood::PX_PER_M / 2) as f32;
     let middle = world.player.feet() - vec2(0.0, LOAD_HEIGHT);
     let toward = if world.player.facing == Facing::Left { Facing::Left } else { Facing::Right };
@@ -226,6 +269,16 @@ pub fn draw_load(world: &World, before: bool, d: &mut DrawList) {
         _ => middle - vec2(long / 2.0, 0.0),
     };
     wood::draw_log(&Look::of(piece), butt, toward, (LOAD_TAG, piece.id), d);
+}
+
+/// An armful of goods, each a frame of `ware` a little above the last, the
+/// first's foot at `foot`, tagged `tag` by the good's frame.
+pub fn draw_armful(arms: Armful, foot: Vec2, tag: &'static str, d: &mut DrawList) {
+    for k in 0..arms.count {
+        d.sprite("ware", foot - vec2(0.0, ARMFUL_STEP * k as f32))
+            .frame(arms.good.frame())
+            .tag(tag, arms.good.frame());
+    }
 }
 
 /// The ghost of where the piece carried would lie put down, on the ground: its
@@ -249,7 +302,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// over the limit; no swing with full hands; and every piece, lying, carried or
 /// in stock or on the sled, has an id of its own.
 pub fn check(world: &World) -> Result<(), String> {
-    if world.press.is_some() && (world.carry.is_some() || world.cut.is_some()) {
+    if world.carry.is_some() && world.arms.is_some() {
+        return Err("a piece and goods in the arms at once".to_string());
+    }
+    if let Some(arms) = world.arms
+        && (arms.count == 0 || arms.count > arms.good.armful())
+    {
+        return Err(format!("{} of {:?} in the arms, an armful being {}", arms.count, arms.good, arms.good.armful()));
+    }
+    if world.press.is_some() && (hands_full(world) || world.cut.is_some()) {
         return Err("a press of `a` at a piece with full hands or in cut mode".to_string());
     }
     if let Some(piece) = &world.carry {

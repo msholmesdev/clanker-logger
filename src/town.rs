@@ -2,15 +2,17 @@
 //! edge. The west road runs from the yard out the edge; walking into the edge
 //! there fades the world out, puts the logger in town, on the street by its own
 //! way home, and fades it in, as sleep fades. Walking into the town's east
-//! edge goes home the same way. Only the logger goes: with a piece carried or
-//! the cow's lead in hand, the edge refuses.
+//! edge goes home the same way. The logger goes on foot with what is in their
+//! arms (D59), or at the wheel of the truck (`errand`); with the cow's lead in
+//! hand or in the tractor, the edge refuses, and so does the town's with the
+//! truck parked there.
 //!
 //! The town is a second map, `town` in `assets/town.map`, far west of the
 //! homestead in the world, so nothing at home (the animals, the bell, the
 //! train) is near the logger while they are there; the clock runs on. Its
 //! shopfronts, a farm, a hardware store and a garage, each open a menu like
 //! the warehouse's at their door, of what they sell; the fourth, the general
-//! store (D53), buys the goods the workshop makes, from the logger's pack. The cow and the truck
+//! store (D53), buys the goods the workshop makes, from the logger's arms or the truck's bed. The cow and the truck
 //! bought there wait on the homestead's side at the west road's end.
 //!
 //! The town is two screens wide (D54): the shop street on the east, where the
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::folk::{self, Folk, Talk, Who};
 use crate::quests::{self, Quest};
-use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, clock, player, trees, truck, water};
+use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, clock, errand, haul, player, trees, truck, water};
 
 /// The town's map, in `assets/town.map`.
 pub const MAP: &str = "town";
@@ -153,6 +155,8 @@ pub enum Store {
     /// The notice board on the square, whose menu is the townsfolk's asks
     /// (D55). Not a shopfront: it is read facing it, not at a door.
     Board,
+    /// The truck in town (D59), whose menu is its bed and where it drives.
+    Truck,
 }
 
 impl Store {
@@ -168,6 +172,7 @@ impl Store {
             Store::Garage => "garage",
             Store::Goods => "goods",
             Store::Board => crate::folk::BOARD,
+            Store::Truck => errand::TRUCK_IN,
         }
     }
 
@@ -180,6 +185,7 @@ impl Store {
             Store::Garage => "GARAGE",
             Store::Goods => "GOODS",
             Store::Board => "NOTICES",
+            Store::Truck => "TRUCK",
         }
     }
 
@@ -192,6 +198,7 @@ impl Store {
             Store::Garage => "GARAGE",
             Store::Goods => "GOODS",
             Store::Board => "read",
+            Store::Truck => "truck",
         }
     }
 
@@ -203,6 +210,7 @@ impl Store {
             Store::Warehouse => &Tab::ALL,
             Store::Goods => &[Tab::Sell],
             Store::Board => &[Tab::Asks],
+            Store::Truck => &[Tab::Bed, Tab::Drive],
             _ => &[Tab::Shop],
         }
     }
@@ -216,6 +224,7 @@ impl Store {
             Store::Garage => "garage",
             Store::Goods => "goods",
             Store::Board => "board",
+            Store::Truck => "truck_side",
         }
     }
 }
@@ -268,25 +277,26 @@ impl Default for Town {
     }
 }
 
-/// What keeps the logger from going: only they cross (D46).
+/// What keeps the logger from going: the logger crosses, with what they
+/// carry, or the truck with them at the wheel (D46, D59).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Burden {
-    /// A piece in their arms.
-    Carrying,
     /// The cow's lead in hand, and the sled with it.
     Leading,
-    /// At the wheel of the truck.
-    Driving,
+    /// At the wheel of the tractor, which stays at home.
+    Tractor,
+    /// On foot in town with the truck parked there, which goes home with them.
+    Truck,
 }
 
 impl Burden {
     /// What the hint bar says.
     pub fn hint(self) -> &'static str {
         match self {
-            Burden::Carrying => "put the wood down first",
             Burden::Leading => "let go of cow first",
-            Burden::Driving => "town is on foot",
+            Burden::Tractor => "tractor stays home",
+            Burden::Truck => "drive the truck home",
         }
     }
 }
@@ -311,10 +321,21 @@ fn feet_cell(world: &World) -> Option<Cell> {
     map(world).cell_at(world.player.body.rect().center())
 }
 
-/// Whether the logger's feet are on the edge's way to the other place.
+/// Whether the logger's feet are on the edge's way to the other place, or,
+/// at home at the wheel, the truck or the tractor is on it.
 pub fn at_exit(world: &World) -> bool {
     let (spawn, _) = world.town.place.exit();
-    feet_cell(world).is_some_and(|cell| map(world).spawns_of(spawn).any(|exit| exit == cell))
+    let map = map(world);
+    let rect = match (&world.truck, &world.tractor) {
+        _ if here(world) => None,
+        (Some(truck), _) if truck.driven => Some(truck.rect()),
+        (_, Some(tractor)) if tractor.driven => Some(tractor.rect()),
+        _ => None,
+    };
+    if let Some(rect) = rect {
+        return map.spawns_of(spawn).any(|exit| map.cell_rect(exit).overlaps(rect));
+    }
+    feet_cell(world).is_some_and(|cell| map.spawns_of(spawn).any(|exit| exit == cell))
 }
 
 /// Whether the logger is within two cells of the way out, where the hint bar
@@ -327,21 +348,23 @@ pub fn near_exit(world: &World) -> bool {
 
 /// What the logger would have to leave behind to go, if anything.
 pub fn burden(world: &World) -> Option<Burden> {
-    if truck::riding(world) {
-        Some(Burden::Driving)
-    } else if world.carry.is_some() {
-        Some(Burden::Carrying)
+    if crate::tractor::driving(world) {
+        Some(Burden::Tractor)
     } else if world.cow.as_ref().is_some_and(|cow| cow.led) {
         Some(Burden::Leading)
+    } else if here(world) && errand::parked(world) {
+        Some(Burden::Truck)
     } else {
         None
     }
 }
 
-/// Whether the logger is walking freely: no menu, cut mode, press or stroke,
-/// so the arrows walk them.
+/// Whether the logger is walking freely, or driving at home: no menu, cut
+/// mode, press or stroke, so the arrows walk them; in town, not in the truck,
+/// which drives itself.
 fn walking(world: &World) -> bool {
-    world.menu.is_none()
+    !(here(world) && truck::driving(world))
+        && world.menu.is_none()
         && world.town.talk.is_none()
         && world.cut.is_none()
         && world.press.is_none()
@@ -381,10 +404,19 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
 }
 
 /// Halfway through the trip, in the dark: the logger stands at the other
-/// place's way in, facing into it, and the view follows them there.
+/// place's way in, facing into it, and the view follows them there; at the
+/// wheel, the truck comes too (`errand`).
 fn arrive(world: &mut World) {
     let to = world.town.place.other();
     world.town.place = to;
+    if truck::driving(world) {
+        match to {
+            Place::Town => errand::come_in(world),
+            Place::Home => errand::go_home(world),
+        }
+        world.camera = camera::follow(world.player.feet(), map(world));
+        return;
+    }
     let (spawn, facing) = to.entry();
     let map = map(world);
     let cell = (map.spawns_of(spawn).next()).unwrap_or_else(|| panic!("the map has a `{spawn}`"));
@@ -432,15 +464,29 @@ pub fn door(world: &World) -> Option<Store> {
 
 /// In town, a fresh press of `a` at a door opens that shopfront's menu, and the
 /// logger stands still; anywhere else, it talks to whoever they face, or reads
-/// the notice board (`folk::press`). Returns whether either holds the logger.
+/// the notice board (`folk::press`), or else is the parked truck's
+/// (`errand::press`). `b` with something in the arms is refused: nothing is
+/// set down in town (D59). Returns whether any of them holds the logger.
 pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     if world.menu.is_some() {
         return false;
     }
-    if world.town.talk.is_some() || door(world).is_none() {
+    let fresh = input.newly_pressed(&world.prev_input);
+    if world.town.talk.is_some() || (door(world).is_none() && folk::ahead(world).is_some()) {
         return folk::press(world, input, events);
     }
-    if !input.newly_pressed(&world.prev_input).a {
+    if fresh.b && haul::hands_full(world) {
+        match (world.arms, &world.carry) {
+            (Some(arms), _) => events.push(Event::SetDownRefused { good: arms.good }),
+            (None, Some(piece)) => events.push(Event::PutDownRefused { trunk: piece.id }),
+            _ => {}
+        }
+        return false;
+    }
+    if door(world).is_none() {
+        return errand::press(world, input, events);
+    }
+    if !fresh.a {
         return false;
     }
     let Some(store) = door(world) else { return false };
@@ -724,6 +770,8 @@ enum Thing {
     Change(usize),
     Pine(usize),
     Folk(usize),
+    /// The truck in town (D59).
+    Truck,
     Player,
 }
 
@@ -764,8 +812,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     trees::draw_shadows(&world.town.pines, &[], map, view, d);
     folk::draw_shadows(world, d);
-    player::draw_shadow(&world.player, d);
+    errand::draw_shadow(world, d);
+    let riding = truck::driving(world);
+    if !riding {
+        player::draw_shadow(&world.player, d);
+    }
     let mut things: Vec<(i32, Thing)> = Vec::new();
+    if let Some(foot) = errand::foot(world) {
+        things.push((foot, Thing::Truck));
+    }
     for (index, store) in Store::TOWN.into_iter().enumerate() {
         things.push((base(map, store).y as i32, Thing::Shop(index)));
     }
@@ -787,7 +842,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
             things.push((root.y as i32, Thing::Pine(index)));
         }
     }
-    things.push((world.player.feet().y as i32, Thing::Player));
+    if !riding {
+        things.push((world.player.feet().y as i32, Thing::Player));
+    }
     things.sort();
     for (_, thing) in things {
         match thing {
@@ -814,7 +871,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
             }
             Thing::Folk(index) => folk::draw(world, index, d),
             Thing::Pine(index) => trees::draw(&world.town.pines[index], map, d),
-            Thing::Player => player::draw(&world.player, &world.tuning.player, d),
+            Thing::Truck => errand::draw(world, d),
+            Thing::Player => {
+                haul::draw_load(world, true, d);
+                player::draw(&world.player, &world.tuning.player, d);
+                haul::draw_load(world, false, d);
+            }
         }
     }
 }
@@ -836,7 +898,7 @@ pub fn check(world: &World) -> Result<(), String> {
             return Err(format!("the {:?}'s menu is on its tab {:?}", menu.store, menu.tab));
         }
     }
-    if here(world) && burden(world).is_some() {
+    if here(world) && matches!(burden(world), Some(Burden::Leading | Burden::Tractor)) {
         return Err(format!("in town with {:?}", burden(world)));
     }
     if world.town.talk.is_some() && world.menu.is_some() {

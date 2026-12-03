@@ -49,7 +49,7 @@ fn ambient(world: &World) -> Option<Color> {
 fn at_sleep_tab(start: &str) -> World {
     let mut world = world_at(start);
     press(&mut world, A);
-    for _ in 0..3 {
+    for _ in 0..4 {
         press(&mut world, RIGHT);
     }
     assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Sleep));

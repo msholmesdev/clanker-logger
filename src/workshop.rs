@@ -8,10 +8,13 @@
 //! Making is work (pillar 1): on a good's row, holding `a` works it, a stroke
 //! of the best cutting tool owned at a time, `strokes` of them, so a better saw
 //! makes it faster; let go, the work waits; another row, another tab or the
-//! menu shut, it is lost. A fresh press with the stock short, or the pack full,
-//! is refused. The last stroke takes the pieces from stock and puts the good in
-//! the logger's pack, which holds `pack` goods, weighs nothing and goes to town
-//! with them, where the general store, `Store::Goods`, buys each at its pay.
+//! menu shut, it is lost. A fresh press with the stock short, or the shelf
+//! full, is refused. The last stroke takes the pieces from stock and puts the
+//! good on the warehouse's shelf (D59), which holds `shelf` goods. From there
+//! the Stock tab takes them out: an armful in the logger's arms (`armful` of
+//! the good, `haul`), or a load onto the truck's bed at the door. The general
+//! store in town, `Store::Goods`, buys each at its pay, from the arms or from
+//! the bed of the truck parked at its door.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -40,8 +43,8 @@ pub struct Recipe {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkshopTuning {
-    /// Goods the logger's pack holds.
-    pub pack: u32,
+    /// Goods the warehouse's shelf holds (D59).
+    pub shelf: u32,
     pub birdhouse: Recipe,
     pub stool: Recipe,
     pub posts: Recipe,
@@ -99,6 +102,35 @@ impl Good {
         }
     }
 
+    /// How many the logger carries at once, an armful (D59): small goods
+    /// stack, and chairs, benches and tables go one at a time.
+    pub fn armful(self) -> u32 {
+        match self {
+            Good::Birdhouse | Good::Posts => 3,
+            Good::Stool => 2,
+            Good::Bench | Good::Chair | Good::Table => 1,
+        }
+    }
+
+    /// Its frame of the sprite `ware`, drawn in the arms and on the truck's bed.
+    pub fn frame(self) -> u32 {
+        Good::ALL.iter().position(|&good| good == self).unwrap_or(0) as u32
+    }
+
+    /// Its name for `count` of it: "Stool", "2 Stools", "3 Fence posts".
+    pub fn count_name(self, count: u32) -> String {
+        let name = self.name();
+        let plural = match () {
+            _ if count == 1 || name.ends_with('s') => "",
+            _ if name.ends_with("ch") => "es",
+            _ => "s",
+        };
+        match count {
+            1 => name.to_string(),
+            _ => format!("{count} {name}{plural}"),
+        }
+    }
+
     /// Its work and pay.
     pub fn recipe(self, tuning: &WorkshopTuning) -> Recipe {
         match self {
@@ -127,8 +159,8 @@ impl Good {
 pub enum Refusal {
     /// The stock is this many pieces short of what it takes.
     Short(u32),
-    /// The pack holds all it can.
-    PackFull,
+    /// The shelf holds all it can.
+    ShelfFull,
 }
 
 /// Whether the workshop is the logger's.
@@ -157,15 +189,15 @@ pub fn short(world: &World, good: Good) -> u32 {
         .sum()
 }
 
-/// Whether the pack holds all it can.
-pub fn pack_full(world: &World) -> bool {
-    world.goods.len() as u32 >= world.tuning.workshop.pack
+/// Whether the shelf holds all it can.
+pub fn shelf_full(world: &World) -> bool {
+    world.goods.len() as u32 >= world.tuning.workshop.shelf
 }
 
 /// Why `good` cannot be made now, if it cannot.
 pub fn refusal(world: &World, good: Good) -> Option<Refusal> {
-    if pack_full(world) {
-        return Some(Refusal::PackFull);
+    if shelf_full(world) {
+        return Some(Refusal::ShelfFull);
     }
     match short(world, good) {
         0 => None,
@@ -225,13 +257,13 @@ pub fn work(world: &mut World, menu: &mut Menu, held: bool, fresh: bool, events:
         make(world, good);
         events.push(Event::Made {
             good,
-            pack: world.goods.len() as u32,
+            shelf: world.goods.len() as u32,
         });
     }
 }
 
 /// Takes what `good` takes from the stock, the first such pieces, and puts it
-/// in the pack.
+/// on the shelf.
 pub fn make(world: &mut World, good: Good) {
     let species = good.species();
     for &(half, count) in good.parts() {
@@ -245,7 +277,8 @@ pub fn make(world: &mut World, good: Good) {
     world.goods.push(good);
 }
 
-/// The pack by good: each good in it, in the Make tab's order, with how many.
+/// Goods by kind: each good among `goods`, in the Make tab's order, with how
+/// many.
 pub fn kinds(goods: &[Good]) -> Vec<(Good, u32)> {
     (Good::ALL.into_iter())
         .map(|good| (good, goods.iter().filter(|&&had| had == good).count() as u32))
@@ -263,14 +296,27 @@ pub fn price(world: &World, good: Good) -> u32 {
     }
 }
 
-/// Sells one `good` from the pack at the general store, for its `price`.
+/// The goods the general store can buy now (D59): those in the logger's arms,
+/// then those on the bed of the truck parked at its door.
+pub fn sellable(world: &World) -> Vec<Good> {
+    let mut goods: Vec<Good> = world.arms.iter().flat_map(|arms| vec![arms.good; arms.count as usize]).collect();
+    if let Some(bed) = crate::errand::bed_at(world, crate::Store::Goods) {
+        goods.extend(bed.iter().flat_map(|load| vec![load.good; load.count as usize]));
+    }
+    goods
+}
+
+/// Sells one `good` at the general store, for its `price`: from the arms, or
+/// else from the bed of the truck at its door, the last load of it first.
 /// Returns whether there was one.
 pub fn sell(world: &mut World, good: Good, events: &mut Vec<Event>) -> bool {
-    let Some(index) = world.goods.iter().rposition(|&had| had == good) else {
+    let from_arms = world.arms.is_some_and(|arms| arms.good == good);
+    if from_arms {
+        crate::haul::drop_from_arms(world, 1);
+    } else if !crate::errand::take_from_bed(world, crate::Store::Goods, good, 1) {
         return false;
-    };
+    }
     let pay = price(world, good);
-    world.goods.remove(index);
     world.money = world.money.saturating_add(pay);
     events.push(Event::GoodSold {
         good,
@@ -302,14 +348,15 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The pack holds no more than it can, goods only once the workshop is owned,
-/// and work goes on only on the Make tab.
+/// The shelf holds no more than it can, goods only once the workshop is
+/// owned, and work goes on only on the Make tab.
 pub fn check(world: &World) -> Result<(), String> {
-    if world.goods.len() as u32 > world.tuning.workshop.pack {
-        return Err(format!("{} goods in a pack of {}", world.goods.len(), world.tuning.workshop.pack));
+    if world.goods.len() as u32 > world.tuning.workshop.shelf {
+        return Err(format!("{} goods on a shelf of {}", world.goods.len(), world.tuning.workshop.shelf));
     }
-    if !world.goods.is_empty() && !owned(world) {
-        return Err("goods in the pack without the workshop".to_string());
+    let bed = world.truck.as_ref().is_some_and(|truck| !truck.goods.is_empty());
+    if (!world.goods.is_empty() || world.arms.is_some() || bed) && !owned(world) {
+        return Err("goods without the workshop".to_string());
     }
     if let Some(menu) = world.menu
         && menu.work > 0

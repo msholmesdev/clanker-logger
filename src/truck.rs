@@ -5,6 +5,11 @@
 //! the drop zone, `a` unloads the bed into stock, as much as the stock holds.
 //! Whole logs stay the cow's.
 //!
+//! Its bed takes the workshop's goods too (D59): an armful loaded by hand is
+//! one load of `capacity`, and unloaded in the drop zone they go back on the
+//! warehouse's shelf. Driven out the west road's end it goes to town, where it
+//! keeps to the street (`errand`).
+//!
 //! It never gets stuck among trees. Its footprint is a box that depends only on
 //! the way it faces, long along it, about the middle it turns on, and it turns
 //! only where the turned box is free. Driving on, back or on a diagonal keeps
@@ -18,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::player::{self, BEAT_START, BODY_H, BODY_W, STEPS_PER_S};
 use crate::wood::{PX_PER_M, Piece};
-use crate::{Event, Facing, Item, World, felling, haul, map_rect, rail, shop, warehouse};
+use crate::{Armful, Event, Facing, Item, World, felling, haul, map_rect, rail, shop, warehouse};
 
 /// The tags of the truck, its shadow and a piece on its bed, by the piece's id.
 pub const TRUCK_TAG: &str = "truck";
@@ -60,6 +65,12 @@ pub struct Truck {
     pub facing: Facing,
     /// The pieces on the bed, in the order they went on.
     pub load: Vec<Piece>,
+    /// The goods on the bed, a load an armful, in the order they went on (D59).
+    #[serde(default)]
+    pub goods: Vec<Armful>,
+    /// Where it is in town, while it is there (D59); at home, none.
+    #[serde(default)]
+    pub errand: Option<crate::errand::Errand>,
     /// Whether the logger is in it, driving.
     pub driven: bool,
     /// How far toward the next pixel it has gone, in sixtieths of a pixel, as
@@ -74,6 +85,8 @@ impl Truck {
             at,
             facing: Facing::Right,
             load: Vec::new(),
+            goods: Vec::new(),
+            errand: None,
             driven: false,
             beat: BEAT_START,
         }
@@ -82,6 +95,11 @@ impl Truck {
     /// Its footprint on the ground.
     pub fn rect(&self) -> Rect {
         footprint(self.at, self.facing)
+    }
+
+    /// Whether nothing is on its bed.
+    pub fn empty(&self) -> bool {
+        self.load.is_empty() && self.goods.is_empty()
     }
 
     /// The middle of its footprint.
@@ -146,9 +164,14 @@ pub fn riding(world: &World) -> bool {
 /// Whether the truck stands within the logger's reach: its footprint under
 /// their feet or in front of them.
 pub fn at_hand(world: &World) -> bool {
-    let Some(truck) = &world.truck else { return false };
+    let Some(truck) = world.truck.as_ref().filter(|truck| truck.errand.is_none()) else { return false };
     let rect = truck.rect();
     !truck.driven && (rect.overlaps(world.player.body.rect()) || rect.overlaps(felling::reach(&world.player)))
+}
+
+/// The loads on a truck's bed: each piece, and each armful of goods.
+pub fn loads(truck: &Truck) -> u32 {
+    (truck.load.len() + truck.goods.len()) as u32
 }
 
 /// Whether the logger stands still with nothing else to do with `a`: hands
@@ -156,7 +179,7 @@ pub fn at_hand(world: &World) -> bool {
 /// at hand, which have the press first.
 pub fn idle(world: &World) -> bool {
     world.menu.is_none()
-        && world.carry.is_none()
+        && !haul::hands_full(world)
         && world.cut.is_none()
         && world.press.is_none()
         && world.player.chop.is_none()
@@ -180,15 +203,15 @@ pub fn held_by_lead(world: &World) -> bool {
     at_hand(world) && idle(world) && leading(world)
 }
 
-/// Whether a fresh `a`, carrying a piece out of the drop zone, would load it
-/// onto the bed, or be refused with the bed full.
+/// Whether a fresh `a`, carrying a piece or goods out of the drop zone, would
+/// load them onto the bed, or be refused with the bed full.
 pub fn can_load(world: &World) -> bool {
-    world.carry.is_some() && at_hand(world) && !warehouse::in_zone(world)
+    haul::hands_full(world) && at_hand(world) && !warehouse::in_zone(world)
 }
 
 /// Whether the bed is full.
 pub fn full(world: &World) -> bool {
-    world.truck.as_ref().is_some_and(|truck| truck.load.len() as u32 >= world.tuning.truck.capacity)
+    world.truck.as_ref().is_some_and(|truck| loads(truck) >= world.tuning.truck.capacity)
 }
 
 /// Stands the truck in the yard, on the map's `truck` spawn, once it is owned.
@@ -245,8 +268,24 @@ pub fn seat_at(player: &mut crate::Player, at: (i32, i32), facing: Facing) {
     player.beat = BEAT_START;
 }
 
-/// Loads the piece carried onto the bed, or refuses it with the bed full.
+/// Loads the piece carried, or the goods in the arms as one load, onto the
+/// bed, or refuses them with the bed full.
 pub fn load(world: &mut World, events: &mut Vec<Event>) {
+    if let Some(arms) = world.arms {
+        if full(world) {
+            events.push(Event::BedFull { good: arms.good });
+            return;
+        }
+        let Some(truck) = world.truck.as_mut() else { return };
+        truck.goods.push(arms);
+        world.arms = None;
+        events.push(Event::GoodsLoaded {
+            good: arms.good,
+            count: arms.count,
+            load: loads(truck),
+        });
+        return;
+    }
     let Some(id) = world.carry.as_ref().map(|piece| piece.id) else { return };
     if full(world) {
         events.push(Event::TruckFull { piece: id });
@@ -255,10 +294,7 @@ pub fn load(world: &mut World, events: &mut Vec<Event>) {
     let Some(truck) = world.truck.as_mut() else { return };
     let Some(piece) = world.carry.take() else { return };
     truck.load.push(piece);
-    events.push(Event::TruckLoaded {
-        piece: id,
-        load: truck.load.len() as u32,
-    });
+    events.push(Event::TruckLoaded { piece: id, load: loads(truck) });
 }
 
 /// Where the logger would stand, got out: their feet below the truck, above
@@ -303,21 +339,44 @@ pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
     events.push(Event::GotOut);
 }
 
-/// Puts what the bed holds into stock, the oldest first, as much as the stock
-/// has room for; with no room, refuses.
+/// Puts what the bed holds into the warehouse, the oldest first: the pieces
+/// into stock and the goods onto the shelf, as much as each has room for;
+/// with no room for any of it, refuses.
 pub fn unload(world: &mut World, events: &mut Vec<Event>) {
     let room = warehouse::capacity(world).saturating_sub(world.stock.len() as u32) as usize;
+    let mut shelf = world.tuning.workshop.shelf.saturating_sub(world.goods.len() as u32);
     let Some(truck) = world.truck.as_mut() else { return };
-    let Some(first) = truck.load.first() else { return };
-    if room == 0 {
-        events.push(Event::StockFull { piece: first.id });
+    let mut moved = false;
+    if let Some(first) = truck.load.first() {
+        if room == 0 {
+            events.push(Event::StockFull { piece: first.id });
+        } else {
+            let count = room.min(truck.load.len());
+            world.stock.extend(truck.load.drain(..count));
+            moved = true;
+            events.push(Event::Unloaded {
+                pieces: count as u32,
+                stock: world.stock.len() as u32,
+            });
+        }
+    }
+    let Some(&first) = truck.goods.first() else { return };
+    let mut goods = 0;
+    for load in &mut truck.goods {
+        let off = load.count.min(shelf);
+        world.goods.extend(std::iter::repeat_n(load.good, off as usize));
+        (load.count, shelf, goods) = (load.count - off, shelf - off, goods + off);
+    }
+    truck.goods.retain(|load| load.count > 0);
+    if goods == 0 {
+        if !moved {
+            events.push(Event::ShelfFull { good: first.good });
+        }
         return;
     }
-    let count = room.min(truck.load.len());
-    world.stock.extend(truck.load.drain(..count));
-    events.push(Event::Unloaded {
-        pieces: count as u32,
-        stock: world.stock.len() as u32,
+    events.push(Event::GoodsUnloaded {
+        goods,
+        shelf: world.goods.len() as u32,
     });
 }
 
@@ -461,7 +520,7 @@ pub fn foot(truck: &Truck) -> i32 {
 /// The truck's shadow: its own sprite, `SHADOW` down and right, drawn darker
 /// with the other shadows.
 pub fn draw_shadow(world: &World, d: &mut DrawList) {
-    let Some(truck) = &world.truck else { return };
+    let Some(truck) = world.truck.as_ref().filter(|truck| truck.errand.is_none()) else { return };
     d.sprite(sprite(truck.facing), truck.middle() + SHADOW)
         .flip_x(truck.facing == Facing::Left)
         .blend(Blend::Darker)
@@ -471,10 +530,13 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
 /// The truck among the figures, and the pieces on its bed over it.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(truck) = &world.truck else { return };
+    if truck.errand.is_some() {
+        return;
+    }
     d.sprite(sprite(truck.facing), truck.middle())
         .flip_x(truck.facing == Facing::Left)
         .tag(TRUCK_TAG, 0);
-    draw_load(truck, d);
+    draw_load(truck, truck.middle(), d);
 }
 
 /// The bed's floor, from the truck's middle: seen from the side, its left end
@@ -484,11 +546,28 @@ const SIDE_BED: (f32, f32, f32) = (-14.0, -3.0, 16.0);
 const FRONT_BED: Rect = Rect::new(-5.0, -11.0, 10.0, 4.0);
 const BACK_BED: Rect = Rect::new(-5.0, -7.0, 10.0, 7.0);
 
+/// The goods on the bed seen from the side, after the pieces, each load a
+/// frame of `ware` standing on what is under it, from the cab back.
+const GOODS_FROM: f32 = -2.0;
+const GOODS_STEP: f32 = 4.0;
+
 /// The pieces on the bed: from the side, each lying along it, two pixels high,
 /// stacked from the floor; from the front or behind, their cut ends, three to
-/// a row.
-fn draw_load(truck: &Truck, d: &mut DrawList) {
-    let middle = truck.middle();
+/// a row. Then the goods, a load at a time along the bed.
+pub fn draw_load(truck: &Truck, middle: Vec2, d: &mut DrawList) {
+    draw_pieces(truck, middle, d);
+    let (_, floor, _) = SIDE_BED;
+    let top = middle.y + floor - 2.0 * truck.load.len() as f32 + 1.0;
+    let back = if truck.facing == Facing::Left { 1.0 } else { -1.0 };
+    for (k, load) in truck.goods.iter().enumerate() {
+        let along = if truck.facing.is_across() { back * (GOODS_FROM + GOODS_STEP * k as f32) } else { 0.0 };
+        let lift = if truck.facing.is_across() { 0.0 } else { 3.0 * k as f32 };
+        let one = Armful { good: load.good, count: 1 };
+        haul::draw_armful(one, vec2(middle.x + along, top - lift), TRUCK_LOAD_TAG, d);
+    }
+}
+
+fn draw_pieces(truck: &Truck, middle: Vec2, d: &mut DrawList) {
     if truck.facing.is_across() {
         let (left, floor, long) = SIDE_BED;
         for (k, piece) in truck.load.iter().enumerate() {
@@ -533,17 +612,22 @@ pub fn check(world: &World) -> Result<(), String> {
         return Err(format!("the truck at {:?} facing {:?} is off the map or on a solid cell", truck.at, truck.facing));
     }
     let capacity = world.tuning.truck.capacity;
-    if truck.load.len() as u32 > capacity {
-        return Err(format!("{} pieces on the truck, over its {capacity}", truck.load.len()));
+    if loads(truck) > capacity {
+        return Err(format!("{} loads on the truck, over its {capacity}", loads(truck)));
     }
-    if truck.driven {
+    if let Some(load) = truck.goods.iter().find(|load| load.count == 0 || load.count > load.good.armful()) {
+        return Err(format!("a load of {} {:?} on the truck, an armful being {}", load.count, load.good, load.good.armful()));
+    }
+    if truck.driven && !crate::town::traveling(world) {
         let seat = world.player.body.rect().center();
-        if seat != truck.middle() {
-            return Err(format!("driving with the logger at {seat:?}, not the truck's middle {:?}", truck.middle()));
+        let middle = crate::errand::middle(world).unwrap_or(truck.middle());
+        if seat != middle {
+            return Err(format!("driving with the logger at {seat:?}, not the truck's middle {middle:?}"));
         }
-        if world.carry.is_some() || world.cut.is_some() || world.menu.is_some() || world.player.chop.is_some() {
+        let menu = world.menu.is_some_and(|menu| menu.store != crate::Store::Truck);
+        if haul::hands_full(world) || world.cut.is_some() || menu || world.player.chop.is_some() {
             return Err("driving while carrying, cutting, in the menu or swinging".to_string());
         }
     }
-    Ok(())
+    crate::errand::check(world)
 }

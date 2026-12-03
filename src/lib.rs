@@ -17,11 +17,14 @@
 //! town. A barn built of the logger's own timber (D56) houses the tractor,
 //! whose felling head fells a tree while `a` is held, and its trailer (D58),
 //! whose winch takes three logs, whole ones too, its grapple, which carries
-//! any log, and its processor, which cuts at the mark at once (D60).
+//! any log, and its processor, which cuts at the mark at once (D60). Logs and
+//! goods go to town in the logger's arms, one piece or an armful at a time, or
+//! on the truck's bed, which drives there along the town's street to the stop
+//! picked (D59, `errand`).
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -35,6 +38,7 @@ pub mod camera;
 pub mod clock;
 pub mod cow;
 pub mod draw;
+pub mod errand;
 pub mod event;
 pub mod felling;
 pub mod grinding;
@@ -76,7 +80,7 @@ pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
 pub use event::Event;
 pub use felling::FellingTuning;
-pub use haul::HaulTuning;
+pub use haul::{Armful, HaulTuning};
 pub use hud::HudTuning;
 pub use menu::{Menu, Tab};
 pub use orders::{Order, OrdersTuning};
@@ -173,6 +177,9 @@ pub struct World {
     pub press: Option<u32>,
     /// The piece the logger carries, if any.
     pub carry: Option<Piece>,
+    /// The goods in the logger's arms, if any (D59): never with a piece.
+    #[serde(default)]
+    pub arms: Option<Armful>,
     /// The pieces in the warehouse's stock, in the order they came.
     pub stock: Vec<Piece>,
     /// The orders on the board, a row each.
@@ -184,8 +191,8 @@ pub struct World {
     pub money: u32,
     /// What has been bought at the shop, in the order it was.
     pub bought: Vec<Item>,
-    /// The goods the workshop made, in the logger's pack until sold in town
-    /// (D53), in the order they were made.
+    /// The goods the workshop made, on the warehouse's shelf (D53, D59), in
+    /// the order they were made.
     #[serde(default)]
     pub goods: Vec<Good>,
     /// The townsfolk's asks taken and done (D55).
@@ -400,6 +407,7 @@ impl Game for World {
             cut: None,
             press: None,
             carry: None,
+            arms: None,
             stock: Vec::new(),
             orders: Vec::new(),
             known: Vec::new(),
@@ -457,6 +465,9 @@ impl Game for World {
         let busy = if self.menu.is_some() {
             menu::step(self, input, events);
             true
+        } else if in_town && truck::driving(self) {
+            errand::step(self, events);
+            true
         } else if in_town {
             town::press(self, input, events)
         } else if self.cut.is_some() && tractor::driving(self) {
@@ -469,7 +480,7 @@ impl Game for World {
         } else if tractor::driving(self) {
             tractor::drive(self, input, events);
             true
-        } else if self.carry.is_some() {
+        } else if haul::hands_full(self) {
             haul::step_loaded(self, input, events);
             false
         } else {
@@ -488,7 +499,8 @@ impl Game for World {
         }
         if !busy && in_town {
             let (before, fences) = (self.player.body, folk::fences(self));
-            player::step(&mut self.player, &self.town.map, input, &self.tuning.player, false);
+            let heavy = haul::heavy(self);
+            player::step(&mut self.player, &self.town.map, input, &self.tuning.player, heavy);
             rail::gate(&mut self.player.body, before, &self.town.map, &fences);
         } else if !busy {
             let heavy = haul::heavy(self);

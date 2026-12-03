@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 52] = [
+pub const STARTS: [&str; 56] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -63,14 +63,37 @@ pub const STARTS: [&str; 52] = [
     "winch",
     "grapple",
     "processor",
+    "truck_door",
+    "truck_west",
+    "town_truck",
+    "truck_parked",
 ];
 
 /// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
 /// 0.5, 1, 1.5, 1.5, 2 and 2 m, which make each of the pine goods once (D53).
 pub const WORKSHOP_STOCK: [u32; 7] = [1, 1, 2, 3, 3, 4, 4];
 
-/// The goods `selling` has in the pack.
-pub const SELLING_PACK: [Good; 3] = [Good::Birdhouse, Good::Birdhouse, Good::Bench];
+/// The goods `selling` has in the arms (D59).
+pub const SELLING_ARMFUL: crate::Armful = crate::Armful {
+    good: Good::Birdhouse,
+    count: 3,
+};
+
+/// The goods `truck_door` has on the shelf (D59).
+pub const SHELF_GOODS: [Good; 5] = [Good::Stool, Good::Stool, Good::Birdhouse, Good::Birdhouse, Good::Birdhouse];
+
+/// The loads `town_truck` has on the bed (D59): Mabel's three fence posts, and
+/// a bench.
+pub const TOWN_BED: [crate::Armful; 2] = [
+    crate::Armful {
+        good: Good::Posts,
+        count: 3,
+    },
+    crate::Armful {
+        good: Good::Bench,
+        count: 1,
+    },
+];
 
 /// The money `town` starts with: enough for everything the town sells.
 pub const TOWN_MONEY: u32 = 3000;
@@ -319,7 +342,7 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "town");
             world.money = 0;
             world.bought.push(Item::Workshop);
-            world.goods = SELLING_PACK.to_vec();
+            world.arms = Some(SELLING_ARMFUL);
             let zone = town::door_zone(&world.town.map, crate::Store::Goods);
             let feet = zone.center() + vec2(0.0, 2.0);
             world.player = Player::standing_at((feet.x as i32, feet.y as i32));
@@ -511,7 +534,10 @@ pub fn build(world: &mut World, name: &str) {
             world.bought.push(Item::Workshop);
             world.quests.done.push(crate::quests::Quest::Kneeler);
             world.quests.taken.push(crate::quests::Quest::Fence);
-            world.goods.extend([Good::Posts; 3]);
+            world.arms = Some(crate::Armful {
+                good: Good::Posts,
+                count: 3,
+            });
         }
         // `square` with every ask done, maple known, and today market day
         // (D57): the stalls dressed and the townsfolk out on the square; the
@@ -525,6 +551,55 @@ pub fn build(world: &mut World, name: &str) {
             let shade = (world.town.map.spawns_of("shade").next()).expect("the town has a shade");
             world.player = Player::on_cell(&world.town.map, Cell::new(shade.col, shade.row + 3));
             world.player.facing = Facing::Up;
+        }
+        // `at_warehouse` with the workshop, `SHELF_GOODS` on the shelf, and the
+        // truck bought and standing at the door, its box over the drop zone's
+        // top row, the logger in the zone's east end facing the door (D59).
+        "truck_door" => {
+            build(world, "at_warehouse");
+            world.bought.extend([Item::Workshop, Item::Truck]);
+            world.goods = SHELF_GOODS.to_vec();
+            let zone = warehouse::drop_zone(&world.map, world.warehouse);
+            let middle = (zone.x as i32 + truck::ACROSS.0 / 2, zone.y as i32 + truck::ACROSS.1 / 2);
+            world.truck = Some(crate::Truck::standing_at(middle));
+            world.player = Player::standing_at((zone.right() as i32 - 4, zone.bottom() as i32 - 1));
+            world.player.facing = Facing::Up;
+        }
+        // At the wheel of the truck at the west road's end, a cell south of
+        // where it waits, clear of the pine the road bends round, facing the
+        // edge: left drives to town (D59).
+        "truck_west" => {
+            world.bought.push(Item::Truck);
+            truck::arrive_at(world, town::TRUCK_ROAD);
+            if let Some(truck) = world.truck.as_mut() {
+                truck.facing = Facing::Left;
+                truck.at = (truck.at.0 - 8, truck.at.1 + 8);
+            }
+            truck::board(world, &mut Vec::new());
+        }
+        // `square` with the workshop and the truck, Mabel's first ask done and
+        // her second, the fence posts, taken; the truck just come into town at
+        // the street's east end with `TOWN_BED` on its bed, the logger at the
+        // wheel and its Drive tab open (D59).
+        "town_truck" => {
+            build(world, "square");
+            world.bought.extend([Item::Workshop, Item::Truck]);
+            world.quests.done.push(crate::quests::Quest::Kneeler);
+            world.quests.taken.push(crate::quests::Quest::Fence);
+            truck::arrive(world);
+            if let Some(truck) = world.truck.as_mut() {
+                truck.goods = TOWN_BED.to_vec();
+            }
+            crate::errand::come_in(world);
+        }
+        // That, parked at Mabel and Otto's, the logger out on its north side.
+        "truck_parked" => {
+            build(world, "town_truck");
+            let at = crate::errand::stop_at(&world.town.map, crate::errand::Stop::Home1);
+            if let Some(errand) = world.truck.as_mut().and_then(|truck| truck.errand.as_mut()) {
+                (errand.at, errand.stop) = (at, Some(crate::errand::Stop::Home1));
+            }
+            crate::errand::get_out(world, &mut Vec::new());
         }
         // On the town square at midnight (D54): the townsfolk at home, the
         // lamps and their windows lit.

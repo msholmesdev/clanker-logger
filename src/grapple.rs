@@ -168,7 +168,7 @@ fn load_truck(world: &mut World, events: &mut Vec<Event>) {
     let (Some(truck), Some(tractor)) = (world.truck.as_mut(), world.tractor.as_mut()) else { return };
     tractor.jaws = None;
     truck.load.push(piece.clone());
-    events.push(Event::TruckLoaded { piece: piece.id, load: truck.load.len() as u32 });
+    events.push(Event::TruckLoaded { piece: piece.id, load: crate::truck::loads(truck) });
 }
 
 /// Sets the log held down at `drop_spot`, or refuses where it is blocked.

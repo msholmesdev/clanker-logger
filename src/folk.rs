@@ -11,7 +11,8 @@
 //! name and a line, a different one each time, which `a` or `b` closes; they
 //! stop and face the logger while it is open. Facing the notice board on the
 //! square, `a` opens its menu of the townsfolk's asks (`quests`, D55); the one
-//! who asked takes the goods when talked to with them in the pack.
+//! who asked takes the goods or the logs when talked to with them in the
+//! logger's arms (D59), a part at a time.
 //!
 //! The day's spots are content, here in code; the stroll's speed is
 //! `[town] folk_speed`. Nothing of it is saved (D46): a load wakes at home on
@@ -488,6 +489,8 @@ pub enum Say {
     Waiting(Quest),
     /// Their thanks, taking the goods of an ask.
     Thanks(Quest),
+    /// How much of an ask they have now, taking a part of it (D59).
+    Given(Quest),
 }
 
 /// The talk box, while it is open: who, and what they said.
@@ -504,14 +507,18 @@ impl Talk {
     }
 
     /// What is said.
-    pub fn text(self, world: &World) -> &'static str {
+    pub fn text(self, world: &World) -> String {
         match self.say {
             Say::Line(line) => {
                 let lines = lines(world, self.who);
-                lines[line as usize % lines.len()]
+                lines[line as usize % lines.len()].to_string()
             }
-            Say::Waiting(quest) => quest.waiting(),
-            Say::Thanks(quest) => quest.thanks(),
+            Say::Waiting(quest) => quest.waiting().to_string(),
+            Say::Thanks(quest) => quest.thanks().to_string(),
+            Say::Given(quest) => {
+                let (given, count) = (quests::given(world, quest), quest.wants().1);
+                format!("Thank you! That's {given} of {count}. The rest when you can.")
+            }
         }
     }
 }
@@ -596,11 +603,12 @@ pub fn goal_at(world: &World, who: Who, tick: u32) -> Spot {
 /// both included, each a neighbor of the last; empty if there is none. The
 /// neighbors are tried in one order, so the way is the same every time.
 pub fn route(map: &Map, from: Cell, to: Cell) -> Vec<Cell> {
-    route_round(map, from, to, None)
+    route_round(map, from, to, &[])
 }
 
-/// `route`, kept off the cells `avoid` overlaps, such as the logger's.
-pub fn route_round(map: &Map, from: Cell, to: Cell, avoid: Option<Rect>) -> Vec<Cell> {
+/// `route`, kept off the cells `avoid` overlaps, such as the logger's and the
+/// truck's.
+pub fn route_round(map: &Map, from: Cell, to: Cell, avoid: &[Rect]) -> Vec<Cell> {
     let (w, h) = (map.width(), map.height());
     let index = |cell: Cell| (cell.row * w + cell.col) as usize;
     let mut came: Vec<Option<Cell>> = vec![None; (w * h) as usize];
@@ -626,7 +634,7 @@ pub fn route_round(map: &Map, from: Cell, to: Cell, avoid: Option<Rect>) -> Vec<
                 continue;
             }
             let next = Cell::new(c as u32, r as u32);
-            let kept_off = avoid.is_some_and(|rect| map.cell_rect(next).overlaps(rect));
+            let kept_off = avoid.iter().any(|&rect| map.cell_rect(next).overlaps(rect));
             if seen[index(next)] || map.is_solid(next) || kept_off {
                 continue;
             }
@@ -711,8 +719,9 @@ pub fn talking(world: &World) -> bool {
 
 /// In town, with no menu open: a fresh `a` or `b` closes the talk box, and a
 /// fresh `a` facing someone opens it, or facing the board opens its menu
-/// (D55). Talking to someone with an ask of theirs taken, they take its goods
-/// if the pack holds them, and thank the logger, or say what they still hope
+/// (D55). Talking to someone with an ask of theirs taken, they take what of it
+/// the logger holds (D59), and thank them for it all or say how much they have,
+/// or say what they still hope
 /// for; otherwise they say their next line. Returns whether the box or the
 /// board's menu is open, which holds the logger still.
 pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
@@ -745,10 +754,10 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
         }
     };
     let say = match quests::due(world, who) {
-        Some(quest) if quests::ready(world, quest) => {
-            quests::deliver(world, quest, events);
-            Say::Thanks(quest)
-        }
+        Some(quest) if quests::ready(world, quest) => match quests::give(world, quest, events) {
+            true => Say::Thanks(quest),
+            false => Say::Given(quest),
+        },
         Some(quest) => {
             events.push(Event::Reminded { who, quest });
             Say::Waiting(quest)
@@ -770,10 +779,12 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
     true
 }
 
-/// The boxes of the people about the town, which the logger's walk is gated
-/// by.
+/// The boxes of the people about the town, and of the truck there (D59),
+/// which the logger's walk is gated by.
 pub fn fences(world: &World) -> Vec<Rect> {
-    (world.town.folk.iter()).filter(|folk| folk.about()).map(Folk::body).collect()
+    let mut fences: Vec<Rect> = (world.town.folk.iter()).filter(|folk| folk.about()).map(Folk::body).collect();
+    fences.extend(crate::errand::rect(world));
+    fences
 }
 
 /// The way from `from` to `to`, a neighbor away.
@@ -803,7 +814,11 @@ pub fn step(world: &mut World) {
     let tick = world.clock.tick;
     let goals: Vec<Spot> = Who::ALL.iter().map(|&who| goal_at(world, who, tick)).collect();
     let speed = world.tuning.town.folk_speed.round().max(0.0) as u32;
-    let logger = (town::here(world) && !town::traveling(world)).then(|| world.player.body.rect());
+    let logger = (town::here(world) && !town::traveling(world) && !crate::truck::driving(world))
+        .then(|| world.player.body.rect());
+    // What they wait for and go round: the logger, and the truck (D59).
+    let truck = crate::errand::rect(world);
+    let blockers: Vec<Rect> = logger.into_iter().chain(truck).collect();
     let listening = world.town.talk.map(|talk| talk.who);
     let me = world.player.feet();
     let map = &world.town.map;
@@ -867,7 +882,7 @@ pub fn step(world: &mut World) {
             Facing::Down => (0, 1),
         };
         let moved = (folk.feet.0 + way.0, folk.feet.1 + way.1);
-        let blocked = logger.is_some_and(|me| body_at(moved).overlaps(me) && !folk.body().overlaps(me));
+        let blocked = (blockers.iter()).any(|&rect| body_at(moved).overlaps(rect) && !folk.body().overlaps(rect));
         if blocked {
             folk.walk = 0;
             folk.idle += 1;
@@ -875,10 +890,10 @@ pub fn step(world: &mut World) {
             // Waited long enough, they go round the logger if there is a way
             // that does not pass their cells, from the cell they are in.
             if folk.waited >= WAIT
-                && let (Some(me), Some(at)) = (logger, cell_of(map, folk.feet))
+                && let Some(at) = cell_of(map, folk.feet)
             {
                 folk.waited = 0;
-                let round = route_round(map, at, spot_cell(map, folk.who, folk.goal), Some(me));
+                let round = route_round(map, at, spot_cell(map, folk.who, folk.goal), &blockers);
                 if !round.is_empty() {
                     folk.path = round;
                 }
@@ -981,7 +996,7 @@ pub fn draw_talk(world: &World, d: &mut DrawList) {
     d.rect_outline(BOX, TEXT_COLOR).tag(HUD_TAG, TALK_ID);
     let left = BOX.x + 6.0;
     d.text(vec2(left, BOX.y + 4.0), talk.title(), KEY_COLOR).tag(HUD_TAG, TALK_ID);
-    for (index, line) in wrap(talk.text(world), BOX_COLUMNS).iter().enumerate() {
+    for (index, line) in wrap(&talk.text(world), BOX_COLUMNS).iter().enumerate() {
         d.text(vec2(left, BOX.y + 16.0 + 10.0 * index as f32), line, TEXT_COLOR).tag(HUD_TAG, TALK_ID);
     }
 }
