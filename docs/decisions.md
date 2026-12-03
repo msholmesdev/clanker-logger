@@ -576,3 +576,12 @@ Turned down: a description under each row, which would fit two items to a screen
 - **A start, `grinder`.** `tree_felled` with its trunk taken away, the stump bare in reach, the grinder bought.
 
 Turned down: thinning the map to planting's old spacing, which would take some 2,000 trees off it and renumber every tree in a save; a stump that rots away by itself, an upkeep timer (pillar 2); the grinder in the warehouse's shop, where equipment no longer is (D46); a grinder that clears at a press, which reads as nothing done; giving the sapling back when it is chopped out, which an axe does not do; chopping a sapling on a held `a`, which would chop each sapling as it is planted.
+
+## D50. The shipped player's Esc menu, and saving still at sleep alone
+
+**Decided** (2026-12-02) by the designer: "add a menu (clanker engine added default setup for it). simple audio control, resume, save (or we can leave that to night only if we need) and exit". Asked whether its `Save` should save at any moment, they chose sleep only.
+
+- **The engine's menu, not the game's.** Esc in the shipped player, on the desktop and in a browser, opens the engine's menu (its A138) over the dimmed frame: `Resume`, `Sound` (the volume, a tenth at a time with left and right, Enter mutes) and `Exit` (the desktop only; a browser tab has none). The game stops while it is open, and a paused frame is no step. The game builds no menu of its own and cannot add rows to it. `cargo play`, for development, keeps Esc as quit. The engine is pinned at `9cf82b7`, past A138.
+- **No `Save`.** `World` keeps `Game::SAVE_ANYWHERE` false, so the menu has no `Save` and the morning sleep brings is still the one save (D29). A load wakes the logger at home on the saved morning, so a save mid-day would load as that morning again, the day's hours given back, the board not rotated, and the piece in the logger's arms lost. `tests/save.rs` checks the flag.
+
+Turned down: `Save` with today's save, waking at the saved day's morning, for the reasons above; a save that keeps the time of day, the logger's place (in town too), the piece carried, the cow's trail and the truck's place, so a load resumes where the save was, a larger change to `Kept` held until it is wanted; a menu of the game's own under `start`, when the engine's already has what was asked.

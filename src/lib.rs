@@ -486,6 +486,12 @@ impl Game for World {
         save::saves(event)
     }
 
+    /// The shipped player's Esc menu (the engine's A138) has `Resume`, `Sound`
+    /// and `Exit`, and no `Save` (D50): the game saves only at the morning sleep
+    /// brings, since a load wakes at home on the saved morning and a save mid-day
+    /// would give back the day's hours and lose what is in the logger's arms.
+    const SAVE_ANYWHERE: bool = false;
+
     fn save(&self) -> Option<Save> {
         Some(Save::of(&save::kept(self)))
     }

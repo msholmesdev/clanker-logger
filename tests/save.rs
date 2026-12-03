@@ -172,3 +172,11 @@ fn sleeping_in_the_world_held_saves_nothing_until_morning() {
 struct MoneyOnly {
     money: u32,
 }
+
+/// The shipped player's Esc menu offers `Save` only to a game that saves at
+/// any frame (the engine's A138). This one saves at sleep alone (D50), so its
+/// menu is `Resume`, `Sound` and `Exit`.
+#[test]
+fn the_esc_menu_has_no_save() {
+    const { assert!(!<World as Game>::SAVE_ANYWHERE, "a save anywhere would wake mid-day saves at that morning") }
+}
