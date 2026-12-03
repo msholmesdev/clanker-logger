@@ -91,6 +91,11 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Sell(pay) => key("Z", &format!("sell ${pay}")),
             Offer::Buy => key("Z", "buy"),
             Offer::Poor(short) => note(&format!("short ${short}")),
+            Offer::Timber(short) => {
+                let length = crate::bucking::meters_text(world.tuning.shop.barn_half_meters);
+                note(&format!("need {short} more {length} m pine"))
+            }
+            Offer::LotBlocked => note("barn lot not clear"),
             Offer::Owned => note("owned"),
             Offer::Sleep => key("Z", "sleep"),
             Offer::NotTired => note("not till dusk"),
@@ -161,6 +166,19 @@ fn keys(world: &World) -> Vec<Hint> {
         road(world, &mut hints);
         return hints;
     }
+    if crate::tractor::driving(world) {
+        let mut hints = Vec::new();
+        if let Some(ghost) = felling::ghost(world) {
+            hints.push(if ghost.blocked.is_some() { note("blocked: fell another way") } else { key("hold Z", "fell") });
+        }
+        if crate::tractor::exit_spot(world).is_some() {
+            hints.push(key("X", "get out"));
+        } else {
+            hints.push(note("no room to get out"));
+        }
+        road(world, &mut hints);
+        return hints;
+    }
     if let Some(piece) = &world.carry {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
@@ -207,9 +225,9 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(note("too heavy to lift"));
         }
     }
-    if truck::can_board(world) {
+    if truck::can_board(world) || crate::tractor::can_board(world) {
         hints.push(key("Z", "drive"));
-    } else if truck::held_by_lead(world) {
+    } else if truck::held_by_lead(world) || crate::tractor::held_by_lead(world) {
         hints.push(note("let go of cow to drive"));
     }
     match cow::offer(world) {
@@ -238,7 +256,8 @@ fn keys(world: &World) -> Vec<Hint> {
             Some(Refusal::Taken { .. }) => note("cell taken"),
             Some(Refusal::Trunk { .. }) => note("wood in the way"),
             Some(Refusal::Cow) => note("cow in the way"),
-            Some(Refusal::Truck) => note("truck in the way"),
+            Some(Refusal::Truck) if truck::near_cell(world, spot.cell) => note("truck in the way"),
+            Some(Refusal::Truck) => note("tractor in the way"),
         });
     }
     if let Some(log) = cow::led_load(world) {

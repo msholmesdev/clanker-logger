@@ -17,7 +17,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
-    smoke, town, trees, truck, warehouse, water, wood,
+    barn, smoke, town, tractor, trees, truck, warehouse, water, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -29,6 +29,10 @@ enum Thing {
     Tree(usize),
     Cow,
     Truck,
+    /// The barn or its site (D56).
+    Barn,
+    /// The tractor (D56).
+    Tractor,
     /// An animal on the ground: an index into the wildlife's animals.
     Animal(usize),
     Player,
@@ -81,14 +85,16 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     water::draw(world, &world.map, view, d);
     warehouse::draw_zone(world, d);
     warehouse::draw_shadow(world, d);
+    barn::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
     planting::draw_shadows(world, view, d);
     wood::draw_shadows(&world.trunks, &world.map, view, d);
     cow::draw_shadow(world, d);
     truck::draw_shadow(world, d);
+    tractor::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
-    if !truck::driving(world) {
+    if !truck::riding(world) {
         player::draw_shadow(&world.player, d);
     }
     wood::draw(&world.trunks, &world.map, view, d);
@@ -131,10 +137,16 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     if let Some(truck) = &world.truck {
         things.push((truck::foot(truck), Thing::Truck));
     }
+    if let Some(tractor) = &world.tractor {
+        things.push((tractor::foot(tractor), Thing::Tractor));
+    }
+    if let Some(foot) = barn::foot(world) {
+        things.push((foot, Thing::Barn));
+    }
     if let Some(foot) = river::sign_foot(world) {
         things.push((foot, Thing::Sign));
     }
-    if !truck::driving(world) {
+    if !truck::riding(world) {
         things.push((world.player.feet().y as i32, Thing::Player));
     }
     for (index, (foot, at, ..)) in rail::drawables(world).into_iter().enumerate() {
@@ -178,6 +190,8 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Tree(index) => trees::draw(&world.trees[index], &world.map, d),
             Thing::Cow => cow::draw(world, d),
             Thing::Truck => truck::draw(world, d),
+            Thing::Tractor => tractor::draw(world, d),
+            Thing::Barn => barn::draw(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Sign => river::draw_sign(world, d),
@@ -199,6 +213,7 @@ fn debug(world: &World, view: Rect, d: &mut DrawList) {
     trees::draw_debug(&world.trees, &world.map, view, d);
     cow::draw_debug(world, d);
     truck::draw_debug(world, d);
+    tractor::draw_debug(world, d);
     animals::draw_debug(world, d);
     rail::draw_debug(world, d);
 }

@@ -5,12 +5,12 @@ use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
 use crate::{
-    Facing, Good, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
-    haul, map_rect, planting, rail, river, town, truck, warehouse, wood,
+    Facing, Good, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, barn, bucking, cow, felling,
+    haul, map_rect, planting, rail, river, town, tractor, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 45] = [
+pub const STARTS: [&str; 48] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -56,6 +56,9 @@ pub const STARTS: [&str; 45] = [
     "asks",
     "delivering",
     "market",
+    "barn_ready",
+    "barn",
+    "tractor",
 ];
 
 /// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
@@ -230,6 +233,41 @@ pub fn build(world: &mut World, name: &str) {
                     crown: false,
                 })
                 .collect();
+        }
+        // `at_warehouse` with the barn's timber (D56) added to the stock, 8
+        // pieces of 4 m pine, and its price in money.
+        "barn_ready" => {
+            build(world, "at_warehouse");
+            let (count, species, half_meters) = barn::timber(world);
+            for _ in 0..count {
+                let id = world.ids.next_id();
+                world.stock.push(Piece {
+                    id,
+                    species,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                });
+            }
+            world.money = Item::Barn.price(&world.tuning.shop);
+        }
+        // The clearing with the barn built and the tractor bought, standing on
+        // the barn's apron (D56).
+        "barn" => {
+            world.bought.extend([Item::Barn, Item::Tractor]);
+            barn::raise(world);
+            world.barn = Some(crate::Barn { built: true });
+            tractor::arrive(world);
+        }
+        // That, the logger in the tractor, its head facing east at the tree
+        // nearest the start whose fall that way is clear.
+        "tractor" => {
+            build(world, "barn");
+            let (_, at) = tractor_by(world, Facing::Right).expect("a tree for the tractor to fell");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, Facing::Right);
+            }
+            tractor::board(world, &mut Vec::new());
         }
         // In town at the general store's door (D53), the workshop owned and
         // the goods of `SELLING_PACK` in the pack, with no money.
@@ -678,6 +716,48 @@ pub fn tree_to_fell_from(
                     == clear
         })
         .min_by_key(|&index| (distance(world.trees[index].trunk), world.trees[index].id))
+}
+
+/// The tree nearest the map's start that the tractor, its head flush against
+/// the trunk facing `toward`, would fell with the way clear, and the middle the
+/// tractor stands at for it.
+pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    let (w, h) = tractor::SIZE.facing(toward);
+    let mut found: Vec<(i64, u32, usize, (i32, i32))> = Vec::new();
+    for (index, tree) in world.trees.iter().enumerate() {
+        let trunk = world.map.cell_rect(tree.trunk);
+        let (cx, cy) = (trunk.center().x as i32, trunk.center().y as i32);
+        let at = match toward {
+            Facing::Right => (trunk.x as i32 - w / 2, cy),
+            Facing::Left => (trunk.right() as i32 + w / 2, cy),
+            Facing::Down => (cx, trunk.y as i32 - h / 2),
+            Facing::Up => (cx, trunk.bottom() as i32 + h / 2),
+        };
+        let mut probe = crate::Tractor::standing_at(at);
+        probe.facing = toward;
+        if !truck::fits(&world.map, probe.rect()) || probe.rect().overlaps(rail::track(&world.map)) {
+            continue;
+        }
+        let mut seated = world.player.clone();
+        truck::seat_at(&mut seated, at, toward);
+        let reach = tractor::reach(&probe);
+        let cell = felling::nearest_in(&world.map, reach, probe.middle(), toward, |kind| {
+            kind == crate::trees::TRUNK_KIND
+        });
+        if cell != Some(tree.trunk)
+            || felling::preview(tree, toward, &world.map, &world.trunks, &seated).blocked.is_some()
+        {
+            continue;
+        }
+        found.push((distance(tree.trunk), tree.id, index, at));
+    }
+    found.into_iter().min().map(|(_, _, index, at)| (index, at))
 }
 
 /// The logger just below the butt of `trunk`, lying across, facing up at it:

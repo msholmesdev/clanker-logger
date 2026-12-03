@@ -14,11 +14,12 @@
 //! far bank grows maple, heavier and better paid (D47). Deer, rabbits, foxes
 //! and birds wander the grass and keep away from the logger. A workshop on the
 //! warehouse (D53) makes goods from short pieces, sold at a general store in
-//! town.
+//! town. A barn built of the logger's own timber (D56) houses the tractor,
+//! whose felling head fells a tree while `a` is held.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `barn`, `tractor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -26,6 +27,7 @@
 //! window.
 
 pub mod animals;
+pub mod barn;
 pub mod bucking;
 pub mod camera;
 pub mod clock;
@@ -52,6 +54,7 @@ pub mod tools;
 pub mod town;
 pub mod folk;
 pub mod quests;
+pub mod tractor;
 pub mod trees;
 pub mod truck;
 pub mod warehouse;
@@ -78,7 +81,9 @@ pub use shop::{Item, ShopTuning};
 pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
+pub use barn::Barn;
 pub use tools::{Tool, ToolsTuning};
+pub use tractor::{Tractor, TractorTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
@@ -110,6 +115,7 @@ pub struct Tuning {
     pub shop: ShopTuning,
     pub cow: CowTuning,
     pub truck: TruckTuning,
+    pub tractor: TractorTuning,
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
@@ -187,6 +193,12 @@ pub struct World {
     pub cow: Option<Cow>,
     /// The small truck, once bought (D39).
     pub truck: Option<Truck>,
+    /// The barn, once bought: a site till the next morning (D56).
+    #[serde(default)]
+    pub barn: Option<Barn>,
+    /// The tractor, once bought (D56).
+    #[serde(default)]
+    pub tractor: Option<Tractor>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -261,6 +273,10 @@ impl Game for World {
         AssetFile {
             name: "truck.sprites",
             bytes: include_bytes!("../assets/truck.sprites"),
+        },
+        AssetFile {
+            name: "tractor.sprites",
+            bytes: include_bytes!("../assets/tractor.sprites"),
         },
         AssetFile {
             name: "animals.sprites",
@@ -384,6 +400,8 @@ impl Game for World {
             overview: None,
             cow: None,
             truck: None,
+            barn: None,
+            tractor: None,
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -396,6 +414,7 @@ impl Game for World {
         scenarios::build(&mut world, &start);
         cow::arrive(&mut world);
         truck::arrive(&mut world);
+        tractor::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), town::map(&world));
         town::reshape(&mut world);
@@ -433,6 +452,9 @@ impl Game for World {
         } else if truck::driving(self) {
             truck::drive(self, input, events);
             true
+        } else if tractor::driving(self) {
+            tractor::drive(self, input, events);
+            true
         } else if self.carry.is_some() {
             haul::step_loaded(self, input, events);
             false
@@ -440,12 +462,13 @@ impl Game for World {
             felling::step(self, input, events)
                 || haul::step(self, input, events)
                 || truck::press(self, input, events)
+                || tractor::press(self, input, events)
                 || cow::press(self, input, events)
                 || river::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
-        if !truck::driving(self) {
+        if !truck::riding(self) {
             self.rail.held_back = false;
         }
         if !busy && in_town {
@@ -499,6 +522,8 @@ impl Game for World {
         overview::check(self)?;
         cow::check(self)?;
         truck::check(self)?;
+        barn::check(self)?;
+        tractor::check(self)?;
         rail::check(self)?;
         river::check(self)?;
         clock::check(self)?;

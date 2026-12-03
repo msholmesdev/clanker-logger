@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, Store, World, clock, felling, orders, quests, shop, warehouse, workshop};
+use crate::{Event, Item, Store, World, clock, felling, orders, quests, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -137,6 +137,10 @@ pub enum Offer {
     Buy,
     /// The item costs this much more than the money there is.
     Poor(u32),
+    /// The barn wants this many more pieces of its timber in stock (D56).
+    Timber(u32),
+    /// Something is on the barn's lot (D56).
+    LotBlocked,
     /// The item is owned already.
     Owned,
     /// Sleep till morning.
@@ -189,6 +193,8 @@ pub fn offer(world: &World) -> Offer {
         Tab::Shop => match shop::for_sale(world, menu.store).get(row) {
             Some(&item) if shop::owned(world, item) => Offer::Owned,
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
+                0 if item == Item::Barn && crate::barn::short(world) > 0 => Offer::Timber(crate::barn::short(world)),
+                0 if item == Item::Barn && crate::barn::blocker(world).is_some() => Offer::LotBlocked,
                 0 => Offer::Buy,
                 short => Offer::Poor(short),
             },
@@ -230,8 +236,9 @@ pub fn can_open(world: &World) -> bool {
         && warehouse::in_zone(world)
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
-        && !crate::truck::driving(world)
+        && !crate::truck::riding(world)
         && !crate::truck::can_board(world)
+        && !crate::tractor::can_board(world)
         && crate::cow::offer(world).is_none()
 }
 

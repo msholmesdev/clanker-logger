@@ -8,7 +8,9 @@
 //! saplings are bought once. A purchase without the money
 //! is refused. The chainsaw is on sale only once the bow saw is owned: till
 //! then its seller does not list it. The cow and the truck, bought, wait at the
-//! west road's end for the logger to bring home.
+//! west road's end for the logger to bring home. The barn (D56) takes timber
+//! from stock as well as money, and is refused short of it or with its lot not
+//! clear; the garage sells the tractor once the barn stands.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,17 +38,23 @@ pub enum Item {
     Grinder,
     /// The workshop (D53), a lean-to on the warehouse that makes goods.
     Workshop,
+    /// The barn (D56), built of timber from stock, which houses the tractor.
+    Barn,
+    /// The tractor (D56), whose felling head fells a tree while `a` is held.
+    Tractor,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 8] = [
+    pub const ALL: [Item; 10] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
         Item::Workshop,
+        Item::Barn,
         Item::BowSaw,
         Item::Truck,
+        Item::Tractor,
         Item::Chainsaw,
         Item::Grinder,
     ];
@@ -63,6 +71,8 @@ impl Item {
             Item::Bridge => tuning.bridge_price,
             Item::Grinder => tuning.grinder_price,
             Item::Workshop => tuning.workshop_price,
+            Item::Barn => tuning.barn_price,
+            Item::Tractor => tuning.tractor_price,
         }
     }
 
@@ -78,6 +88,8 @@ impl Item {
             Item::Bridge => "Bridge repair".to_string(),
             Item::Grinder => "Stump grinder".to_string(),
             Item::Workshop => "Workshop".to_string(),
+            Item::Barn => "Barn".to_string(),
+            Item::Tractor => "Tractor".to_string(),
         }
     }
 
@@ -100,16 +112,24 @@ impl Item {
             Item::Bridge => "Mends the broken bridge, so the road south crosses the river.".to_string(),
             Item::Grinder => "Grinds a stump away, leaving clean grass.".to_string(),
             Item::Workshop => "Makes goods from short pieces in stock. Sell them in town.".to_string(),
+            Item::Barn => format!(
+                "Takes {} pieces of {} m pine from stock. Stands by next morning.",
+                tuning.shop.barn_pieces,
+                crate::bucking::meters_text(tuning.shop.barn_half_meters)
+            ),
+            Item::Tractor => {
+                "Hold Z at a tree to fell it in a moment. Slow, and no ford.".to_string()
+            }
         }
     }
 
     /// Who sells it (D46); none for the bridge, paid for at its sign (D47).
     pub fn store(self) -> Option<Store> {
         match self {
-            Item::Capacity | Item::Saplings | Item::Workshop => Some(Store::Warehouse),
+            Item::Capacity | Item::Saplings | Item::Workshop | Item::Barn => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
-            Item::Truck => Some(Store::Garage),
+            Item::Truck | Item::Tractor => Some(Store::Garage),
             Item::Bridge => None,
         }
     }
@@ -142,6 +162,13 @@ pub struct ShopTuning {
     pub grinder_price: u32,
     /// The price of the workshop (D53).
     pub workshop_price: u32,
+    /// The barn's price, and the timber it takes from stock: pieces of pine,
+    /// and their length in half meters (D56).
+    pub barn_price: u32,
+    pub barn_pieces: u32,
+    pub barn_half_meters: u32,
+    /// The price of the tractor, on sale once the barn stands (D56).
+    pub tractor_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -149,10 +176,14 @@ pub fn owned(world: &World, item: Item) -> bool {
     world.bought.contains(&item)
 }
 
-/// Whether `item` is on sale: the chainsaw once the bow saw is owned, the rest
-/// always.
+/// Whether `item` is on sale: the chainsaw once the bow saw is owned, the
+/// tractor once the barn stands (D56), the rest always.
 pub fn on_sale(world: &World, item: Item) -> bool {
-    item != Item::Chainsaw || owned(world, Item::BowSaw)
+    match item {
+        Item::Chainsaw => owned(world, Item::BowSaw),
+        Item::Tractor => crate::barn::built(world),
+        _ => true,
+    }
 }
 
 /// What `store` lists, in its order.
@@ -180,6 +211,17 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         });
         return false;
     }
+    if item == Item::Barn {
+        let (need, have) = (crate::barn::timber(world).0, crate::barn::have(world));
+        if have < need {
+            events.push(Event::TimberShort { item, have, need });
+            return false;
+        }
+        if let Some(by) = crate::barn::blocker(world) {
+            events.push(Event::LotBlocked { item, by });
+            return false;
+        }
+    }
     world.money -= price;
     if item.once() {
         world.bought.push(item);
@@ -190,6 +232,8 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
         Item::Bridge => crate::river::repair(world),
+        Item::Barn => crate::barn::start(world),
+        Item::Tractor => crate::tractor::arrive_at_road(world),
         _ => {}
     }
     events.push(Event::Bought {

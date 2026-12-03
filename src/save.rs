@@ -6,12 +6,13 @@
 //! lying on the ground), the log on the cow's sled, the pieces on the truck's
 //! bed, the species the board knows (D47), the goods in the pack (D53), the
 //! townsfolk's asks taken and done (D55), and where ids go on. The bridge's
-//! repair is among what was bought, and a load lays its deck again.
+//! repair is among what was bought, and a load lays its deck again; so is the
+//! barn (D56), which a load raises built, the tractor on its apron.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
 //! as a new game does: the logger in front of the warehouse's door, the cow and
-//! the truck, if bought, standing in the yard, and the line with its first train
+//! the truck, if bought, standing in the yard, the tractor at the barn, and the line with its first train
 //! due.
 
 use std::collections::BTreeSet;
@@ -222,6 +223,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     if crate::river::repaired(&world) {
         crate::river::repair(&mut world);
     }
+    // A save is made at a morning, so a barn bought stands built (D56).
+    if crate::barn::owned(&world) {
+        crate::barn::raise(&mut world);
+        world.barn = Some(crate::Barn { built: true });
+    }
     world.saplings = kept.saplings;
     world.cow = None;
     cow::arrive(&mut world);
@@ -233,6 +239,8 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     if let Some(truck) = &mut world.truck {
         truck.load = kept.truck;
     }
+    world.tractor = None;
+    crate::tractor::arrive(&mut world);
     while world.ids.count() < kept.next_id {
         world.ids.next_id();
     }

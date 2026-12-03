@@ -66,7 +66,7 @@ pub enum Refusal {
     Trunk { trunk: u32 },
     /// The cow, its sled or its trail is on it.
     Cow,
-    /// The truck stands on it or beside it (D39).
+    /// The truck or the tractor stands on it or beside it (D39, D56).
     Truck,
 }
 
@@ -117,7 +117,7 @@ pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     if cow::on_cell(world, cell) {
         return Some(Refusal::Cow);
     }
-    if crate::truck::near_cell(world, cell) {
+    if crate::truck::near_cell(world, cell) || crate::tractor::near_cell(world, cell) {
         return Some(Refusal::Truck);
     }
     None

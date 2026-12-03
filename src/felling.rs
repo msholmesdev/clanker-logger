@@ -6,7 +6,7 @@
 //! The ghost is the trunk's box on the ground, shown whenever a tree is in reach.
 //! It is red when the fall is blocked: by a cell off the map, a solid cell (a
 //! standing tree, a building, water), the rail line, another trunk, the logger,
-//! the cow and its sled, or the truck.
+//! the cow and its sled, the truck, or the tractor.
 //! Then the last chop is refused; the chops before it still land.
 //!
 //! The stroke under way goes on here whatever it is at: a tree, a sapling
@@ -66,6 +66,8 @@ pub enum Blocker {
     Cow { cell: Cell },
     /// The truck (D39).
     Truck { cell: Cell },
+    /// The tractor (D56).
+    Tractor { cell: Cell },
 }
 
 /// Where a tree would fall one way: the box the trunk would lie in, its cells,
@@ -160,17 +162,23 @@ pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
 /// one nearest the middle of their feet across the way they face, ties to the
 /// first in reading order.
 pub fn nearest_in_reach(player: &Player, map: &Map, wanted: impl Fn(&str) -> bool) -> Option<Cell> {
-    let feet = player.body.center();
+    nearest_in(map, reach(player), player.body.center(), player.facing, wanted)
+}
+
+/// Of the cells in `reach` whose kind `wanted` takes, the one nearest `middle`
+/// across `facing`, ties to the first in reading order: the logger's reach, or
+/// the tractor's head's (D56).
+pub fn nearest_in(map: &Map, reach: Rect, middle: Vec2, facing: Facing, wanted: impl Fn(&str) -> bool) -> Option<Cell> {
     let across = |cell: Cell| {
         let center = map.cell_rect(cell).center();
-        if player.facing.is_across() {
-            (center.y - feet.y).abs()
+        if facing.is_across() {
+            (center.y - middle.y).abs()
         } else {
-            (center.x - feet.x).abs()
+            (center.x - middle.x).abs()
         }
     };
     let mut best: Option<(f32, Cell)> = None;
-    for (cell, kind) in map.cells_in(reach(player)) {
+    for (cell, kind) in map.cells_in(reach) {
         if wanted(kind) && best.is_none_or(|(off, _)| across(cell) < off) {
             best = Some((across(cell), cell));
         }
@@ -189,8 +197,9 @@ pub fn hands_free(world: &World) -> bool {
         && world.press.is_none()
         && target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
-        && !crate::truck::driving(world)
+        && !crate::truck::riding(world)
         && !crate::truck::can_board(world)
+        && !crate::tractor::can_board(world)
         && crate::cow::offer(world).is_none()
         && crate::river::offer(world).is_none()
         && !crate::menu::can_open(world)
@@ -211,13 +220,18 @@ pub fn fall(world: &World, tree: &Tree, toward: Facing) -> Preview {
     let mut fall = preview(tree, toward, &world.map, &world.trunks, &world.player);
     if fall.blocked.is_none() {
         fall.blocked = (crate::cow::in_the_way(world, &fall.cells).map(|cell| Blocker::Cow { cell }))
-            .or_else(|| crate::truck::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }));
+            .or_else(|| crate::truck::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }))
+            .or_else(|| crate::tractor::in_the_way(world, &fall.cells).map(|cell| Blocker::Tractor { cell }));
     }
     fall
 }
 
-/// The preview of the tree in reach, the way the logger faces.
+/// The preview of the tree in reach, the way the logger faces; in the
+/// tractor, of the tree in its head's reach, the way it faces (D56).
 pub fn ghost(world: &World) -> Option<Preview> {
+    if crate::tractor::driving(world) {
+        return crate::tractor::ghost(world);
+    }
     if crate::truck::driving(world) {
         return None;
     }

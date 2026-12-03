@@ -5,7 +5,8 @@
 //! repaired bridge shows, with the town as a box off the west edge at the far
 //! end of its road. On it: the logger, blinking, in town too; the warehouse;
 //! the places of the wider map (the fork, the landings, the ford, the bridge,
-//! the station's and the cabin's sites); and the cow and the truck once bought.
+//! the station's and the cabin's sites); and the cow, the truck and the tractor
+//! once bought.
 //!
 //! It is opened only on foot or at the wheel, with no menu open, and not while
 //! asleep or on the trip to town. A screen to read, it makes no sound.
@@ -54,7 +55,12 @@ pub enum Mark {
     Cabin = 8,
     Cow = 9,
     Truck = 10,
+    /// The tractor (D56).
+    Tractor = 11,
 }
+
+/// The tractor's mark: its paint, the dark yellow (D56).
+pub const TRACTOR_COLOR: Color = Color::hex(0xb07a2a);
 
 impl Mark {
     /// Its id under the HUD's tag.
@@ -326,6 +332,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if let Some(truck) = &world.truck {
         dot(d, place(map, MAP_AT, truck.middle()), 2.0, Color::hex(0x5f82bd), Mark::Truck);
     }
+    if let Some(tractor) = &world.tractor {
+        dot(d, place(map, MAP_AT, tractor.middle()), 2.0, TRACTOR_COLOR, Mark::Tractor);
+    }
     let lit = (open.steps / BLINK).is_multiple_of(2);
     let color = if lit { KEY_COLOR } else { TEXT_COLOR };
     dot(d, you(world), 3.0, color, Mark::You);
@@ -345,6 +354,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if world.truck.is_some() {
         key(d, Color::hex(0x5f82bd), "Truck");
+    }
+    if world.tractor.is_some() {
+        key(d, TRACTOR_COLOR, "Tractor");
     }
     key(d, PLACE_COLOR, "Landing");
     if !river::repaired(world) {
