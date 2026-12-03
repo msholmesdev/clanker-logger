@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A barn to buy in the warehouse's menu, built from 8 pieces of 4 m pine from your stock as well as money. It goes up on its lot east of the woodpile overnight.
+- Once the barn stands, the garage in town sells a tractor. Drive it up to a tree and hold Z: its felling head brings the tree down in half a second, where the ghost shows. It's slow, and it can't cross the ford.
+
 ## Interface
 
 ## Fixes

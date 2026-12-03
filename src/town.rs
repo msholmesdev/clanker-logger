@@ -313,7 +313,7 @@ pub fn near_exit(world: &World) -> bool {
 
 /// What the logger would have to leave behind to go, if anything.
 pub fn burden(world: &World) -> Option<Burden> {
-    if truck::driving(world) {
+    if truck::riding(world) {
         Some(Burden::Driving)
     } else if world.carry.is_some() {
         Some(Burden::Carrying)

@@ -84,6 +84,17 @@ pub enum Event {
     GotOut,
     /// There is no room beside the truck to get out, and the logger stays in.
     GetOutRefused,
+    /// The logger got into the tractor, and its engine started (D56).
+    TractorStarted,
+    /// The tractor's felling head gripped tree `tree`, `a` held at it (D56).
+    Gripped { tree: u32 },
+    /// The barn's site stood as a barn at morning (D56).
+    BarnBuilt,
+    /// `item`, the barn, was refused: the stock holds `have` of the `need`
+    /// pieces of timber it takes (D56).
+    TimberShort { item: Item, have: u32, need: u32 },
+    /// `item`, the barn, was refused: something is on its lot (D56).
+    LotBlocked { item: Item, by: crate::barn::Blocker },
     /// Piece `piece` went onto the truck's bed, which now holds `load`.
     TruckLoaded { piece: u32, load: u32 },
     /// The truck's bed is full, and piece `piece` stays carried.

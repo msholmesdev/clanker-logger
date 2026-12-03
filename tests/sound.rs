@@ -74,6 +74,11 @@ fn every_event() -> Vec<Event> {
         Event::TripRefused { why: Burden::Carrying },
         Event::Talked { who: logger::folk::Who::Mabel, line: 0 },
         Event::ReadBoard,
+        Event::TractorStarted,
+        Event::Gripped { tree: 4 },
+        Event::BarnBuilt,
+        Event::TimberShort { item: Item::Barn, have: 2, need: 8 },
+        Event::LotBlocked { item: Item::Barn, by: logger::barn::Blocker::Vehicle },
     ];
     // Every recording of every animal's call (D37).
     for voice in Voice::ALL {
@@ -99,10 +104,11 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
         assert!(played.contains(&sound.name.as_str()), "no event plays `{}`", sound.name);
     }
     // Only the train leaving, the order rotated off and a pine grown in the
-    // night, an animal startled (D36), and the trip to town or home (D46), a
-    // fade with no sound of its own yet, are silent.
+    // night, an animal startled (D36), the trip to town or home (D46), a
+    // fade with no sound of its own yet, and the barn built at morning (D56),
+    // heard under the morning's chime, are silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 5, "{silent:?}");
+    assert_eq!(silent.len(), 6, "{silent:?}");
 }
 
 #[test]
@@ -119,6 +125,8 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "truck_full",
         "get_out_refused",
         "trip_refused",
+        "timber_short",
+        "lot_blocked",
     ];
     let events = every_event();
     for event in &events {

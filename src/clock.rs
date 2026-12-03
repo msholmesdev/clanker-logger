@@ -218,6 +218,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     });
     // Saplings grow every morning, slept or not (D31).
     planting::grow(world, events);
+    // The barn's site stands as a barn, slept or not (D56).
+    crate::barn::morning(world, events);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {

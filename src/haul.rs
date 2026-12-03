@@ -189,6 +189,7 @@ pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
     let cells = trunk.cells(&world.map);
     (felling::blocker(&world.map, &cells, count, &world.trunks, None))
         .or_else(|| truck::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
+        .or_else(|| crate::tractor::in_the_way(world, &cells).map(|cell| Blocker::Tractor { cell }))
 }
 
 /// Puts the piece carried, or else the sled's log, down at `put_spot`, or

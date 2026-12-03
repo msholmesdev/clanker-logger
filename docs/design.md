@@ -72,7 +72,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 - **Axe.** **Decided**: what you start with.
 - **Bow saw**, faster bucking, then **chainsaw**, faster felling and bucking. **Decided** (D34): the bow saw cuts at the mark in about 0.6 s, half the axe's 1.2 s; the chainsaw fells a pine in about 1 s, against the axe's 2.5 s, and cuts in about 0.3 s. The shop sells the bow saw for $300 and, once it is owned, the chainsaw for $1,200. No button picks a tool: each job takes the best one owned, so the axe fells until the chainsaw comes.
-- **Tractor.** **Decided**: for felling. You drive it up to a tree and it fells fast, in the direction you face, by the same preview rule. Whether it also bucks is *Open*.
+- **Tractor.** **Decided**: for felling. You drive it up to a tree and it fells fast, in the direction you face, by the same preview rule. **Decided** (D56): it needs the barn, built of your timber, and carries one attachment at a time, swapped at the barn: the felling head, which grips and fells a tree in 0.5 s while `a` is held, by the same ghost; the trailer; the grapple; and the processor, which cuts at the mark you slide, near-instantly (Open question 3). It drives as the truck does, at the walk's pace, and cannot take the ford. $3,000 at the garage, once the barn stands.
 
 ## Progression
 
@@ -90,6 +90,8 @@ First guess at the order:
 6. Bridge repair: the truck onto the far bank.
 7. Tractor.
 8. Rail station: the far ridge ships home.
+
+The barn (D56): **Decided**, $1,500 and 8 pieces of 4 m pine from stock, in the warehouse's menu; it stands on a fixed lot east of the woodpile the next morning, and houses the tractor and its attachments.
 
 Side purchases: warehouse capacity, saplings, the workshop (D53), cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*. The stump grinder: **Decided** (D49), $1,000 at the hardware store, a money sink for tidiness; facing a stump, `a` grinds it away in about 2 s, held, leaving grass.
 
@@ -208,7 +210,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 
 1. Answered (D39): the truck carries bucked pieces only, and the cow drags whole logs; a log lifter may come late.
 2. What is the end goal? For example, one large contract filled over the whole game, or something on the map restored with your timber. A candidate (D45, *Proposed*): the town off the west edge, restored through its people's contracts.
-3. Does the tractor also buck, or do you still cut to length by hand after it fells?
+3. Answered (D56): the tractor's processor head cuts to length at the mark you slide, near-instantly; the felling head only fells.
 4. Answered (D27): you lead the cow on foot, and it follows your trail.
 5. Answered (D40): the map is about 300×220 cells, 7.5 screens across and about 10 down. (A meter of trunk is 4 px: D19.)
 6. Answered (D31): a tree's grid cell is 16 px, two map cells, as M1 built it, and planting (M9) is built on it.

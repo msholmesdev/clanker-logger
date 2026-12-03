@@ -57,7 +57,7 @@ pub fn at(event: &Event) -> Option<(f32, f32)> {
 
 /// The sound `event` plays, or None for an event that is heard as another's:
 /// the train leaving, and the order rotated off the board and a sapling grown
-/// into a pine in the night, under the morning's chime; and an animal startled,
+/// into a pine in the night, and the barn built (D56), under the morning's chime; and an animal startled,
 /// which is silent, a bird's alarm heard as its own `Called` (D36, D37); and
 /// the trip to town or home, a fade with no sound of its own yet (D46).
 pub fn of(event: &Event) -> Option<&'static str> {
@@ -82,6 +82,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::PutDown { .. } | Event::Loaded { .. } => "thud",
         Event::Delivered { .. } | Event::Unloaded { .. } => "stack",
         Event::Boarded => "truck_start",
+        Event::TractorStarted => "tractor_start",
+        Event::Gripped { .. } => "head",
         Event::GotOut => "door",
         Event::TruckLoaded { .. } => "bed",
         Event::FellRefused { .. }
@@ -93,7 +95,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::OrderRefused { .. }
         | Event::PurchaseRefused { .. }
         | Event::MakeRefused { .. }
-        | Event::TripRefused { .. } => "refused",
+        | Event::TripRefused { .. }
+        | Event::TimberShort { .. }
+        | Event::LotBlocked { .. } => "refused",
         Event::OrderFilled { .. } | Event::GoodSold { .. } => "coin",
         Event::ScrapSold { .. } => "scrap",
         Event::Bought { .. } => "bought",
@@ -114,6 +118,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::TrainPassed { .. }
         | Event::OrderRotated { .. }
         | Event::TreeGrown { .. }
+        | Event::BarnBuilt
         | Event::Startled { .. }
         | Event::Traveled { .. } => return None,
     })

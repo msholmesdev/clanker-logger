@@ -1012,3 +1012,115 @@ oooooooooooooooooooooooooooo
 .hj...hh.............hh.....
 .hj...hh.............hh.....
 .hj...hh.............hh.....
+
+# The barn (D56), 48 by 48, on its lot east of the woodpile: a red shingle
+# roof over plank walls, a big double door braced with an X on each leaf, and
+# a loft window over it. Its origin is its bottom-left corner, on the
+# bottom-left of its footprint of 6 by 4 cells, as the warehouse's.
+sprite barn
+origin 0 48
+shade topleft
+outline ramp k
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+uvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvu
+uvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvu
+uvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvu
+uvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvu
+uvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvu
+uvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvu
+uvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvu
+uvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvu
+uvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvu
+uvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvu
+uvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvu
+uuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvvvuvvvvvu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hijjjijjjijjjijjjijjwwwwwwjjjijjjijjjijjjijjjh.
+.hijjjijjjijjjijjjijjwhhhhwjjjijjjijjjijjjijjjh.
+.hijjjijjjijjjijjjijjwhhhhwjjjijjjijjjijjjijjjh.
+.hijjjijjjijjjijjjijjwwwwwwjjjijjjijjjijjjijjjh.
+.hijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjh.
+.hijjjijjjijjjwwwwwwwwwwwwwwwwwwwwijjjijjjijjjh.
+.hijjjijjjijjjwwiiiiiiwwwwiiiiiiwwijjjijjjijjjh.
+.hijjjijjjijjjwwiiiiiiwwwwiiiiiiwwijjjijjjijjjh.
+.hijjjijjjijjjwiwiiiiwiwwiwiiiiwiwijjjijjjijjjh.
+.hijjjijjjijjjwiwiiiiwiwwiwiiiiwiwijjjijjjijjjh.
+.hijjjijjjijjjwiiwiiwiiwwiiwiiwiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiwiiwiiwwiiwiiwiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiiwwiiiwwiiiwwiiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiiwwiiiwwiiiwwiiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiiwwiiiwwiiiwwiiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiiwwiiiwwiiiwwiiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiwiiwiiwwiiwiiwiiwijjjijjjijjjh.
+.hijjjijjjijjjwiiwiiwiiwwiiwiiwiiwijjjijjjijjjh.
+.hijjjijjjijjjwiwiiiiwiwwiwiiiiwiwijjjijjjijjjh.
+.hijjjijjjijjjwiwiiiiwiwwiwiiiiwiwijjjijjjijjjh.
+.hijjjijjjijjjwwiiiiiiwwwwiiiiiiwwijjjijjjijjjh.
+.hijjjijjjijjjwwiiiiiiwwwwiiiiiiwwijjjijjjijjjh.
+.oooooooooooooooooooooooooooooooooooooooooooooo.
+
+# The barn's site, the day it is bought: the frame's posts and beams, braced,
+# the west bay half planked, and a stack of planks waiting.
+sprite barn_site
+origin 0 48
+shade topleft
+outline ramp k
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.jii...................ji..................i.ji.
+.ji.i..................ji.................i..ji.
+.ji..i.................ji................i...ji.
+.ji...i................ji...............i....ji.
+.ji....i...............ji..............i.....ji.
+.ji.....i..............ji.............i......ji.
+.ji......i.............ji............i.......ji.
+.ji.......i............ji...........i........ji.
+.ji........i...........ji..........i.........ji.
+.ji.........i..........ji.........i..........ji.
+.ji..........i.........ji........i...........ji.
+.ji...........i........ji.......i............ji.
+.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
+.ji....................ji....................ji.
+.ji....................ji....................ji.
+.ji....................ji....................ji.
+.ji....................ji....................ji.
+.ji....................ji....................ji.
+.jiijjjijjjijjjijjjijjjji....................ji.
+.jiijjjijjjijjjijjjijjjji....................ji.
+.jiijjjijjjijjjijjjijjjji....................ji.
+.jiijjjijjjijjjijjjijjjji....................ji.
+.jiijjjijjjijjjijjjijjjji....................ji.
+.jiijjjijjjijjjijjjijjjji..niiiiiiiiiiiiiin..ji.
+.jiijjjijjjijjjijjjijjjji..njjjjjjjjjjjjjjn..ji.
+.jiijjjijjjijjjijjjijjjji..niiiiiiiiiiiiiin..ji.
+.jiijjjijjjijjjijjjijjjji..njjjjjjjjjjjjjjn..ji.
+.jiijjjijjjijjjijjjijjjji..niiiiiiiiiiiiiin..ji.
+.jiijjjijjjijjjijjjijjjji..njjjjjjjjjjjjjjn..ji.
+.oooooooooooooooooooooooooooooooooooooooooooooo.

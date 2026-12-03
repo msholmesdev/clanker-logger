@@ -130,18 +130,20 @@ fn the_edge_refuses_a_piece_carried_or_the_cow_led_once_a_push() {
 }
 
 #[test]
-fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_three() {
+fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_four() {
     let world = world_at("town");
     use logger::shop::for_sale;
     assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
     assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
-    assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings, Item::Workshop]);
+    assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings, Item::Workshop, Item::Barn]);
     // The general store sells nothing: it buys goods (D53).
     assert!(for_sale(&world, Store::Goods).is_empty());
-    // Every item is sold by one of them, the chainsaw once the bow saw is owned.
+    // Every item is sold by one of them, the chainsaw once the bow saw is
+    // owned and the tractor once the barn stands (D56).
     let mut owner = world.clone();
     owner.bought.push(Item::BowSaw);
+    owner.barn = Some(logger::Barn { built: true });
     let sold: usize = [Store::Warehouse, Store::Farm, Store::Hardware, Store::Garage]
         .into_iter()
         .map(|store| for_sale(&owner, store).len())

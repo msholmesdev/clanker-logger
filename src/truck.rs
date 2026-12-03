@@ -87,9 +87,32 @@ impl Truck {
     }
 }
 
+/// A vehicle's footprint, in whole pixels, facing along x and along y: the
+/// truck's, or the tractor's (D56). Each has a whole middle, which it turns on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Size {
+    pub across: (i32, i32),
+    pub along: (i32, i32),
+}
+
+/// The truck's size.
+pub const SIZE: Size = Size { across: ACROSS, along: ALONG };
+
+impl Size {
+    /// The width and height facing `facing`.
+    pub fn facing(self, facing: Facing) -> (i32, i32) {
+        if facing.is_across() { self.across } else { self.along }
+    }
+}
+
 /// The footprint of a truck with its middle at `at`, facing `facing`.
 pub fn footprint(at: (i32, i32), facing: Facing) -> Rect {
-    let (w, h) = if facing.is_across() { ACROSS } else { ALONG };
+    footprint_of(SIZE, at, facing)
+}
+
+/// The footprint of a vehicle of `size` with its middle at `at`, facing `facing`.
+pub fn footprint_of(size: Size, at: (i32, i32), facing: Facing) -> Rect {
+    let (w, h) = size.facing(facing);
     Rect::new((at.0 - w / 2) as f32, (at.1 - h / 2) as f32, w as f32, h as f32)
 }
 
@@ -112,6 +135,11 @@ pub fn driving(world: &World) -> bool {
     driven(world).is_some()
 }
 
+/// Whether the logger is in a vehicle: the truck or the tractor (D56).
+pub fn riding(world: &World) -> bool {
+    driving(world) || crate::tractor::driving(world)
+}
+
 /// Whether the truck stands within the logger's reach: its footprint under
 /// their feet or in front of them.
 pub fn at_hand(world: &World) -> bool {
@@ -123,13 +151,13 @@ pub fn at_hand(world: &World) -> bool {
 /// Whether the logger stands still with nothing else to do with `a`: hands
 /// empty, no menu, cut or press open, no swing, no tree in reach and no piece
 /// at hand, which have the press first.
-fn idle(world: &World) -> bool {
+pub fn idle(world: &World) -> bool {
     world.menu.is_none()
         && world.carry.is_none()
         && world.cut.is_none()
         && world.press.is_none()
         && world.player.chop.is_none()
-        && !driving(world)
+        && !riding(world)
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && haul::piece_at_hand(world).is_none()
 }
@@ -200,12 +228,18 @@ pub fn board(world: &mut World, events: &mut Vec<Event>) {
 /// footprint whichever way it faces.
 fn seat(world: &mut World) {
     let Some(truck) = &world.truck else { return };
-    let (x, y) = truck.at;
-    world.player.body = Body::new(x - BODY_W / 2, y - BODY_H / 2, BODY_W, BODY_H);
-    world.player.facing = truck.facing;
-    world.player.walk = 0;
-    world.player.way = (0, 0);
-    world.player.beat = BEAT_START;
+    seat_at(&mut world.player, truck.at, truck.facing);
+}
+
+/// Puts the logger's feet's box at `at`, the middle of a vehicle facing
+/// `facing`.
+pub fn seat_at(player: &mut crate::Player, at: (i32, i32), facing: Facing) {
+    let (x, y) = at;
+    player.body = Body::new(x - BODY_W / 2, y - BODY_H / 2, BODY_W, BODY_H);
+    player.facing = facing;
+    player.walk = 0;
+    player.way = (0, 0);
+    player.beat = BEAT_START;
 }
 
 /// Loads the piece carried onto the bed, or refuses it with the bed full.
@@ -229,8 +263,13 @@ pub fn load(world: &mut World, events: &mut Vec<Event>) {
 /// closed track and out of the train, facing back at the truck.
 pub fn exit_spot(world: &World) -> Option<((i32, i32), Facing)> {
     let truck = world.truck.as_ref()?;
-    let rect = truck.rect();
-    let (x, y) = truck.at;
+    exit_from(world, truck.rect(), truck.at)
+}
+
+/// Where the logger would stand, got out of a vehicle with footprint `rect`
+/// and its middle at `at`: as `exit_spot`.
+pub fn exit_from(world: &World, rect: Rect, at: (i32, i32)) -> Option<((i32, i32), Facing)> {
+    let (x, y) = at;
     let (top, bottom) = (rect.y as i32, rect.bottom() as i32);
     let (left, right) = (rect.x as i32, rect.right() as i32);
     let fences = rail::fences(world);
@@ -279,11 +318,12 @@ pub fn unload(world: &mut World, events: &mut Vec<Event>) {
     });
 }
 
-/// What holds the truck back: the closed track and the train (D28), and the
-/// ford, which it cannot take (D47).
+/// What holds the truck back: the closed track and the train (D28), the ford,
+/// which it cannot take (D47), and the tractor (D56).
 pub fn fences(world: &World) -> Vec<Rect> {
     let mut fences = rail::fences(world);
     fences.extend(world.ford);
+    fences.extend(world.tractor.as_ref().map(|tractor| tractor.rect()));
     fences
 }
 
@@ -292,17 +332,23 @@ pub fn fences(world: &World) -> Vec<Rect> {
 /// changes its footprint, only where the turned footprint fits off the closed
 /// track; failing that, the other way pressed along its own line, or none.
 pub fn heading(world: &World, truck: &Truck, x: f32, y: f32) -> Option<Facing> {
-    let want = player::facing_for(x, y, truck.facing);
-    if want.is_across() == truck.facing.is_across() {
+    turn(world, SIZE, &fences(world), truck.at, truck.facing, x, y)
+}
+
+/// The way a vehicle of `size` at `at` facing `facing`, held back by
+/// `fences`, turns to for a press of `x` and `y`: as `heading`.
+pub fn turn(world: &World, size: Size, fences: &[Rect], at: (i32, i32), facing: Facing, x: f32, y: f32) -> Option<Facing> {
+    let want = player::facing_for(x, y, facing);
+    if want.is_across() == facing.is_across() {
         return Some(want);
     }
-    let turned = footprint(truck.at, want);
-    let fences = fences(world);
-    let newly = fences.iter().any(|fence| fence.overlaps(turned) && !fence.overlaps(truck.rect()));
+    let turned = footprint_of(size, at, want);
+    let now = footprint_of(size, at, facing);
+    let newly = fences.iter().any(|fence| fence.overlaps(turned) && !fence.overlaps(now));
     if fits(&world.map, turned) && !newly {
         return Some(want);
     }
-    if truck.facing.is_across() {
+    if facing.is_across() {
         (x < 0.0).then_some(Facing::Left).or((x > 0.0).then_some(Facing::Right))
     } else {
         (y < 0.0).then_some(Facing::Up).or((y > 0.0).then_some(Facing::Down))
@@ -324,34 +370,56 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         unload(world, events);
     }
     let Some(truck) = world.truck.clone() else { return };
-    let (x, y) = (input.axis_x(), input.axis_y());
     let mut moved = truck.clone();
-    let mut held_back = false;
-    if (x, y) == (0.0, 0.0) {
-        moved.beat = BEAT_START;
-    } else if let Some(facing) = heading(world, &truck, x, y) {
-        moved.facing = facing;
-        moved.beat += world.tuning.truck.speed.round().max(0.0) as u32;
-        let whole = moved.beat / STEPS_PER_S;
-        moved.beat %= STEPS_PER_S;
-        let before = body_of(footprint(truck.at, facing));
-        let mut body = before;
-        if whole > 0 {
-            let (dx, dy) = facing.delta();
-            let way = if x != 0.0 && y != 0.0 { vec2(x, y) } else { vec2(dx as f32, dy as f32) };
-            world.map.move_body(&mut body, way * whole as f32);
-            player::keep_on_map(&mut body, &world.map);
-            let ford: Vec<Rect> = world.ford.into_iter().collect();
-            held_back = rail::gate(&mut body, before, &world.map, &rail::fences(world));
-            rail::gate(&mut body, before, &world.map, &ford);
-        }
-        let (w, h) = if facing.is_across() { ACROSS } else { ALONG };
-        moved.at = (body.x + w / 2, body.y + h / 2);
-    }
+    let mut others: Vec<Rect> = world.ford.into_iter().collect();
+    others.extend(world.tractor.as_ref().map(|tractor| tractor.rect()));
+    let (at, facing, beat, held_back) =
+        travel(world, SIZE, &others, (truck.at, truck.facing, truck.beat), world.tuning.truck.speed, input);
+    (moved.at, moved.facing, moved.beat) = (at, facing, beat);
     world.rail.held_back = held_back;
     world.truck = Some(moved);
     seat(world);
     world.player.idle = world.player.idle.saturating_add(1);
+}
+
+/// A step of a vehicle of `size` at `at`, facing `facing` on its `beat`,
+/// driven at `speed` by the arrows of `input`: turning where it may, moving the
+/// way pressed, a diagonal on both axes at once, held off the closed track and
+/// the train, and out of `others` (the ford, the other vehicle). Its middle,
+/// the way it faces and its beat after, and whether the track held it back.
+pub fn travel(
+    world: &World,
+    size: Size,
+    others: &[Rect],
+    (at, facing, beat): ((i32, i32), Facing, u32),
+    speed: f32,
+    input: &Input,
+) -> ((i32, i32), Facing, u32, bool) {
+    let (x, y) = (input.axis_x(), input.axis_y());
+    if (x, y) == (0.0, 0.0) {
+        return (at, facing, BEAT_START, false);
+    }
+    let mut fences = rail::fences(world);
+    fences.extend_from_slice(others);
+    let Some(facing) = turn(world, size, &fences, at, facing, x, y) else {
+        return (at, facing, beat, false);
+    };
+    let mut beat = beat + speed.round().max(0.0) as u32;
+    let whole = beat / STEPS_PER_S;
+    beat %= STEPS_PER_S;
+    let before = body_of(footprint_of(size, at, facing));
+    let mut body = before;
+    let mut held_back = false;
+    if whole > 0 {
+        let (dx, dy) = facing.delta();
+        let way = if x != 0.0 && y != 0.0 { vec2(x, y) } else { vec2(dx as f32, dy as f32) };
+        world.map.move_body(&mut body, way * whole as f32);
+        player::keep_on_map(&mut body, &world.map);
+        held_back = rail::gate(&mut body, before, &world.map, &rail::fences(world));
+        rail::gate(&mut body, before, &world.map, others);
+    }
+    let (w, h) = size.facing(facing);
+    ((body.x + w / 2, body.y + h / 2), facing, beat, held_back)
 }
 
 /// The first of `cells` the truck stands on: no tree falls and no piece is put

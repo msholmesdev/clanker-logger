@@ -64,6 +64,10 @@ truck_price = 0       # the small truck (D39): between the bow saw and the chain
 bridge_price = 2000   # the bridge's repair (D47), paid at its sign: after the chainsaw
 grinder_price = 1000    # the stump grinder (D49), at the hardware store: tidiness, a money sink
 workshop_price = 500    # the workshop (D53), a lean-to on the warehouse that makes goods
+barn_price = 1500       # the barn (D56), in the warehouse's menu, with timber from stock:
+barn_pieces = 8         #   pieces of pine it takes,
+barn_half_meters = 8    #   each 4 m long
+tractor_price = 3000    # the tractor (D56), at the garage once the barn stands
 
 [workshop]
 pack = 6                # goods the logger's pack holds, sold at the general store in town
@@ -85,6 +89,10 @@ walk_frame_steps = 10   # steps each frame of the cow's walk shows
 [truck]
 speed = 120.0           # pixels a second along x or y on any ground, and along each on a diagonal (D43): 2 a step
 capacity = 6            # pieces the bed holds, loaded by hand
+
+[tractor]
+speed = 60              # px/s on any ground (D56): the walk's pace, 1 a step
+grip_steps = 30         # steps `a` is held at a tree for the felling head to fell it: 0.5 s
 
 [rail]
 first = 30.0            # seconds from the start until the first train enters the map (D28)
