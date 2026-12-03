@@ -130,13 +130,15 @@ fn the_edge_refuses_a_piece_carried_or_the_cow_led_once_a_push() {
 }
 
 #[test]
-fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_two() {
+fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_three() {
     let world = world_at("town");
     use logger::shop::for_sale;
     assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
     assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
-    assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings]);
+    assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings, Item::Workshop]);
+    // The general store sells nothing: it buys goods (D53).
+    assert!(for_sale(&world, Store::Goods).is_empty());
     // Every item is sold by one of them, the chainsaw once the bow saw is owned.
     let mut owner = world.clone();
     owner.bought.push(Item::BowSaw);
@@ -157,7 +159,7 @@ fn a_at_the_farms_door_opens_its_menu_and_buys_the_cow_which_waits_at_the_roads_
     assert_eq!(
         lines(&world),
         [
-            format!("{:<11}{:<16}{}", "FARM", "Day 1", "$3000"),
+            format!("{:<11}{:<18}{}", "FARM", "Day 1", "$3000"),
             "For sale".to_string(),
             format!("{:<2}{:<22}{}", ">", "Cow and sled", "$500"),
             "Its sled drags logs too heavy to".to_string(),
@@ -227,7 +229,7 @@ fn bought_in_town_the_cow_is_led_home_from_the_roads_end() {
 fn the_town_is_drawn_with_its_shopfronts_signs_pines_and_the_logger() {
     let world = world_at("town");
     let list = draw_list(&world);
-    for index in 0..3 {
+    for index in 0..4 {
         index_of(&list, SHOP_TAG, index);
     }
     let signs: Vec<String> = (list.tagged(SIGN_TAG))
@@ -236,7 +238,7 @@ fn the_town_is_drawn_with_its_shopfronts_signs_pines_and_the_logger() {
             _ => None,
         })
         .collect();
-    assert_eq!(signs, ["FARM", "TOOLS", "GARAGE"]);
+    assert_eq!(signs, ["FARM", "TOOLS", "GARAGE", "GOODS"]);
     let logger = index_of(&list, logger::PLAYER_TAG, 0);
     let pines = list.tagged(logger::trees::TREE_TAG).count();
     assert!(pines > 10, "{pines} pines");

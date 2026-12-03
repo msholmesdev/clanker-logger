@@ -4,7 +4,8 @@
 //! hand, the woods as they were left (the map's pines felled, the pines grown
 //! from saplings, the stumps, the saplings growing, and the trunks and pieces
 //! lying on the ground), the log on the cow's sled, the pieces on the truck's
-//! bed, the species the board knows (D47), and where ids go on. The bridge's
+//! bed, the species the board knows (D47), the goods in the pack (D53), and
+//! where ids go on. The bridge's
 //! repair is among what was bought, and a load lays its deck again.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
@@ -20,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::planting::SAPLING_KIND;
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
-use crate::{Event, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
+use crate::{Event, Good, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
 
 /// What a save means. A change to what a field means bumps it, and `load`
 /// converts from the old.
@@ -68,6 +69,8 @@ pub struct Kept {
     pub truck: Vec<Piece>,
     /// The species that have reached stock, which orders may ask for (D47).
     pub known: Vec<Species>,
+    /// The goods the workshop made, in the pack (D53).
+    pub goods: Vec<Good>,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -91,6 +94,7 @@ impl Default for Kept {
             sled: None,
             truck: Vec::new(),
             known: Vec::new(),
+            goods: Vec::new(),
             next_id: 0,
         }
     }
@@ -144,6 +148,7 @@ pub fn kept(world: &World) -> Kept {
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         known: world.known.clone(),
+        goods: world.goods.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -202,6 +207,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.orders = kept.orders;
     world.bought = kept.bought;
     world.known = kept.known;
+    world.goods = kept.goods;
     if crate::river::repaired(&world) {
         crate::river::repair(&mut world);
     }

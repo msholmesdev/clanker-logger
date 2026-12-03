@@ -12,11 +12,13 @@
 //! several pieces home. Over the river to the south, which the logger and the
 //! cow wade at the ford and the truck crosses once the bridge is repaired, the
 //! far bank grows maple, heavier and better paid (D47). Deer, rabbits, foxes
-//! and birds wander the grass and keep away from the logger.
+//! and birds wander the grass and keep away from the logger. A workshop on the
+//! warehouse (D53) makes goods from short pieces, sold at a general store in
+//! town.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `shop`, `town`, `river`, `planting`, `menu`, `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -36,6 +38,7 @@ pub mod haul;
 pub mod hud;
 pub mod menu;
 pub mod orders;
+pub mod overview;
 pub mod planting;
 pub mod player;
 pub mod rail;
@@ -47,10 +50,13 @@ pub mod smoke;
 pub mod sound;
 pub mod tools;
 pub mod town;
+pub mod folk;
 pub mod trees;
 pub mod truck;
 pub mod warehouse;
+pub mod water;
 pub mod wood;
+pub mod workshop;
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -65,6 +71,7 @@ pub use haul::HaulTuning;
 pub use hud::HudTuning;
 pub use menu::{Menu, Tab};
 pub use orders::{Order, OrdersTuning};
+pub use overview::Overview;
 pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
 pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
@@ -76,6 +83,7 @@ pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
 pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
 pub use wood::{Piece, Trunk};
+pub use workshop::{Good, WorkshopTuning};
 
 /// The one map, in `assets/homestead.map`.
 pub const MAP: &str = "homestead";
@@ -107,6 +115,7 @@ pub struct Tuning {
     pub animals: AnimalsTuning,
     pub hud: HudTuning,
     pub town: TownTuning,
+    pub workshop: WorkshopTuning,
 }
 
 impl Default for Tuning {
@@ -161,8 +170,15 @@ pub struct World {
     pub money: u32,
     /// What has been bought at the shop, in the order it was.
     pub bought: Vec<Item>,
+    /// The goods the workshop made, in the logger's pack until sold in town
+    /// (D53), in the order they were made.
+    #[serde(default)]
+    pub goods: Vec<Good>,
     /// The warehouse's menu, while it is open.
     pub menu: Option<Menu>,
+    /// The map screen, while it is open (D52); the world stands still.
+    #[serde(default)]
+    pub overview: Option<Overview>,
     /// The cow and its sled, once bought.
     pub cow: Option<Cow>,
     /// The small truck, once bought (D39).
@@ -257,6 +273,10 @@ impl Game for World {
         AssetFile {
             name: "town.sprites",
             bytes: include_bytes!("../assets/town.sprites"),
+        },
+        AssetFile {
+            name: "folk.sprites",
+            bytes: include_bytes!("../assets/folk.sprites"),
         },
         AssetFile {
             name: "sounds.toml",
@@ -354,7 +374,9 @@ impl Game for World {
             known: Vec::new(),
             money: 0,
             bought: Vec::new(),
+            goods: Vec::new(),
             menu: None,
+            overview: None,
             cow: None,
             truck: None,
             rail,
@@ -371,6 +393,8 @@ impl Game for World {
         truck::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), town::map(&world));
+        world.town.folk = folk::settle(&world.town.map, world.clock.tick);
+        world.town.day = world.clock.day;
         animals::populate(&mut world);
         world
     }
@@ -382,6 +406,11 @@ impl Game for World {
         let first = events.len();
         let asleep = clock::asleep(self);
         let input = if asleep { &Input::NONE } else { input };
+        // The map screen stops the world while it is open (D52).
+        if overview::step(self, input) {
+            self.prev_input = held;
+            return;
+        }
         clock::step(self, events);
         trees::step(&mut self.trees);
         orders::top_up(self);
@@ -392,7 +421,7 @@ impl Game for World {
             menu::step(self, input, events);
             true
         } else if in_town {
-            town::press(self, input)
+            town::press(self, input, events)
         } else if self.cut.is_some() {
             bucking::step(self, input, events)
         } else if truck::driving(self) {
@@ -414,7 +443,9 @@ impl Game for World {
             self.rail.held_back = false;
         }
         if !busy && in_town {
+            let (before, fences) = (self.player.body, folk::fences(self));
             player::step(&mut self.player, &self.town.map, input, &self.tuning.player, false);
+            rail::gate(&mut self.player.body, before, &self.town.map, &fences);
         } else if !busy {
             let heavy = haul::heavy(self);
             let (before, fences) = (self.player.body, rail::fences(self));
@@ -422,6 +453,7 @@ impl Game for World {
             self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
         cow::step(self);
+        folk::step(self);
         // The line keeps to the clock, which stands still through sleep's fade.
         if !asleep {
             rail::step(self, events);
@@ -455,7 +487,9 @@ impl Game for World {
         warehouse::check(self)?;
         orders::check(self)?;
         shop::check(self)?;
+        workshop::check(self)?;
         menu::check(self)?;
+        overview::check(self)?;
         cow::check(self)?;
         truck::check(self)?;
         rail::check(self)?;

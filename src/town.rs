@@ -7,15 +7,22 @@
 //!
 //! The town is a second map, `town` in `assets/town.map`, far west of the
 //! homestead in the world, so nothing at home (the animals, the bell, the
-//! train) is near the logger while they are there; the clock runs on. Its three
+//! train) is near the logger while they are there; the clock runs on. Its
 //! shopfronts, a farm, a hardware store and a garage, each open a menu like
-//! the warehouse's at their door, of what they sell. The cow and the truck
+//! the warehouse's at their door, of what they sell; the fourth, the general
+//! store (D53), buys the goods the workshop makes, from the logger's pack. The cow and the truck
 //! bought there wait on the homestead's side at the west road's end.
+//!
+//! The town is two screens wide (D54): the shop street on the east, where the
+//! logger comes in, and on the west the town square, paved, with an old shade
+//! tree, two benches, the well, the notice board and four lamps, and four
+//! homes round it, where the townsfolk (`folk`) live.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, player, trees, truck};
+use crate::folk::{self, Folk, Talk};
+use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, player, trees, truck, water};
 
 /// The town's map, in `assets/town.map`.
 pub const MAP: &str = "town";
@@ -55,6 +62,25 @@ pub const SIGN_UP: f32 = 28.0;
 /// its footprint: right below the door, 3 cells wide and 2 deep.
 pub const DOOR_CELLS: (u32, u32, u32, u32) = (2, 1, 3, 2);
 
+/// The tags of a home's sprite and its shadow, by its place, 0 to 3, and of
+/// the square's things, by their place in `props`.
+pub const HOME_TAG: &str = "home";
+pub const HOME_SHADOW_TAG: &str = "home_shadow";
+pub const PROP_TAG: &str = "prop";
+pub const PROP_SHADOW_TAG: &str = "prop_shadow";
+
+/// The homes, by their spawns, `home_1` to `home_4`; each is a frame of the
+/// sprite `home`, 40 by 40 from its bottom-left.
+pub const HOMES: usize = 4;
+pub const HOME_W: f32 = 40.0;
+
+/// The middles of a home's two windows, from the bottom-left of its sprite,
+/// lit while someone is in.
+pub const HOME_WINDOWS: [Vec2; 2] = [vec2(8.5, -14.5), vec2(31.5, -14.5)];
+
+/// A lamp's lantern, up from its foot.
+pub const LAMP_UP: f32 = 15.5;
+
 /// The ink of the signs' letters.
 const SIGN_COLOR: Color = Color::hex(0x1a1c2c);
 
@@ -63,6 +89,9 @@ const SIGN_COLOR: Color = Color::hex(0x1a1c2c);
 pub struct TownTuning {
     /// Seconds the trip fades the world out, and then in.
     pub fade: f32,
+    /// The townsfolk's stroll (D54), in whole pixels a second: 30 is a pixel
+    /// every other step, half the logger's walk.
+    pub folk_speed: f32,
 }
 
 impl TownTuning {
@@ -114,11 +143,13 @@ pub enum Store {
     Farm,
     Hardware,
     Garage,
+    /// The general store, which buys goods (D53).
+    Goods,
 }
 
 impl Store {
     /// The town's shopfronts, from west to east.
-    pub const TOWN: [Store; 3] = [Store::Farm, Store::Hardware, Store::Garage];
+    pub const TOWN: [Store; 4] = [Store::Farm, Store::Hardware, Store::Garage, Store::Goods];
 
     /// Its spawn: the bottom-left cell of its footprint.
     pub fn spawn(self) -> &'static str {
@@ -127,6 +158,7 @@ impl Store {
             Store::Farm => "farm",
             Store::Hardware => "hardware",
             Store::Garage => "garage",
+            Store::Goods => "goods",
         }
     }
 
@@ -137,6 +169,7 @@ impl Store {
             Store::Farm => "FARM",
             Store::Hardware => "HARDWARE",
             Store::Garage => "GARAGE",
+            Store::Goods => "GOODS",
         }
     }
 
@@ -147,13 +180,17 @@ impl Store {
             Store::Farm => "FARM",
             Store::Hardware => "TOOLS",
             Store::Garage => "GARAGE",
+            Store::Goods => "GOODS",
         }
     }
 
-    /// The tabs of its menu: the warehouse's four, and a shopfront's one.
+    /// Every tab its menu may have: the warehouse's, its Make tab once the
+    /// workshop is owned (`menu::tabs`); a shopfront's one, its shop, and the
+    /// general store's, what it buys.
     pub fn tabs(self) -> &'static [Tab] {
         match self {
             Store::Warehouse => &Tab::ALL,
+            Store::Goods => &[Tab::Sell],
             _ => &[Tab::Shop],
         }
     }
@@ -165,6 +202,7 @@ impl Store {
             Store::Farm => "farm",
             Store::Hardware => "hardware",
             Store::Garage => "garage",
+            Store::Goods => "goods",
         }
     }
 }
@@ -183,18 +221,29 @@ pub struct Town {
     /// Whether walking into the edge does anything: not again after a
     /// refusal until the arrow is let go, so it is refused once a push.
     pub ready: bool,
+    /// The townsfolk (D54), in the order of `folk::Who::ALL`.
+    pub folk: Vec<Folk>,
+    /// The day the townsfolk's morning was last, so each morning they are at
+    /// home again.
+    pub day: u32,
+    /// The talk box, while it is open.
+    pub talk: Option<Talk>,
 }
 
 impl Town {
     pub fn new() -> Town {
         let map = Map::load::<World>(MAP);
         let pines = trees::from_map(&map, &mut Ids::new());
+        let folk = folk::settle(&map, 0);
         Town {
             map,
             pines,
             place: Place::Home,
             trip: None,
             ready: true,
+            folk,
+            day: 1,
+            talk: None,
         }
     }
 }
@@ -278,7 +327,11 @@ pub fn burden(world: &World) -> Option<Burden> {
 /// Whether the logger is walking freely: no menu, cut mode, press or stroke,
 /// so the arrows walk them.
 fn walking(world: &World) -> bool {
-    world.menu.is_none() && world.cut.is_none() && world.press.is_none() && world.player.chop.is_none()
+    world.menu.is_none()
+        && world.town.talk.is_none()
+        && world.cut.is_none()
+        && world.press.is_none()
+        && world.player.chop.is_none()
 }
 
 /// The town's part of a step, first after the clock: the trip's fade, which
@@ -364,47 +417,135 @@ pub fn door(world: &World) -> Option<Store> {
 }
 
 /// In town, a fresh press of `a` at a door opens that shopfront's menu, and the
-/// logger stands still. Returns whether it opened.
-pub fn press(world: &mut World, input: &Input) -> bool {
-    if !input.newly_pressed(&world.prev_input).a || world.menu.is_some() {
+/// logger stands still; anywhere else, it talks to whoever they face, or reads
+/// the notice board (`folk::press`). Returns whether either holds the logger.
+pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    if world.menu.is_some() {
+        return false;
+    }
+    if world.town.talk.is_some() || door(world).is_none() {
+        return folk::press(world, input, events);
+    }
+    if !input.newly_pressed(&world.prev_input).a {
         return false;
     }
     let Some(store) = door(world) else { return false };
     world.menu = Some(Menu {
-        tab: Tab::Shop,
+        tab: store.tabs()[0],
         row: 0,
         store,
+        work: 0,
     });
     world.player.walk = 0;
     world.player.idle = 0;
     true
 }
 
-/// A shopfront of the town or a pine there, sorted by the y of its foot.
+/// The bottom-left of home `home`'s footprint, where its sprite's origin goes.
+pub fn home_base(map: &Map, home: usize) -> Vec2 {
+    let spawn = format!("home_{}", home + 1);
+    let cell = (map.spawns_of(&spawn).next()).unwrap_or_else(|| panic!("town.map has a `{spawn}`"));
+    let rect = map.cell_rect(cell);
+    vec2(rect.x, rect.bottom())
+}
+
+/// Whether someone is at home in `home`, so its windows are lit at night.
+pub fn home_lit(world: &World, home: usize) -> bool {
+    (world.town.folk.iter()).any(|folk| folk.inside && folk.who.home() == home)
+}
+
+/// A thing on the square (D54): its sprite, where its origin goes, and the
+/// offset of its shadow, if it casts one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Prop {
+    pub sprite: &'static str,
+    pub at: Vec2,
+    pub shadow: Option<Vec2>,
+}
+
+/// The square's things, each at a spawn of the town's map: the old tree, the
+/// well, the board and the benches at the bottom-left of their cells, the lamps
+/// at the middle of their cell's foot.
+pub fn props(map: &Map) -> Vec<Prop> {
+    let mut props = Vec::new();
+    let base = |cell: Cell| {
+        let rect = map.cell_rect(cell);
+        vec2(rect.x, rect.bottom())
+    };
+    for (spawn, sprite, shadow) in [
+        ("old_tree", "old_tree", Some(vec2(4.0, 3.0))),
+        ("well", "well", Some(vec2(3.0, 2.0))),
+        (folk::BOARD, "board", Some(vec2(3.0, 2.0))),
+        ("bench", "bench", Some(vec2(2.0, 1.0))),
+    ] {
+        for cell in map.spawns_of(spawn) {
+            props.push(Prop { sprite, at: base(cell), shadow });
+        }
+    }
+    for cell in map.spawns_of("lamp") {
+        props.push(Prop { sprite: "lamp", at: base(cell) + vec2(4.0, 0.0), shadow: Some(vec2(2.0, 1.0)) });
+    }
+    props
+}
+
+/// Where each lamp's lantern is, lit from dusk to dawn.
+pub fn lamps(map: &Map) -> Vec<Vec2> {
+    (props(map).into_iter()).filter(|prop| prop.sprite == "lamp").map(|prop| prop.at - vec2(0.0, LAMP_UP)).collect()
+}
+
+/// A shopfront of the town, a home, a thing on the square, a pine there, one of
+/// the townsfolk or the logger, sorted by the y of its foot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Thing {
     Shop(usize),
+    Home(usize),
+    Prop(usize),
     Pine(usize),
+    Folk(usize),
     Player,
 }
 
 /// The town's frame in the world, under the light layer: the ground, the
-/// shadows, and the shopfronts, the pines and the logger sorted by the y of
-/// their feet, each shopfront with its sign.
+/// shadows, and the shopfronts, the homes, the square's things, the pines, the
+/// townsfolk and the logger sorted by the y of their feet, each shopfront with
+/// its sign.
 pub fn draw(world: &World, d: &mut DrawList) {
     let map = &world.town.map;
     let view = camera::view(world.camera);
+    let props = props(map);
     d.tiles(map).tag("map", MAP_ID);
+    water::draw(world, map, view, d);
     for (index, store) in Store::TOWN.into_iter().enumerate() {
         d.sprite(store.sprite(), base(map, store) + SHOP_SHADOW)
             .blend(Blend::Darker)
             .tag(SHOP_SHADOW_TAG, index as u32);
     }
+    for home in 0..HOMES {
+        d.sprite("home", home_base(map, home) + SHOP_SHADOW)
+            .frame(home as u32)
+            .blend(Blend::Darker)
+            .tag(HOME_SHADOW_TAG, home as u32);
+    }
+    for (index, prop) in props.iter().enumerate() {
+        if let Some(offset) = prop.shadow {
+            d.sprite(prop.sprite, prop.at + offset).blend(Blend::Darker).tag(PROP_SHADOW_TAG, index as u32);
+        }
+    }
     trees::draw_shadows(&world.town.pines, &[], map, view, d);
+    folk::draw_shadows(world, d);
     player::draw_shadow(&world.player, d);
     let mut things: Vec<(i32, Thing)> = Vec::new();
     for (index, store) in Store::TOWN.into_iter().enumerate() {
         things.push((base(map, store).y as i32, Thing::Shop(index)));
+    }
+    for home in 0..HOMES {
+        things.push((home_base(map, home).y as i32, Thing::Home(home)));
+    }
+    for (index, prop) in props.iter().enumerate() {
+        things.push((prop.at.y as i32, Thing::Prop(index)));
+    }
+    for (foot, index) in folk::standing(world) {
+        things.push((foot, Thing::Folk(index)));
     }
     for (index, pine) in world.town.pines.iter().enumerate() {
         let root = trees::root(map, pine);
@@ -424,6 +565,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 let left = at.x + (SHOP_W - 8.0 * sign.len() as f32) / 2.0;
                 d.text(vec2(left, at.y - SIGN_UP), sign, SIGN_COLOR).tag(SIGN_TAG, index as u32);
             }
+            Thing::Home(home) => {
+                d.sprite("home", home_base(map, home)).frame(home as u32).tag(HOME_TAG, home as u32);
+            }
+            Thing::Prop(index) => {
+                d.sprite(props[index].sprite, props[index].at).tag(PROP_TAG, index as u32);
+            }
+            Thing::Folk(index) => folk::draw(world, index, d),
             Thing::Pine(index) => trees::draw(&world.town.pines[index], map, d),
             Thing::Player => player::draw(&world.player, &world.tuning.player, d),
         }
@@ -450,5 +598,8 @@ pub fn check(world: &World) -> Result<(), String> {
     if here(world) && burden(world).is_some() {
         return Err(format!("in town with {:?}", burden(world)));
     }
-    Ok(())
+    if world.town.talk.is_some() && world.menu.is_some() {
+        return Err("the talk box and a menu are open at once".to_string());
+    }
+    folk::check(world)
 }

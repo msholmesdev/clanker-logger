@@ -5,12 +5,12 @@ use engine::prelude::*;
 
 use crate::player::{BODY_H, BODY_W};
 use crate::{
-    Facing, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
+    Facing, Good, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, bucking, cow, felling,
     haul, map_rect, planting, rail, river, town, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 38] = [
+pub const STARTS: [&str; 42] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -49,10 +49,25 @@ pub const STARTS: [&str; 38] = [
     "ford",
     "maple",
     "bridge",
+    "workshop",
+    "selling",
+    "square",
+    "town_night",
 ];
+
+/// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
+/// 0.5, 1, 1.5, 1.5, 2 and 2 m, which make each of the pine goods once (D53).
+pub const WORKSHOP_STOCK: [u32; 7] = [1, 1, 2, 3, 3, 4, 4];
+
+/// The goods `selling` has in the pack.
+pub const SELLING_PACK: [Good; 3] = [Good::Birdhouse, Good::Birdhouse, Good::Bench];
 
 /// The money `town` starts with: enough for everything the town sells.
 pub const TOWN_MONEY: u32 = 3000;
+
+/// The second of the day `square` starts at: Mabel on the west bench, Otto by
+/// the well, June at the farm, Hank at the pond and Rosa on the east bench (D54).
+pub const SQUARE_SECONDS: u32 = 150;
 
 /// Where `bridge` stands the logger's feet from the bridge's sign's foot.
 pub const BRIDGE_SIGN_BESIDE: (i32, i32) = (12, 2);
@@ -195,7 +210,35 @@ pub fn build(world: &mut World, name: &str) {
                 tab: Tab::Orders,
                 row: 0,
                 store: crate::Store::Warehouse,
+                work: 0,
             });
+        }
+        // `at_warehouse` with the workshop bought (D53) and the stock the
+        // pine offcuts of `WORKSHOP_STOCK`, the menu shut.
+        "workshop" => {
+            build(world, "at_warehouse");
+            world.bought.push(Item::Workshop);
+            world.stock = (WORKSHOP_STOCK.iter())
+                .map(|&half_meters| Piece {
+                    id: world.ids.next_id(),
+                    species: Species::Pine,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                })
+                .collect();
+        }
+        // In town at the general store's door (D53), the workshop owned and
+        // the goods of `SELLING_PACK` in the pack, with no money.
+        "selling" => {
+            build(world, "town");
+            world.money = 0;
+            world.bought.push(Item::Workshop);
+            world.goods = SELLING_PACK.to_vec();
+            let zone = town::door_zone(&world.town.map, crate::Store::Goods);
+            let feet = zone.center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
         }
         // The clearing with the cow bought: it stands in the yard, left of the
         // door, its lead not taken.
@@ -357,6 +400,24 @@ pub fn build(world: &mut World, name: &str) {
             world.player = Player::on_cell(&world.town.map, cell);
             world.player.facing = Facing::Left;
             world.money = TOWN_MONEY;
+        }
+        // On the town square (D54) mid-morning, below Mabel on her bench,
+        // facing her: a press of `a` talks.
+        "square" => {
+            build(world, "town");
+            world.clock.tick = SQUARE_SECONDS * 60;
+            let seat = (world.town.map.spawns_of("seat").next()).expect("the town has a seat");
+            world.player = Player::on_cell(&world.town.map, Cell::new(seat.col, seat.row + 1));
+            world.player.facing = Facing::Up;
+        }
+        // On the town square at midnight (D54): the townsfolk at home, the
+        // lamps and their windows lit.
+        "town_night" => {
+            build(world, "town");
+            build(world, "night");
+            let shade = (world.town.map.spawns_of("shade").next()).expect("the town has a shade");
+            world.player = Player::on_cell(&world.town.map, Cell::new(shade.col, shade.row + 3));
+            world.player.facing = Facing::Down;
         }
         // At the old foot trail's end on the river's bank, facing the ford
         // (D47): walking down wades it to the far bank.

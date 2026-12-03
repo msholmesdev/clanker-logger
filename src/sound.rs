@@ -72,6 +72,10 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::CutStruck { tool: Tool::Axe, .. } => "bite",
         Event::CutStruck { tool: Tool::BowSaw, .. } => "saw",
         Event::CutStruck { tool: Tool::Chainsaw | Tool::Grinder, .. } => "chainsaw",
+        Event::Worked { tool: Tool::Axe, .. } => "bite",
+        Event::Worked { tool: Tool::BowSaw, .. } => "saw",
+        Event::Worked { tool: Tool::Chainsaw | Tool::Grinder, .. } => "chainsaw",
+        Event::Made { .. } => "stack",
         Event::TreeFelled { .. } => "fell",
         Event::Bucked { .. } => "split",
         Event::Lifted { .. } => "lift",
@@ -88,8 +92,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::GetOutRefused
         | Event::OrderRefused { .. }
         | Event::PurchaseRefused { .. }
+        | Event::MakeRefused { .. }
         | Event::TripRefused { .. } => "refused",
-        Event::OrderFilled { .. } => "coin",
+        Event::OrderFilled { .. } | Event::GoodSold { .. } => "coin",
         Event::ScrapSold { .. } => "scrap",
         Event::Bought { .. } => "bought",
         Event::LeadTaken { moo } => MOOS[(*moo as usize).clamp(1, MOOS.len()) - 1],
@@ -97,6 +102,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::TrainDue { .. } | Event::Bell { .. } => "bell",
         Event::TrainHeld { .. } => "whistle",
         Event::Slept { .. } => "sleep",
+        Event::Talked { .. } => "talk",
+        Event::ReadBoard => "paper",
         Event::Morning { .. } => "morning",
         Event::Planted { .. } => "plant",
         Event::PlantRefused { .. } => "refused",

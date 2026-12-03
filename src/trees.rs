@@ -50,8 +50,16 @@ pub const ROOT_Y: f32 = 6.0;
 pub const MAX_NUDGE: i32 = 1;
 pub const MAX_STRETCH: i32 = 2;
 
-/// Frames of each species' sprite.
-pub const LOOKS: u32 = 2;
+/// Shapes of each species' sprite: two from the start and two more for a wood
+/// that looks less planted (D51).
+pub const SHAPES: u32 = 4;
+
+/// One tree in this many is of the light tone, its needles or leaves a shade up
+/// their ramp: frames `SHAPES` on, each shape again (D51).
+pub const LIGHT_ONE_IN: u32 = 4;
+
+/// Frames of each species' sprite: each shape, then each shape in the light tone.
+pub const LOOKS: u32 = 2 * SHAPES;
 
 /// The color of trunk cells in the debug layer.
 const TRUNK_COLOR: Color = Color::RED;
@@ -143,7 +151,8 @@ impl Species {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Look {
-    /// The frame of its species' sprite.
+    /// The frame of its species' sprite: its shape, plus `SHAPES` in the light
+    /// tone.
     pub frame: u32,
     pub flip: bool,
     /// Pixels it is moved from its root, across and down.
@@ -158,7 +167,7 @@ impl Look {
         let h = hash(cell.col, cell.row);
         let span = |shift: u32, most: i32| ((h >> shift) % (2 * most as u32 + 1)) as i32 - most;
         Look {
-            frame: h % LOOKS,
+            frame: h % SHAPES + if (h >> 24).is_multiple_of(LIGHT_ONE_IN) { SHAPES } else { 0 },
             flip: (h >> 4) & 1 == 1,
             nudge: (span(8, MAX_NUDGE), span(12, MAX_NUDGE)),
             stretch: span(16, MAX_STRETCH),

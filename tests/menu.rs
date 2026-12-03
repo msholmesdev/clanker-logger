@@ -30,7 +30,7 @@ fn a_in_the_drop_zone_with_empty_hands_opens_the_menu_and_b_closes_it() {
     let mut world = at_warehouse();
     assert!(in_zone(&world) && world.menu.is_none());
     assert!(press(&mut world, A).is_empty());
-    assert_eq!(world.menu, Some(Menu { tab: Tab::Orders, row: 0, store: Store::Warehouse }));
+    assert_eq!(world.menu, Some(Menu { tab: Tab::Orders, row: 0, store: Store::Warehouse, work: 0 }));
     // Open, the logger stands still whatever is held.
     let stood = body_at(&world);
     for way in [LEFT, RIGHT, UP, DOWN] {
@@ -116,9 +116,10 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
         assert_eq!(menu(&world), (tab, 0));
     }
     // The stock has two kinds, 2 m and 3 m, and the shop the warehouse's own
-    // two: the bigger warehouse and saplings; the rest are the town's (D46).
+    // three: the bigger warehouse, saplings and the workshop (D53); the rest
+    // are the town's (D46).
     assert_eq!(row_count(&world, Tab::Stock), 2);
-    assert_eq!(row_count(&world, Tab::Shop), 2);
+    assert_eq!(row_count(&world, Tab::Shop), 3);
     // A held arrow moves once.
     held(&mut world, DOWN, 30);
     assert_eq!(menu(&world), (Tab::Orders, 1));
@@ -197,7 +198,7 @@ fn a_acts_once_a_press_and_names_what_it_would_do() {
 #[test]
 fn the_menu_reads_as_its_title_tabs_and_rows() {
     let mut world = open();
-    let title = format!("{:<11}{:<19}{}", "WAREHOUSE", "Day 1", "$0");
+    let title = format!("{:<11}{:<21}{}", "WAREHOUSE", "Day 1", "$0");
     let tabs = format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/12", "Shop", "Sleep");
     let row = |mark: &str, wood: &str, pay: &str, have: &str| format!("{mark:<2}{wood:<15}{pay:<6}{have}");
     assert_eq!(
@@ -227,6 +228,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
         [
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
+            format!("{:<2}{:<22}{}", "", "Workshop", "$500"),
             "The stock holds 6 more pieces.".to_string(),
         ]
     );

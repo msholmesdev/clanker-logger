@@ -6,7 +6,14 @@
 //! buys the item, or sleeps till morning. `b` closes it. What `a` would do is `offer`, which the hint bar names.
 //!
 //! A shopfront in town (D46) opens the same menu at its door, `town::press`,
-//! with one tab, its shop, of what it sells, and its name for a title.
+//! with one tab, its shop, of what it sells, and its name for a title. The
+//! general store's one tab (D53) is what it buys: the goods in the pack, `a`
+//! selling one.
+//!
+//! Once the workshop is owned (D53) the warehouse's menu has a Make tab between
+//! the stock and the shop, a row for each good: holding `a` on one works it
+//! (`workshop::work`), its progress a bar on its row, and its foot says what it
+//! takes and how full the pack is.
 //!
 //! On the shop's tab, the item picked is described at the panel's foot, under
 //! a rule, in a line or two (`about`, D48), so the player knows what it does
@@ -20,15 +27,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, Store, World, clock, felling, orders, shop, warehouse};
+use crate::{Event, Store, World, clock, felling, orders, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
 
 /// The panel, the left edge of its text, and the columns of text across it.
-pub const PANEL: Rect = Rect::new(24.0, 16.0, 272.0, 128.0);
-pub const TEXT_LEFT: f32 = 32.0;
-pub const COLUMNS: usize = 32;
+pub const PANEL: Rect = Rect::new(16.0, 16.0, 288.0, 128.0);
+pub const TEXT_LEFT: f32 = 24.0;
+pub const COLUMNS: usize = 34;
+
+/// The column of the Make tab's status, where the work's bar is drawn, and the
+/// bar's width in glyphs and its height.
+pub const STATUS_COL: usize = 22;
+pub const BAR_GLYPHS: usize = 10;
+pub const BAR_H: f32 = 4.0;
 
 /// The tops of the title, the tabs, the rule under them and the first row, and
 /// the height of a row.
@@ -55,20 +68,34 @@ pub const SHORT_COLOR: Color = Color::hex(0xd4594a);
 pub enum Tab {
     Orders,
     Stock,
+    /// The workshop's goods (D53), once it is owned.
+    Make,
     Shop,
     Sleep,
+    /// What the general store in town buys (D53).
+    Sell,
 }
 
 impl Tab {
-    /// The tabs from left to right.
-    pub const ALL: [Tab; 4] = [Tab::Orders, Tab::Stock, Tab::Shop, Tab::Sleep];
+    /// The warehouse's tabs from left to right, Make among them once the
+    /// workshop is owned.
+    pub const ALL: [Tab; 5] = [Tab::Orders, Tab::Stock, Tab::Make, Tab::Shop, Tab::Sleep];
 
-    /// The tab `way` to the right of this one, round the ends.
-    pub fn turned(self, way: i32) -> Tab {
-        let count = Tab::ALL.len() as i32;
-        let index = Tab::ALL.iter().position(|&tab| tab == self).unwrap_or(0) as i32;
-        Tab::ALL[(index + way).rem_euclid(count) as usize]
+    /// The tab `way` to the right of this one among `tabs`, round the ends.
+    pub fn turned(self, tabs: &[Tab], way: i32) -> Tab {
+        let count = tabs.len().max(1) as i32;
+        let index = tabs.iter().position(|&tab| tab == self).unwrap_or(0) as i32;
+        tabs.get((index + way).rem_euclid(count) as usize).copied().unwrap_or(self)
     }
+}
+
+/// The tabs of the menu open, or of the warehouse's with none: its store's,
+/// Make only once the workshop is owned.
+pub fn open_tabs(world: &World) -> Vec<Tab> {
+    let owned = workshop::owned(world);
+    (store(world).tabs().iter().copied())
+        .filter(|&tab| tab != Tab::Make || owned)
+        .collect()
 }
 
 /// The menu, while it is open.
@@ -81,6 +108,9 @@ pub struct Menu {
     /// Whose menu it is: the warehouse's, or a shopfront's in town (D46).
     #[serde(default)]
     pub store: Store,
+    /// Steps of work on the good picked on the Make tab (D53); 0 with none.
+    #[serde(default)]
+    pub work: u32,
 }
 
 /// Whose menu is open, the warehouse's when none is.
@@ -107,6 +137,10 @@ pub enum Offer {
     Sleep,
     /// It is day: no sleep till dusk.
     NotTired,
+    /// Hold to make the good picked (D53).
+    Make,
+    /// The pack holds all it can.
+    PackFull,
     /// The tab has no rows.
     Nothing,
 }
@@ -118,6 +152,8 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
         Tab::Stock => orders::kinds(&world.stock).len() as u32,
         Tab::Shop => shop::for_sale(world, store(world)).len() as u32,
         Tab::Sleep => 1,
+        Tab::Make => workshop::on_offer(world).len() as u32,
+        Tab::Sell => workshop::kinds(&world.goods).len() as u32,
     }
 }
 
@@ -147,6 +183,18 @@ pub fn offer(world: &World) -> Offer {
         },
         Tab::Sleep if clock::can_sleep(world) => Offer::Sleep,
         Tab::Sleep => Offer::NotTired,
+        Tab::Make => match workshop::on_offer(world).get(row) {
+            Some(&good) => match workshop::refusal(world, good) {
+                None => Offer::Make,
+                Some(workshop::Refusal::PackFull) => Offer::PackFull,
+                Some(workshop::Refusal::Short(short)) => Offer::Short(short),
+            },
+            None => Offer::Nothing,
+        },
+        Tab::Sell => match workshop::kinds(&world.goods).get(row) {
+            Some(&(good, _)) => Offer::Sell(good.recipe(&world.tuning.workshop).pay),
+            None => Offer::Nothing,
+        },
     }
 }
 
@@ -178,6 +226,7 @@ pub fn open(world: &mut World, input: &Input) -> bool {
         tab: Tab::Orders,
         row: 0,
         store: Store::Warehouse,
+        work: 0,
     });
     world.player.walk = 0;
     world.player.idle = 0;
@@ -186,7 +235,9 @@ pub fn open(world: &mut World, input: &Input) -> bool {
 
 /// One step with the menu open: `b` closes it, left and right turn the tabs of
 /// a menu that has more than one, up and down pick a row, and `a` acts on it.
-/// Each on a fresh press. The logger stands still throughout.
+/// Each on a fresh press, but on the Make tab, where `a` held works the good
+/// picked (D53), and a new tab or row loses the work. The logger stands still
+/// throughout.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let Some(mut menu) = world.menu else { return };
     let pressed = input.newly_pressed(&world.prev_input);
@@ -195,9 +246,11 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         world.menu = None;
         return;
     }
+    let (tab, row) = (menu.tab, menu.row);
     let turn = i32::from(pressed.right) - i32::from(pressed.left);
-    if turn != 0 && menu.store.tabs().len() > 1 {
-        menu.tab = menu.tab.turned(turn);
+    let tabs = open_tabs(world);
+    if turn != 0 && tabs.len() > 1 {
+        menu.tab = menu.tab.turned(&tabs, turn);
         menu.row = 0;
     }
     if pressed.up {
@@ -207,7 +260,12 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         menu.row += 1;
     }
     menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
-    if pressed.a {
+    if (menu.tab, menu.row) != (tab, row) {
+        menu.work = 0;
+    }
+    if menu.tab == Tab::Make {
+        workshop::work(world, &mut menu, input.a, pressed.a, events);
+    } else if pressed.a {
         let row = menu.row as usize;
         match menu.tab {
             Tab::Orders => {
@@ -229,6 +287,12 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                     return;
                 }
             }
+            Tab::Sell => {
+                if let Some(&(good, _)) = workshop::kinds(&world.goods).get(row) {
+                    workshop::sell(world, good, events);
+                }
+            }
+            Tab::Make => {}
         }
         menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
     }
@@ -301,6 +365,31 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
             .collect(),
         Tab::Sleep if clock::can_sleep(world) => vec![vec![part(2, "Sleep till morning", TEXT_COLOR)]],
         Tab::Sleep => vec![vec![part(2, "Sleep after dusk", DIM_COLOR)]],
+        Tab::Make => (workshop::on_offer(world).into_iter())
+            .map(|good| {
+                let pay = good.recipe(&world.tuning.workshop).pay;
+                let mut row = vec![part(2, good.name(), TEXT_COLOR), part(15, format!("${pay}"), TEXT_COLOR)];
+                // The good under way shows its bar in place of its status.
+                let working = workshop::picked(world) == Some(good) && workshop::progress(world).is_some();
+                if !working {
+                    row.push(match workshop::refusal(world, good) {
+                        None => part(STATUS_COL, "ready", KEY_COLOR),
+                        Some(workshop::Refusal::Short(short)) => part(STATUS_COL, format!("need {short}"), DIM_COLOR),
+                        Some(workshop::Refusal::PackFull) => part(STATUS_COL, "pack full", DIM_COLOR),
+                    });
+                }
+                row
+            })
+            .collect(),
+        Tab::Sell => (workshop::kinds(&world.goods).into_iter())
+            .map(|(good, count)| {
+                let pay = good.recipe(&world.tuning.workshop).pay;
+                vec![
+                    part(2, format!("{count} {}", good.name()), TEXT_COLOR),
+                    part(18, format!("${pay} each"), TEXT_COLOR),
+                ]
+            })
+            .collect(),
     };
     if !rows.is_empty() {
         return rows;
@@ -309,15 +398,21 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
         Tab::Orders => "No orders.",
         Tab::Stock => "No wood in stock.",
         Tab::Shop => "Nothing for sale.",
-        Tab::Sleep => "",
+        Tab::Sleep | Tab::Make => "",
+        Tab::Sell => "No goods in your pack.",
     };
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
 
 /// The description of the item picked on the shop's tab, wrapped to the
-/// panel's columns; none on another tab or with the menu shut.
+/// panel's columns; on the Make tab, what the good picked takes and how full
+/// the pack is (D53); none on another tab or with the menu shut.
 pub fn about(world: &World) -> Vec<String> {
     let Some(menu) = world.menu else { return Vec::new() };
+    if let Some(good) = workshop::picked(world) {
+        let pack = format!("Pack {}/{}, sold in town.", world.goods.len(), world.tuning.workshop.pack);
+        return vec![format!("Takes {}.", good.takes()), pack];
+    }
     if menu.tab != Tab::Shop {
         return Vec::new();
     }
@@ -354,13 +449,26 @@ pub fn title(world: &World) -> Vec<Part> {
 }
 
 /// The tabs' runs, the open one in the keys' yellow: the stock's with how full
-/// it is. A shopfront's one tab is what it has for sale.
+/// it is, and Make closer to its neighbors once the workshop is owned. A
+/// shopfront's one tab is what it has for sale, and the general store's what
+/// it buys.
 pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
-    if store(world) != Store::Warehouse {
-        return vec![part(0, "For sale", KEY_COLOR)];
+    match store(world) {
+        Store::Warehouse => {}
+        Store::Goods => return vec![part(0, "We buy", KEY_COLOR)],
+        _ => return vec![part(0, "For sale", KEY_COLOR)],
     }
     let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
     let stock = format!("Stock {}/{}", world.stock.len(), warehouse::capacity(world));
+    if workshop::owned(world) {
+        return vec![
+            part(0, "Orders", color(Tab::Orders)),
+            part(7, stock, color(Tab::Stock)),
+            part(19, "Make", color(Tab::Make)),
+            part(24, "Shop", color(Tab::Shop)),
+            part(29, "Sleep", color(Tab::Sleep)),
+        ];
+    }
     vec![
         part(0, "Orders", color(Tab::Orders)),
         part(8, stock, color(Tab::Stock)),
@@ -418,6 +526,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         let y = ROWS_Y + ROW_H * index as f32;
         if picked == Some(index) {
             put(d, y, &[part(0, ">", KEY_COLOR)]);
+            if let Some(share) = workshop::progress(world) {
+                let (x, w) = (TEXT_LEFT + 8.0 * STATUS_COL as f32, 8.0 * BAR_GLYPHS as f32);
+                let top = y + (8.0 - BAR_H) / 2.0;
+                d.rect_outline(Rect::new(x, top, w, BAR_H), DIM_COLOR).tag(HUD_TAG, MENU_ID);
+                let done = (w * share.clamp(0.0, 1.0)).round();
+                d.rect(Rect::new(x, top, done, BAR_H), KEY_COLOR).tag(HUD_TAG, MENU_ID);
+            }
         }
         put(d, y, row);
     }
@@ -440,6 +555,9 @@ pub fn check(world: &World) -> Result<(), String> {
     }
     if world.player.chop.is_some() {
         return Err("the menu is open during a swing".to_string());
+    }
+    if !open_tabs(world).contains(&menu.tab) {
+        return Err(format!("the {:?}'s menu is on its tab {:?}", menu.store, menu.tab));
     }
     let rows = row_count(world, menu.tab);
     if menu.row > rows.saturating_sub(1) {

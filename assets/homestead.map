@@ -16,6 +16,10 @@ kind building solid
 # The road from the yard over the crossing and a little past (D44), gravel where
 # the rest of the roads are dirt.
 kind gravel
+# The town square's paving (D54), and the cells of what stands on it, the
+# well, the benches, the board, the lamps and the old tree: solid, paved alike.
+kind paving
+kind fixture solid
 kind ballast
 kind rail
 kind water solid
@@ -45,6 +49,8 @@ ground grass bc noise 9
 ground dirt mn streaks 12 2 1
 ground building mn streaks 12 2 1
 ground gravel mpq cells 2
+ground paving opq cells 7 edge 0 1
+ground fixture opq cells 7 edge 0 1
 ground ballast op cells 4
 ground rail op cells 4
 ground water rs noise 12 edge 2 8

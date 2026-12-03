@@ -99,7 +99,8 @@ fn a_at_the_cow_takes_its_lead_and_b_lets_go() {
     let cow = the_cow(&world);
     assert!(!cow.led);
     assert_eq!((cow.at(), cow.rope(), cow.walk), (at, 0, 0));
-    assert_eq!(bar(&world), "");
+    // Nothing to do with the cow; on the first day the bar names the map (D52).
+    assert_eq!(bar(&world), "Enter map");
 }
 
 #[test]

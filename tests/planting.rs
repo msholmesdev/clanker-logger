@@ -127,7 +127,7 @@ fn a_sapling_stops_the_logger_as_a_tree_does() {
 fn with_no_saplings_there_is_no_ghost_and_a_does_nothing() {
     let mut world = world_at("planting");
     world.saplings = 0;
-    assert_eq!((spot(&world), ghost(&world), bar(&world).as_str()), (None, None, ""));
+    assert_eq!((spot(&world), ghost(&world), bar(&world).as_str()), (None, None, "Enter map"));
     assert_eq!(press(&mut world, A), []);
     assert!(world.planted.is_empty());
 }
@@ -290,7 +290,6 @@ fn a_bundle_bought_planted_and_grown_is_a_pine_to_fell() {
     press(&mut world, A);
     press(&mut world, RIGHT);
     press(&mut world, RIGHT);
-    press(&mut world, DOWN);
     press(&mut world, DOWN);
     assert_eq!(bar(&world), "Z buy  ^v pick  <> tab  X close");
     let events = press(&mut world, A);

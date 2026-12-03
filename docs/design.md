@@ -91,7 +91,7 @@ First guess at the order:
 7. Tractor.
 8. Rail station: the far ridge ships home.
 
-Side purchases: warehouse capacity, saplings, cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*. The stump grinder: **Decided** (D49), $1,000 at the hardware store, a money sink for tidiness; facing a stump, `a` grinds it away in about 2 s, held, leaving grass.
+Side purchases: warehouse capacity, saplings, the workshop (D53), cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*. The stump grinder: **Decided** (D49), $1,000 at the hardware store, a money sink for tidiness; facing a stump, `a` grinds it away in about 2 s, held, leaving grass.
 
 Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe keeps felling while the bow saw is the best saw. **Decided** (D34)
 
@@ -120,6 +120,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - The ford is there from the start, so you see the far bank's timber before you can haul much of it. Repairing the bridge buys throughput, not access. **Decided** (D6, D47): the logger wades it at their own pace, loaded or not, the cow behind them; the truck cannot. The bridge is repaired at a sign by its north end for $2,000.
 - A trip should take about the same time as you go farther, because each hauling step is faster. *Proposed* (D15)
 - Trees near home are cleared, then come back through planting, so the clearing stays useful late in the game. **Decided** (D31)
+- **The map screen.** **Decided** (D52): Enter (`start`) opens the whole map over the frame and stops the world until Enter or X closes it. It is drawn from the map's cells as they are, two cells a pixel, all of it from the start, with the town as a box at the far end of the west road. It marks the logger, blinking, in town too; the warehouse as Home; the fork, the landings, the ford, the bridge (red until repaired), the station's and the cabin's sites; and the cow and the truck once bought. On the first day the hint bar says "Enter map" when it says nothing else.
 
 ## The town
 
@@ -131,6 +132,14 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - **Quests, later.** Named contracts from the town's people, large orders that change the town when filled. A candidate for the end goal (Open question 2): the town restored with your timber.
 - **In slices.** The west road and a one-screen town whose shopfronts open the shop's menu; then the buyer's truck; then quests, with the goal.
 - **The first slice.** **Decided** (D46): you go to town on foot, with empty hands, no cow led and not driving, and the edge refuses otherwise and says why. Three shopfronts: a farm sells the cow, a hardware store the bow saw and then the chainsaw, a garage the truck, each with a menu like the warehouse's. The cow and the truck bought there wait at the west road's end on the homestead's side, to be led or driven home. The warehouse keeps the bigger warehouse and saplings. The clock runs on in town. **Built**, for the designer to judge: the road leaves the yard on two rows and narrows round two pines; the town is one screen, a street of three shopfronts with their signs, a pond and pines; the trip is a half-second fade each way, silent.
+
+- **People, homes and a square.** **Decided** (D54): the town is two screens wide, the shop street east and the town square west, paved, with an old shade tree, benches, the well, the notice board and four lamps, and four homes round it. Five people live there, Mabel and Otto, June, Hank and Rosa; each keeps a day, at home at night and out to the spots of their day by day, a bench, the shade, the well, the board, the pond or a shopfront, home at dusk with their windows lit. They walk round what is solid and round the logger, who cannot walk through them. Facing one, `a` talks: their name and a line, a different one each time. The notice board reads blank for now; it is where quests will be posted. **Built**, for the designer to judge: the square's look, the lines, the day's spots and the stroll's speed (`[town] folk_speed`).
+
+## The workshop
+
+**Decided** (D53): a lean-to on the warehouse's west wall, bought in the warehouse's shop for $500. Once owned, the warehouse's menu has a Make tab, a row for each good, each made from a few pieces of stock of one species and set lengths, mostly the short offcuts orders never ask for. Holding `a` on a row works the good a stroke of the best cutting tool at a time, so a better saw makes it faster; let go, the work waits, and another row or tab loses it. A made good goes into the logger's pack, 6 at most, which goes to town with them, and the general store there, a fourth shopfront, buys each at its pay.
+
+- Pine goods: a birdhouse (0.5 m), $15; a stool (1 m and 0.5 m), $30; fence posts (two of 1.5 m), $40; a bench (two of 2 m), $60. Maple goods, once maple has reached stock: a chair (two of 1 m), $70; a table (two of 2 m and one of 1 m), $150. **Decided** (D53); the pays and the work are *Chosen for the designer to judge*.
 
 ## Planting
 
@@ -168,6 +177,8 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 ## Look
 
 - Lit from the top left. Buildings, trees, stumps, lying trunks and the logger cast shadows on the ground, down and right, each a shade darker along the ground's colors. **Decided** (D20)
+- The woods look grown, not planted: each species stands in four shapes, one tree in four a shade lighter, besides the flip, nudge and stretch every tree has from its cell. **Decided** (D51)
+- Water moves: glints of light come and go on open water, drifting east with the river's current and still on a pond, never over the bank. **Decided** (D51)
 
 ## Sound
 
@@ -182,7 +193,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - Arrows or WASD: walk, or steer a vehicle. On foot you walk in eight directions, a pixel a step on each axis, so a diagonal is the faster way. **Decided** (D21)
 - `a`: use. Chop, cut, pick up, drop off, get in, open the warehouse menu.
 - `b`: back. Leave a menu, put down what you carry, get out.
-- `start`: pause.
+- `start`: the map screen, which stops the world while it is open. **Decided** (D52)
 - **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down", "Z warehouse", "Z lead cow", "hold Z load sled" or "X let go", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
 
 ## Never

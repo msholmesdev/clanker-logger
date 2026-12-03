@@ -1,6 +1,6 @@
 # The town's shopfronts (D46), each 56 by 48 from its bottom-left, as the
 # warehouse is: a farm that sells the cow, a hardware store that sells the
-# saws, and a garage that sells the truck. Their signs are blank boards the
+# saws, a garage that sells the truck, and a general store that buys goods. Their signs are blank boards the
 # game writes the name on.
 
 sprite farm
@@ -161,3 +161,388 @@ uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 .wqqpoppppppppppppppppppppppppppppoqpqqhjjjjjjjhpkkkkkw.
 .wqqpooooooooooooooooooooooooooooooqpqqhjjjjjjjhpkkkkkw.
 .oooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+
+# The general store (D53), which buys the goods the workshop makes: a green
+# roof, wooden siding, and a birdhouse and a chair and stool in its windows.
+sprite goods
+origin 0 48
+shade topleft
+outline ramp k
+.gggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+efffffffefffffffefffffffefffffffefffffffefffffffefffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+fffefffffffefffffffefffffffefffffffefffffffefffffffeffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffffffefffffffefffffffefffffffefffffffefffffffefffffffef
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+fefffffffefffffffefffffffefffffffefffffffefffffffeffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+.wjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijw.
+.wjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwhjw.
+.wjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjw.
+.wjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijjjijw.
+.wjjijjjijjjijjjijjjiwwwwwwwwwwwwwwjijjjijjjijjjijjjijw.
+.wjjwwwwwwwwwwwwwwwjiwiiiiihiiiiiiwjiwwwwwwwwwwwwwwwijw.
+.wjjwssstsswstsssswjiwiiiiihiiiiiiwjiwssstsswstsssswijw.
+.wjjwssstssssstsstwjiwiissshssssiiwjisssstssssstsstwijw.
+.wjjwsssxxxxssstsswjiwiissshssssiiwjissjsssssstsstswijw.
+.wjjwssxvvvvxssssswjiwiissshssssiiwjissjssssjjjjssswijw.
+.wjjwsssjkkjsstssswjiwiissshssssiiwjissjjjjssisissswijw.
+.wjjwsssjjjjsssssswjiwiissshssssiiwjissjssjssisissswijw.
+.wjjwiiiiiiiiiiiitwjiwiissshssssiiwjissjssjssisisstwijw.
+.wjjwsstssssstsssswjiwiiiiihiiiiiiwjiiiiiiiiiiiiitswijw.
+.wjjwtsssstsssstsswjiwiiiiihiiiiiiwjisstssssstssssswijw.
+.wjjwwwwwwwwwwwwwwwjiwiiiiihiiiEiiwjiwwwwwwwwwwwwwwwijw.
+.wjjijjjijjjijjjijjjiwiiiiihiiiiiiwjijjjijjjijjjijjjijw.
+.wjjijjjijjjijjjijjjiwiiiiihiiiiiiwjijjjijjjijjjijjjijw.
+.wjjijjjijjjijjjijjjiwiiiiihiiiiiiwjijjjijjjijjjijjjijw.
+.wjjijjjijjjijjjijjjiwiiiiihiiiiiiwjijjjijjjijjjijjjijw.
+.wjjijjjijjjijjjijjjiwiiiiihiiiiiiwjijjjijjjijjjijjjijw.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+
+# The town's homes (D54), each 40 by 40 from its bottom-left: a roof of
+# shingles with a chimney, a front of siding, two windows with flower boxes and
+# a door in the middle. A frame each: stone roof and red walls, red roof and
+# blue, green roof and yellow, and a log house.
+sprite home
+origin 0 40
+shade topleft
+outline ramp k
+............................oooo........
+............................qqqq........
+............................qqqq........
+.pppppppopppppppopppppppopppqqqqopppppp.
+opppppppopppppppopppppppopppqqqqoppppppp
+ooooooooooooooooooooooooooooqqqqoooooooo
+ppppopppppppopppppppopppppppopppppppoppp
+ppppopppppppopppppppopppppppopppppppoppp
+oooooooooooooooooooooooooooooooooooooooo
+opppppppopppppppopppppppopppppppoppppppp
+opppppppopppppppopppppppopppppppoppppppp
+oooooooooooooooooooooooooooooooooooooooo
+ppppopppppppopppppppopppppppopppppppoppp
+ppppopppppppopppppppopppppppopppppppoppp
+oooooooooooooooooooooooooooooooooooooooo
+opppppppopppppppopppppppopppppppoppppppp
+opppppppopppppppopppppppopppppppoppppppp
+oooooooooooooooooooooooooooooooooooooooo
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.wvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvw.
+.wvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvw.
+.wuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuw.
+.wvvvwwwwwwwvvvvvvvvvvvvvvvvwwwwwwwvvvw.
+.wvvvwttwttwvvvvvvvvvvvvvvvvwttwttwvvvw.
+.wuuuwttwttwuuuuuuuuuuuuuuuuwttwttwuuuw.
+.wvvvwwwwwwwvvvvwwwwwwwwvvvvwwwwwwwvvvw.
+.wvvvwsswsswvvvvwiiiiiiwvvvvwsswsswvvvw.
+.wuuuwsswsswuuuuwiihhiiwuuuuwsswsswuuuw.
+.wvvvwwwwwwwvvvvwiihhiiwvvvvwwwwwwwvvvw.
+.wvvvxEdxEdxvvvvwiihhiiwvvvvxEdxEdxvvvw.
+.wuuujjjjjjjuuuuwiihhiiwuuuujjjjjjjuuuw.
+.wvvvvvvvvvvvvvvwiihhiiwvvvvvvvvvvvvvvw.
+.wvvvvvvvvvvvvvvwiihhEiwvvvvvvvvvvvvvvw.
+.wuuuuuuuuuuuuuuwiihhiiwuuuuuuuuuuuuuuw.
+.wvvvvvvvvvvvvvvwiihhiiwvvvvvvvvvvvvvvw.
+.wvvvvvvvvvvvvvvwiihhiiwvvvvvvvvvvvvvvw.
+.wuuuuuuuuuuuuuuwiihhiiwuuuuuuuuuuuuuuw.
+.wvvvvvvvvvvvvvvwiihhiiwvvvvvvvvvvvvvvw.
+.wvvvvvvvvvvvvvvwiihhiiwvvvvvvvvvvvvvvw.
+.oooooooooooooooooooooooooooooooooooooo.
+
+............................oooo........
+............................pppp........
+............................pppp........
+.uuuuuuuhuuuuuuuhuuuuuuuhuuupppphuuuuuu.
+huuuuuuuhuuuuuuuhuuuuuuuhuuupppphuuuuuuu
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhpppphhhhhhhh
+uuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuu
+uuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuu
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+huuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuu
+huuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuu
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+uuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuu
+uuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuu
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+huuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuu
+huuuuuuuhuuuuuuuhuuuuuuuhuuuuuuuhuuuuuuu
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.
+.wCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCw.
+.wCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCw.
+.wBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBw.
+.wCCCwwwwwwwCCCCCCCCCCCCCCCCwwwwwwwCCCw.
+.wCCCwttwttwCCCCCCCCCCCCCCCCwttwttwCCCw.
+.wBBBwttwttwBBBBBBBBBBBBBBBBwttwttwBBBw.
+.wCCCwwwwwwwCCCCwwwwwwwwCCCCwwwwwwwCCCw.
+.wCCCwsswsswCCCCwjjjjjjwCCCCwsswsswCCCw.
+.wBBBwsswsswBBBBwjjiijjwBBBBwsswsswBBBw.
+.wCCCwwwwwwwCCCCwjjiijjwCCCCwwwwwwwCCCw.
+.wCCCxEdxEdxCCCCwjjiijjwCCCCxEdxEdxCCCw.
+.wBBBjjjjjjjBBBBwjjiijjwBBBBjjjjjjjBBBw.
+.wCCCCCCCCCCCCCCwjjiijjwCCCCCCCCCCCCCCw.
+.wCCCCCCCCCCCCCCwjjiiEjwCCCCCCCCCCCCCCw.
+.wBBBBBBBBBBBBBBwjjiijjwBBBBBBBBBBBBBBw.
+.wCCCCCCCCCCCCCCwjjiijjwCCCCCCCCCCCCCCw.
+.wCCCCCCCCCCCCCCwjjiijjwCCCCCCCCCCCCCCw.
+.wBBBBBBBBBBBBBBwjjiijjwBBBBBBBBBBBBBBw.
+.wCCCCCCCCCCCCCCwjjiijjwCCCCCCCCCCCCCCw.
+.wCCCCCCCCCCCCCCwjjiijjwCCCCCCCCCCCCCCw.
+.oooooooooooooooooooooooooooooooooooooo.
+
+............................oooo........
+............................pppp........
+............................pppp........
+.fffffffefffffffefffffffefffppppeffffff.
+efffffffefffffffefffffffefffppppefffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeppppeeeeeeee
+ffffefffffffefffffffefffffffefffffffefff
+ffffefffffffefffffffefffffffefffffffefff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+efffffffefffffffefffffffefffffffefffffff
+efffffffefffffffefffffffefffffffefffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffffefffffffefffffffefffffffefffffffefff
+ffffefffffffefffffffefffffffefffffffefff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+efffffffefffffffefffffffefffffffefffffff
+efffffffefffffffefffffffefffffffefffffff
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.
+.wEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEw.
+.wEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEw.
+.wFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFw.
+.wEEEwwwwwwwEEEEEEEEEEEEEEEEwwwwwwwEEEw.
+.wEEEwttwttwEEEEEEEEEEEEEEEEwttwttwEEEw.
+.wFFFwttwttwFFFFFFFFFFFFFFFFwttwttwFFFw.
+.wEEEwwwwwwwEEEEwwwwwwwwEEEEwwwwwwwEEEw.
+.wEEEwsswsswEEEEwvvvvvvwEEEEwsswsswEEEw.
+.wFFFwsswsswFFFFwvvuuvvwFFFFwsswsswFFFw.
+.wEEEwwwwwwwEEEEwvvuuvvwEEEEwwwwwwwEEEw.
+.wEEExEdxEdxEEEEwvvuuvvwEEEExEdxEdxEEEw.
+.wFFFjjjjjjjFFFFwvvuuvvwFFFFjjjjjjjFFFw.
+.wEEEEEEEEEEEEEEwvvuuvvwEEEEEEEEEEEEEEw.
+.wEEEEEEEEEEEEEEwvvuuEvwEEEEEEEEEEEEEEw.
+.wFFFFFFFFFFFFFFwvvuuvvwFFFFFFFFFFFFFFw.
+.wEEEEEEEEEEEEEEwvvuuvvwEEEEEEEEEEEEEEw.
+.wEEEEEEEEEEEEEEwvvuuvvwEEEEEEEEEEEEEEw.
+.wFFFFFFFFFFFFFFwvvuuvvwFFFFFFFFFFFFFFw.
+.wEEEEEEEEEEEEEEwvvuuvvwEEEEEEEEEEEEEEw.
+.wEEEEEEEEEEEEEEwvvuuvvwEEEEEEEEEEEEEEw.
+.oooooooooooooooooooooooooooooooooooooo.
+
+............................oooo........
+............................qqqq........
+............................qqqq........
+.pppppppopppppppopppppppopppqqqqopppppp.
+opppppppopppppppopppppppopppqqqqoppppppp
+ooooooooooooooooooooooooooooqqqqoooooooo
+ppppopppppppopppppppopppppppopppppppoppp
+ppppopppppppopppppppopppppppopppppppoppp
+oooooooooooooooooooooooooooooooooooooooo
+opppppppopppppppopppppppopppppppoppppppp
+opppppppopppppppopppppppopppppppoppppppp
+oooooooooooooooooooooooooooooooooooooooo
+ppppopppppppopppppppopppppppopppppppoppp
+ppppopppppppopppppppopppppppopppppppoppp
+oooooooooooooooooooooooooooooooooooooooo
+opppppppopppppppopppppppopppppppoppppppp
+opppppppopppppppopppppppopppppppoppppppp
+oooooooooooooooooooooooooooooooooooooooo
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.njjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjn.
+.njjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjn.
+.niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin.
+.njjjnnnnnnnjjjjjjjjjjjjjjjjnnnnnnnjjjn.
+.njjjnttnttnjjjjjjjjjjjjjjjjnttnttnjjjn.
+.niiinttnttniiiiiiiiiiiiiiiinttnttniiin.
+.njjjnnnnnnnjjjjnnnnnnnnjjjjnnnnnnnjjjn.
+.njjjnssnssnjjjjniiiiiinjjjjnssnssnjjjn.
+.niiinssnssniiiiniihhiiniiiinssnssniiin.
+.njjjnnnnnnnjjjjniihhiinjjjjnnnnnnnjjjn.
+.njjjxEdxEdxjjjjniihhiinjjjjxEdxEdxjjjn.
+.niiijjjjjjjiiiiniihhiiniiiijjjjjjjiiin.
+.njjjjjjjjjjjjjjniihhiinjjjjjjjjjjjjjjn.
+.njjjjjjjjjjjjjjniihhEinjjjjjjjjjjjjjjn.
+.niiiiiiiiiiiiiiniihhiiniiiiiiiiiiiiiin.
+.njjjjjjjjjjjjjjniihhiinjjjjjjjjjjjjjjn.
+.njjjjjjjjjjjjjjniihhiinjjjjjjjjjjjjjjn.
+.niiiiiiiiiiiiiiniihhiiniiiiiiiiiiiiiin.
+.njjjjjjjjjjjjjjniihhiinjjjjjjjjjjjjjjn.
+.njjjjjjjjjjjjjjniihhiinjjjjjjjjjjjjjjn.
+.oooooooooooooooooooooooooooooooooooooo.
+
+# The old shade tree on the square (D54), never felled: a broad crown of leaves
+# over a trunk two cells wide, its origin at the bottom-left of those cells.
+sprite old_tree
+origin 16 58
+shade topleft
+outline ramp k
+................................................
+................................................
+..............dddd..dddd....cc..................
+............ddcdddddddddccccccdddcc.c...........
+..........dddccdddddddddccccccdddcccc...........
+.........dddcccdddddddddccccccdddcccccc.........
+........ddddcccddddddddccccdddcccccccccc........
+........ddddcccddddddccccccdddccccccccccc.......
+.......dddddcccddddddccccccdddccccccccccc.......
+.......dddddcccdddcccccccccccccccccccccbbb......
+.......dddddcccdddcccccccccccccccccccccbbb......
+......ddddddcccdddcccccccccccccccccccccbbb......
+...ddddddddddddddddddcccccccccccccccbbbbbb......
+...ddddddddddddddddddcccccccccccccccbbbbbbb.b...
+....dddddddddddddddddcccccccccccccccbbbbbbbb....
+...cccddcddccccdddcccccccccbbbccccccccccccbb....
+..dcccdccdcccccddccccccccccbbbccccccccccccbbbb..
+..dccccccccccccdcccccccccccbbbccccccccccccbbbb..
+....dddddcccdddcccccccccccccbbcbbbbbcccbbbbbb...
+...ddddddcccdddccccccccccccbbbbbbbbbcccbbbbbb...
+..dddddddcccddcccccccccccccbbbbbbbbbcccbbbbbbb..
+..cdddccccccccccccccccccccbbbbbbbbbbbbbbbbbbbb..
+..cdddcccccccccccccccccccbbbbbbbbbbbbbbbbbbbbb..
+..cdddccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbb..
+.ddddcdddccccccccccccccbbbbcccccccbbbbbbbbbbbb..
+..ddccddcccccccccccccbbbbbbccccccbbbbbbbbbbbbb..
+..dcccdccccccccccccccbbbbbbccccccbbbbbbbbbbbbb..
+..dcccccccccccbcccbbbbbbccccbbbbbbbbbbbbbbbbb...
+...ccccccccccbbcccbbbbbbcccbbbbbbbbbbbbbbbbbb...
+....ccccccccbbbcccbbbbbbcccbbbbbbbbbbbbbbbbb....
+......cccccccccccccccbbbbbbbbbbbbbbbbbbbbbb.....
+......cccccccccccccccbbbbbbbbbbbbbbbbbbbb.......
+.................bcccbbbbbbbbbb.....bb..........
+....................iibbbbihb...................
+....................iiihiiih....................
+....................iiiiiiii....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiiiiiii....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiiiiiii....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiihiiih....................
+....................iiiiiiii....................
+....................iiihiiih....................
+...................iiihiiihii...................
+...................iiihiiihii...................
+...................iiihiiihii...................
+..................iiiiiiiiiiii..................
+..................iiihiiihiiih..................
+..................iiihiiihiiih..................
+
+# The square's well (D54): a stone ring with water in it, under a little roof
+# with its bucket, 16 by 22 from the bottom-left of its two by two cells.
+sprite well
+origin 0 22
+shade topleft
+outline ramp k
+...hhhhhhhhhh...
+..hiiiiiiiiiih..
+.hiiiiiiiiiiiih.
+hhhhhhhhhhhhhhhh
+..i..........i..
+..i....kk....i..
+..i....kk....i..
+..i...iiii...i..
+..i...ihhi...i..
+..i...iiii...i..
+..i..........i..
+.qqqqqqqqqqqqqq.
+qrrrrrrrrrrrrrrq
+qsrrrrrrrrrrrrsq
+pqqqqqqqqqqqqqqp
+pqpqqqpqqqpqqqqp
+ppppppppppppppop
+pqqqpqqqqpqqqqqp
+pqqqqqqpqqqqpqqp
+ppppppppppppppop
+pqqpqqqqqpqqqqqp
+.pppppppppppppp.
+
+# The notice board on the square (D54), where the town will post its asks:
+# a cork board under a little roof on two posts, blank for now, 16 by 16 from
+# the bottom-left of its two cells.
+sprite board
+origin 0 16
+shade topleft
+outline ramp k
+.hhhhhhhhhhhhhh.
+hiiiiiiiiiiiiiih
+.jjjjjjjjjjjjjj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jnnnnnnnnnnnnj.
+.jjjjjjjjjjjjjj.
+..i..........i..
+..i..........i..
+..i..........i..
+..i..........i..
+..h..........h..
+
+# A bench on the square (D54), seen from in front: its back, then its seat, 16
+# by 7 from the bottom-left of its two cells. Folk sit on it from the cell
+# below.
+sprite bench
+origin 0 7
+shade topleft
+outline ramp k
+jjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiii
+.h............h.
+jjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiii
+.h............h.
+.h............h.
+
+# A lamp on the square (D54): a post with a lantern on top, lit from dusk to
+# dawn, 5 by 18, its origin at the middle of its foot.
+sprite lamp
+origin 2 18
+shade topleft
+outline ramp k
+.ooo.
+oEEEo
+oEEEo
+.ooo.
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+..o..
+.ooo.
+ooooo

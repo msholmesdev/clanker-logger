@@ -24,7 +24,10 @@ fn drawn(world: &World) -> Vec<String> {
 
 #[test]
 fn nothing_to_do_shows_no_bar() {
-    let world = world_at("clearing");
+    // On the first day, the bar names the map when it has nothing else (D52).
+    let mut world = world_at("clearing");
+    assert_eq!(bar(&world), "Enter map");
+    world.clock.day = 2;
     assert_eq!(bar(&world), "");
     assert_eq!(draw_list(&world).tagged(HUD_TAG).count(), 0);
 }
@@ -131,7 +134,7 @@ fn in_the_drop_zone_with_empty_hands_the_bar_offers_the_warehouse() {
     // A step below the zone, it does not.
     let mut world = world_at("at_warehouse");
     hold(&mut world, common::DOWN, 16);
-    assert_eq!(bar(&world), "");
+    assert_eq!(bar(&world), "Enter map");
 }
 
 #[test]

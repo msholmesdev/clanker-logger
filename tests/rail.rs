@@ -198,7 +198,7 @@ fn the_closed_track_holds_the_logger_back_until_the_train_has_passed() {
     assert!(tail > logger::rail::crossing(&world.map).y + rail::CLEAR - 2.0, "tail at {tail}");
     assert!(train_rect(&world).bottom() < map_rect(&world.map).bottom());
     held(&mut world, Input::NONE, 1);
-    assert_eq!(bar(&world), "");
+    assert_eq!(bar(&world), "Enter map");
     held(&mut world, RIGHT, 8);
     assert!(world.player.body.rect().overlaps(track), "open again, they walk onto it");
 }

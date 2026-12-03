@@ -95,9 +95,11 @@ pub fn draw_zone(world: &World, d: &mut DrawList) {
 /// How far below the zone's top its outline's top edge is drawn.
 pub const ZONE_INSET: f32 = 3.0;
 
-/// The warehouse's sprite, its origin at its base.
+/// The warehouse's sprite, its origin at its base, and the workshop's lean-to
+/// against it once owned (D53).
 pub fn draw(world: &World, d: &mut DrawList) {
     d.sprite("warehouse", world.warehouse_base()).tag(WAREHOUSE_TAG, 0);
+    crate::workshop::draw(world, d);
 }
 
 /// The warehouse's shadow: its own sprite, `WAREHOUSE_SHADOW` down and right,
@@ -106,6 +108,7 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
     d.sprite("warehouse", world.warehouse_base() + WAREHOUSE_SHADOW)
         .blend(Blend::Darker)
         .tag(WAREHOUSE_SHADOW_TAG, 0);
+    crate::workshop::draw_shadow(world, d);
 }
 
 /// The stock as a woodpile beside the warehouse, flat on the ground: each piece

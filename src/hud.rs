@@ -67,9 +67,17 @@ pub fn hints(world: &World) -> Vec<Hint> {
     if crate::clock::asleep(world) || town::traveling(world) {
         return Vec::new();
     }
+    if crate::overview::open(world) {
+        return vec![key("Enter/X", "close")];
+    }
     let mut hints = keys(world);
     if world.menu.is_none() && world.rail.held_back {
         hints.push(note("train passing"));
+    }
+    // The first day, the bar says where the map is when it says nothing else
+    // (D52).
+    if hints.is_empty() && world.clock.day == 1 && crate::overview::can_open(world) {
+        hints.push(key("Enter", "map"));
     }
     hints
 }
@@ -86,22 +94,34 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Owned => note("owned"),
             Offer::Sleep => key("Z", "sleep"),
             Offer::NotTired => note("not till dusk"),
+            Offer::Make => key("Z", "make (hold)"),
+            Offer::PackFull => note("pack full"),
             Offer::Nothing if open.tab == Tab::Stock => note("no wood in stock"),
+            Offer::Nothing if open.tab == Tab::Sell => note("no goods"),
             Offer::Nothing => note("nothing here"),
         }];
         if menu::row_count(world, open.tab) > 1 {
             hints.push(key("^v", "pick"));
         }
-        if open.store.tabs().len() > 1 {
+        if menu::open_tabs(world).len() > 1 {
             hints.push(key("<>", "tab"));
         }
         hints.push(key("X", "close"));
         return hints;
     }
     if town::here(world) {
+        if crate::folk::talking(world) {
+            return vec![key("Z", "ok")];
+        }
         let mut hints = Vec::new();
         if let Some(store) = town::door(world) {
             hints.push(key("Z", store.sign()));
+        } else {
+            match crate::folk::ahead(world) {
+                Some(crate::folk::Listener::Folk(_)) => hints.push(key("Z", "talk")),
+                Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
+                None => {}
+            }
         }
         if town::near_exit(world) {
             hints.push(key(">", "home"));

@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, planting, town};
+use crate::{Facing, Item, Tool, animals, folk, planting, town, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -61,6 +61,16 @@ pub enum Event {
     Bought { item: Item, price: u32, money: u32 },
     /// `item` costs `price`, more than the `money` there is.
     PurchaseRefused { item: Item, price: u32, money: u32 },
+    /// `tool` worked `good` at the workshop's bench, `strokes` strokes now (D53).
+    Worked { good: workshop::Good, strokes: u32, tool: Tool },
+    /// `good` was made from stock and went into the pack, which now holds
+    /// `pack` goods.
+    Made { good: workshop::Good, pack: u32 },
+    /// `good` was not made, `why`.
+    MakeRefused { good: workshop::Good, why: workshop::Refusal },
+    /// `good` was sold from the pack at the general store in town for `pay`;
+    /// there is `money` now.
+    GoodSold { good: workshop::Good, pay: u32, money: u32 },
     /// The logger took the cow's lead, and it mooed: `moo`, from 1, is which of
     /// its moos (`sound::MOOS`, D35).
     LeadTaken { moo: u32 },
@@ -110,6 +120,10 @@ pub enum Event {
     Traveled { to: town::Place },
     /// The logger walked into the road's end with `why` and stays (D46).
     TripRefused { why: town::Burden },
+    /// The logger talked to `who` in town, who said their line `line` (D54).
+    Talked { who: folk::Who, line: u32 },
+    /// The logger read the notice board on the town square (D54).
+    ReadBoard,
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
     /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:

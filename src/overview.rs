@@ -1,0 +1,361 @@
+//! The map screen (D52): `start`, Enter on the keyboard, opens the whole map
+//! over the frame and stops the world, the clock, the train and the animals
+//! with it, until `start` or `b` closes it. It is the homestead's map drawn two
+//! cells a pixel from its cells as they are now, so a felled wood thins and the
+//! repaired bridge shows, with the town as a box off the west edge at the far
+//! end of its road. On it: the logger, blinking, in town too; the warehouse;
+//! the places of the wider map (the fork, the landings, the ford, the bridge,
+//! the station's and the cabin's sites); and the cow and the truck once bought.
+//!
+//! It is opened only on foot or at the wheel, with no menu open, and not while
+//! asleep or on the trip to town. A screen to read, it makes no sound.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
+use crate::menu::DIM_COLOR;
+use crate::{World, clock, river, town};
+
+/// The id its draw commands are tagged with, under the HUD's tag.
+pub const OVERVIEW_ID: u32 = 2;
+/// The first id of the marks, each under the HUD's tag at this plus its own.
+pub const MARK_ID: u32 = 10;
+
+/// The panel, over the whole frame but the hint bar.
+pub const PANEL: Rect = Rect::new(4.0, 3.0, 312.0, 164.0);
+/// Map cells to a pixel of the screen, each way.
+pub const CELLS: u32 = 2;
+/// The top-left of the homestead's map on the screen.
+pub const MAP_AT: Vec2 = vec2(146.0, 22.0);
+/// Pixels between the town's box and the map's west edge, the road's stretch.
+const ROAD_GAP: f32 = 34.0;
+/// Steps of each half of the logger's blink.
+const BLINK: u32 = 20;
+
+/// The map screen, while it is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Overview {
+    /// Steps since it opened, for the logger's blink.
+    pub steps: u32,
+}
+
+/// A mark on the map, by what it marks, each tagged `MARK_ID` plus its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    You = 0,
+    Home = 1,
+    Town = 2,
+    Fork = 3,
+    Landing = 4,
+    Ford = 5,
+    Bridge = 6,
+    Station = 7,
+    Cabin = 8,
+    Cow = 9,
+    Truck = 10,
+}
+
+impl Mark {
+    /// Its id under the HUD's tag.
+    pub fn id(self) -> u32 {
+        MARK_ID + self as u32
+    }
+}
+
+/// Whether the map screen is open.
+pub fn open(world: &World) -> bool {
+    world.overview.is_some()
+}
+
+/// Whether `start` would open it now: not asleep, not on the trip to town, and
+/// no menu open.
+pub fn can_open(world: &World) -> bool {
+    !clock::asleep(world) && !town::traveling(world) && world.menu.is_none()
+}
+
+/// One step of the map screen: a fresh `start` opens it where it can open, and
+/// while it is open a fresh `start` or `b` closes it. Returns whether the step
+/// is the screen's, when the rest of the world stands still.
+pub fn step(world: &mut World, input: &Input) -> bool {
+    let pressed = input.newly_pressed(&world.prev_input);
+    if let Some(open) = &mut world.overview {
+        open.steps = open.steps.saturating_add(1);
+        if pressed.start || pressed.b {
+            world.overview = None;
+        }
+        return true;
+    }
+    if !pressed.start || !can_open(world) {
+        return false;
+    }
+    world.overview = Some(Overview { steps: 0 });
+    world.player.walk = 0;
+    true
+}
+
+/// The color of a block of the map's cells on the screen: what reads most of
+/// it, the warehouse, the line, the ways over the river, water, roads, then
+/// trees, over grass.
+fn color_of(kind: &str) -> Option<(u8, Color)> {
+    let (rank, hex) = match kind {
+        "building" => (0, 0xa3343a),
+        "rail" | "trestle" => (1, 0x9a9ba3),
+        "bridge" => (2, 0x85603f),
+        "bridge_gap" => (3, 0x1e3658),
+        "ford" => (4, 0x5289b0),
+        "water" => (5, 0x2f5e86),
+        "ballast" => (6, 0x686b7a),
+        "gravel" | "paving" | "fixture" => (7, 0x9a9ba3),
+        "dirt" => (8, 0xa08257),
+        "trunk" | "sapling" => (9, 0x183230),
+        _ => return None,
+    };
+    Some((rank, Color::hex(hex)))
+}
+
+/// The grass the map is laid on.
+const GRASS: Color = Color::hex(0x4a7840);
+/// The places' marks, the landings among them.
+const PLACE_COLOR: Color = Color::hex(0x9a9ba3);
+/// The town's ground in its box, and the road to it.
+const TOWN_COLOR: Color = Color::hex(0x7d6449);
+
+/// The rows of the map on the screen, each a list of runs of one color that is
+/// not grass: (x, y, width, color), in screen pixels from `MAP_AT`.
+pub fn runs(map: &Map) -> Vec<(u32, u32, u32, Color)> {
+    let (w, h) = (map.width().div_ceil(CELLS), map.height().div_ceil(CELLS));
+    let mut runs: Vec<(u32, u32, u32, Color)> = Vec::new();
+    for y in 0..h {
+        let mut open: Option<(u32, Color)> = None;
+        for x in 0..=w {
+            let color = (x < w).then(|| block(map, x, y)).flatten();
+            match (open, color) {
+                (Some((_, was)), Some(now)) if was == now => {}
+                _ => {
+                    if let Some((from, was)) = open.take() {
+                        runs.push((from, y, x - from, was));
+                    }
+                    open = color.map(|now| (x, now));
+                }
+            }
+        }
+    }
+    runs
+}
+
+/// The color of the block at `(x, y)`, or None for grass.
+fn block(map: &Map, x: u32, y: u32) -> Option<Color> {
+    let mut best: Option<(u8, Color)> = None;
+    for dy in 0..CELLS {
+        for dx in 0..CELLS {
+            let cell = Cell::new(x * CELLS + dx, y * CELLS + dy);
+            let Some(found) = map.kind(cell).and_then(color_of) else { continue };
+            if best.is_none_or(|(rank, _)| found.0 < rank) {
+                best = Some(found);
+            }
+        }
+    }
+    best.map(|(_, color)| color)
+}
+
+/// The size of a map on the screen.
+fn size(map: &Map) -> Vec2 {
+    vec2(map.width().div_ceil(CELLS) as f32, map.height().div_ceil(CELLS) as f32)
+}
+
+/// Where a point of a map's world lies on the screen, with the map's top-left
+/// at `at`.
+fn place(map: &Map, at: Vec2, point: Vec2) -> Vec2 {
+    let (x, y) = map.at();
+    let (cw, ch) = map.cell_size();
+    let scale = vec2((cw * CELLS) as f32, (ch * CELLS) as f32);
+    at + vec2(
+        ((point.x - x as f32) / scale.x).floor(),
+        ((point.y - y as f32) / scale.y).floor(),
+    )
+}
+
+/// Where a cell of a map lies on the screen.
+fn place_cell(map: &Map, at: Vec2, cell: Cell) -> Vec2 {
+    place(map, at, map.cell_rect(cell).center())
+}
+
+/// The top-left of the town's box: west of the map's west edge by the road's
+/// stretch, its street in line with the west road's end.
+pub fn town_at(world: &World) -> Vec2 {
+    let town = &world.town.map;
+    let road = (world.map.spawns_of("west").next()).map_or(MAP_AT, |cell| place_cell(&world.map, MAP_AT, cell));
+    let street = (town.spawns_of("east").next()).map_or(Vec2::ZERO, |cell| place_cell(town, Vec2::ZERO, cell));
+    vec2(MAP_AT.x - ROAD_GAP - size(town).x, road.y - street.y)
+}
+
+/// Where the logger is on the screen, on the map or in the town's box.
+pub fn you(world: &World) -> Vec2 {
+    let feet = world.player.feet();
+    if town::here(world) {
+        place(&world.town.map, town_at(world), feet)
+    } else {
+        place(&world.map, MAP_AT, feet)
+    }
+}
+
+/// A place of the wider map, by its spawn, its mark and its label, if any.
+const PLACES: [(&str, Mark, Option<&str>); 7] = [
+    ("fork", Mark::Fork, Some("Fork")),
+    ("landing", Mark::Landing, None),
+    ("ford", Mark::Ford, Some("Ford")),
+    ("bridge_sign", Mark::Bridge, Some("Bridge")),
+    ("station_site", Mark::Station, Some("Station")),
+    ("cabin_site", Mark::Cabin, Some("Cabin")),
+    ("warehouse", Mark::Home, Some("Home")),
+];
+
+/// The side of its mark a label goes on.
+#[derive(Clone, Copy)]
+enum Side {
+    Left,
+    Right,
+    Above,
+    Below,
+}
+
+/// The side each place's label is drawn on, so that none covers another.
+fn side(mark: Mark) -> Side {
+    match mark {
+        Mark::Home | Mark::Bridge | Mark::Station => Side::Below,
+        Mark::Cabin => Side::Right,
+        Mark::Town => Side::Above,
+        Mark::Fork => Side::Above,
+        _ => Side::Left,
+    }
+}
+
+/// A label beside a mark at `at`, on an ink band so it reads over the map.
+fn label(d: &mut DrawList, at: Vec2, text: &str, side: Side, color: Color) {
+    let w = 8.0 * text.len() as f32;
+    let top_left = match side {
+        Side::Left => vec2(at.x - w - 3.0, at.y - 4.0),
+        Side::Right => vec2(at.x + 4.0, at.y - 4.0),
+        Side::Above => vec2(at.x - (w / 2.0).floor(), at.y - 12.0),
+        Side::Below => vec2(at.x - (w / 2.0).floor(), at.y + 4.0),
+    };
+    let band = Rect::new(top_left.x - 1.0, top_left.y - 1.0, w + 1.0, 9.0);
+    d.rect(band, BAND_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+    d.text(top_left, text, color).tag(HUD_TAG, OVERVIEW_ID);
+}
+
+/// A square mark of `size` with its middle at `at`, ringed in ink.
+fn dot(d: &mut DrawList, at: Vec2, size: f32, color: Color, mark: Mark) {
+    let half = (size / 2.0).floor();
+    let inner = Rect::new(at.x - half, at.y - half, size, size);
+    let ring = Rect::new(inner.x - 1.0, inner.y - 1.0, size + 2.0, size + 2.0);
+    d.rect(ring, BAND_COLOR).tag(HUD_TAG, mark.id());
+    d.rect(inner, color).tag(HUD_TAG, mark.id());
+}
+
+/// The map screen, in screen space, over the frame and under the hint bar.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(open) = world.overview else { return };
+    d.rect(PANEL, BAND_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+    d.rect_outline(PANEL, TEXT_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+    d.text(vec2(12.0, 8.0), "Map", TEXT_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+    let day = format!("Day {}", world.clock.day);
+    let right = PANEL.right() - 8.0 - 8.0 * day.len() as f32;
+    d.text(vec2(right, 8.0), &day, DIM_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+
+    // The homestead's map, grass first and the runs of everything else on it.
+    let map = &world.map;
+    let area = Rect::new(MAP_AT.x, MAP_AT.y, size(map).x, size(map).y);
+    d.rect_outline(Rect::new(area.x - 1.0, area.y - 1.0, area.w + 2.0, area.h + 2.0), DIM_COLOR)
+        .tag(HUD_TAG, OVERVIEW_ID);
+    d.rect(area, GRASS).tag(HUD_TAG, OVERVIEW_ID);
+    for (x, y, w, color) in runs(map) {
+        let run = Rect::new(MAP_AT.x + x as f32, MAP_AT.y + y as f32, w as f32, 1.0);
+        d.rect(run, color).tag(HUD_TAG, OVERVIEW_ID);
+    }
+
+    // The town, a box of its own at the far end of the west road.
+    let town = &world.town.map;
+    let box_at = town_at(world);
+    let town_box = Rect::new(box_at.x, box_at.y, size(town).x, size(town).y);
+    d.rect_outline(
+        Rect::new(town_box.x - 1.0, town_box.y - 1.0, town_box.w + 2.0, town_box.h + 2.0),
+        DIM_COLOR,
+    )
+    .tag(HUD_TAG, Mark::Town.id());
+    d.rect(town_box, GRASS).tag(HUD_TAG, Mark::Town.id());
+    for (x, y, w, color) in runs(town) {
+        let run = Rect::new(box_at.x + x as f32, box_at.y + y as f32, w as f32, 1.0);
+        d.rect(run, color).tag(HUD_TAG, Mark::Town.id());
+    }
+    if let Some(west) = map.spawns_of("west").next() {
+        let end = place_cell(map, MAP_AT, west);
+        let mut x = town_box.right() + 1.0;
+        while x < MAP_AT.x - 1.0 {
+            d.rect(Rect::new(x, end.y, 2.0, 1.0), TOWN_COLOR).tag(HUD_TAG, Mark::Town.id());
+            x += 4.0;
+        }
+    }
+    let top = vec2(town_box.x + (town_box.w / 2.0).floor(), town_box.y);
+    label(d, top, "Town", side(Mark::Town), TEXT_COLOR);
+
+    // The places, the warehouse and the wider map's.
+    for (spawn, mark, text) in PLACES {
+        let cells: Vec<Cell> = map.spawns_of(spawn).collect();
+        for cell in &cells {
+            let at = place_cell(map, MAP_AT, *cell);
+            let color = match mark {
+                Mark::Bridge if !river::repaired(world) => Color::hex(0xd4594a),
+                Mark::Home => Color::hex(0xd4594a),
+                _ => PLACE_COLOR,
+            };
+            dot(d, at, 2.0, color, mark);
+        }
+        if let (Some(text), Some(cell)) = (text, cells.first()) {
+            let at = place_cell(map, MAP_AT, *cell);
+            label(d, at, text, side(mark), TEXT_COLOR);
+        }
+    }
+
+    // The cow and the truck, then the logger over them, blinking.
+    if let Some(cow) = &world.cow {
+        let (x, y) = cow.at();
+        dot(d, place(map, MAP_AT, vec2(x as f32, y as f32)), 2.0, TEXT_COLOR, Mark::Cow);
+    }
+    if let Some(truck) = &world.truck {
+        dot(d, place(map, MAP_AT, truck.middle()), 2.0, Color::hex(0x5f82bd), Mark::Truck);
+    }
+    let lit = (open.steps / BLINK).is_multiple_of(2);
+    let color = if lit { KEY_COLOR } else { TEXT_COLOR };
+    dot(d, you(world), 3.0, color, Mark::You);
+
+    // A key to the marks, under the map.
+    let mut x = 12.0;
+    let y = 150.0;
+    let mut key = |d: &mut DrawList, color: Color, text: &str| {
+        d.rect(Rect::new(x, y + 1.0, 5.0, 5.0), BAND_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+        d.rect(Rect::new(x + 1.0, y + 2.0, 3.0, 3.0), color).tag(HUD_TAG, OVERVIEW_ID);
+        d.text(vec2(x + 8.0, y), text, DIM_COLOR).tag(HUD_TAG, OVERVIEW_ID);
+        x += 8.0 + 8.0 * text.len() as f32 + 8.0;
+    };
+    key(d, KEY_COLOR, "You");
+    if world.cow.is_some() {
+        key(d, TEXT_COLOR, "Cow");
+    }
+    if world.truck.is_some() {
+        key(d, Color::hex(0x5f82bd), "Truck");
+    }
+    key(d, PLACE_COLOR, "Landing");
+    if !river::repaired(world) {
+        key(d, Color::hex(0xd4594a), "Bridge out");
+    }
+}
+
+/// The screen is open only with no menu and no trip under way.
+pub fn check(world: &World) -> Result<(), String> {
+    if world.overview.is_some() && (world.menu.is_some() || town::traveling(world)) {
+        return Err("the map screen is open with a menu or on the trip to town".to_string());
+    }
+    Ok(())
+}

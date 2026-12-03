@@ -13,7 +13,7 @@ use logger::scenarios::TRAIN_DUE_IN;
 use logger::planting::Refusal;
 use logger::sound::{self, MOOS};
 use logger::town::{Burden, Place};
-use logger::{Clock, Event, Facing, Item, Tool, World};
+use logger::{Clock, Event, Facing, Good, Item, Tool, World, workshop};
 
 /// One of every kind of event.
 fn every_event() -> Vec<Event> {
@@ -42,6 +42,12 @@ fn every_event() -> Vec<Event> {
         Event::ScrapSold { piece: 2, pay: 6, money: 6 },
         Event::Bought { item: Item::Cow, price: 500, money: 0 },
         Event::PurchaseRefused { item: Item::Cow, price: 500, money: 0 },
+        Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::Axe },
+        Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::BowSaw },
+        Event::Worked { good: Good::Stool, strokes: 1, tool: Tool::Chainsaw },
+        Event::Made { good: Good::Stool, pack: 1 },
+        Event::MakeRefused { good: Good::Stool, why: workshop::Refusal::PackFull },
+        Event::GoodSold { good: Good::Stool, pay: 30, money: 30 },
         Event::LeadTaken { moo: 1 },
         Event::LeadTaken { moo: 2 },
         Event::LeadTaken { moo: 3 },
@@ -66,6 +72,8 @@ fn every_event() -> Vec<Event> {
         Event::Startled { animal: 3, kind: Kind::Deer },
         Event::Traveled { to: Place::Town },
         Event::TripRefused { why: Burden::Carrying },
+        Event::Talked { who: logger::folk::Who::Mabel, line: 0 },
+        Event::ReadBoard,
     ];
     // Every recording of every animal's call (D37).
     for voice in Voice::ALL {
@@ -106,6 +114,7 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "stock_full",
         "order_refused",
         "purchase_refused",
+        "make_refused",
         "plant_refused",
         "truck_full",
         "get_out_refused",

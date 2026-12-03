@@ -1,21 +1,23 @@
-//! The world's frame, in the order it is drawn: the ground; every shadow in one
+//! The world's frame, in the order it is drawn: the ground and the glints on its
+//! water (D51); every shadow in one
 //! `Blend::Darker` run, so two that overlap darken once (D20); what lies flat on
 //! the ground, the trunks, the woodpile and the ghosts' light; then every
 //! standing sprite sorted by the y of its foot, so what is nearer the bottom of
 //! the screen is in front, and the logger's cap over a tree that hides them;
 //! then the ghosts' outlines, the birds in flight, the smoke and the night's
 //! light over the figures;
-//! the debug layer; and last, in screen space, the menu and the hint bar.
+//! the debug layer; and last, in screen space, the menu, the map screen (D52)
+//! and the hint bar.
 //! In town (D46) the world is the town's own frame, `town::draw`, under the
-//! same light, menu and hint bar.
+//! same light, menu and hint bar, with the talk box (D54) over the menu.
 //!
 //! Each system draws its own parts; this module only puts them in order.
 
 use engine::prelude::*;
 
 use crate::{
-    World, animals, bucking, camera, clock, cow, felling, haul, hud, menu, planting, player, rail, river,
-    smoke, town, trees, truck, warehouse, wood,
+    World, animals, bucking, camera, clock, cow, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
+    smoke, town, trees, truck, warehouse, water, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -46,6 +48,8 @@ pub fn world(world: &World, d: &mut DrawList) {
         player::draw_debug(&world.player, d);
         d.camera(vec2(0.0, 0.0));
         menu::draw(world, d);
+        folk::draw_talk(world, d);
+        overview::draw(world, d);
         hud::draw(world, d);
         return;
     }
@@ -66,13 +70,15 @@ pub fn world(world: &World, d: &mut DrawList) {
     debug(world, view, d);
     d.camera(vec2(0.0, 0.0));
     menu::draw(world, d);
+    overview::draw(world, d);
     hud::draw(world, d);
 }
 
-/// The map, the drop zone, the shadows, and what lies flat on the ground under
-/// every figure.
+/// The map, the glints on its water (D51), the drop zone, the shadows, and what
+/// lies flat on the ground under every figure.
 fn ground(world: &World, view: Rect, d: &mut DrawList) {
     d.tiles(&world.map).tag("map", 0);
+    water::draw(world, &world.map, view, d);
     warehouse::draw_zone(world, d);
     warehouse::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);

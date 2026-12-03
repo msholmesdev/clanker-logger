@@ -1,0 +1,315 @@
+//! The woodworking shop (D53): a lean-to on the warehouse's west wall, bought
+//! in the warehouse's own shop. Once it is owned the warehouse's menu has a
+//! Make tab, a row for each good it makes, each from a few pieces of one
+//! species and set lengths taken from the stock, mostly the short offcuts the
+//! orders never ask for. The chair and the table are of maple and listed only
+//! once maple has reached stock.
+//!
+//! Making is work (pillar 1): on a good's row, holding `a` works it, a stroke
+//! of the best cutting tool owned at a time, `strokes` of them, so a better saw
+//! makes it faster; let go, the work waits; another row, another tab or the
+//! menu shut, it is lost. A fresh press with the stock short, or the pack full,
+//! is refused. The last stroke takes the pieces from stock and puts the good in
+//! the logger's pack, which holds `pack` goods, weighs nothing and goes to town
+//! with them, where the general store, `Store::Goods`, buys each at its pay.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::tools::{self, Job};
+use crate::{Event, Item, Menu, Species, World, shop, warehouse};
+
+/// The tags of the lean-to's sprite and its shadow.
+pub const LEAN_TO_TAG: &str = "workshop";
+pub const LEAN_TO_SHADOW_TAG: &str = "workshop_shadow";
+
+/// Where the lean-to's base is from the warehouse's: its roof overhangs the
+/// yard west of the wall by this much.
+pub const LEAN_TO_AT: Vec2 = vec2(-8.0, 0.0);
+
+/// A good's work and pay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recipe {
+    /// What the general store in town pays for it.
+    pub pay: u32,
+    /// Strokes of the best cutting tool it takes to make.
+    pub strokes: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkshopTuning {
+    /// Goods the logger's pack holds.
+    pub pack: u32,
+    pub birdhouse: Recipe,
+    pub stool: Recipe,
+    pub posts: Recipe,
+    pub bench: Recipe,
+    pub chair: Recipe,
+    pub table: Recipe,
+}
+
+/// Something the workshop makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Good {
+    Birdhouse,
+    Stool,
+    Posts,
+    Bench,
+    Chair,
+    Table,
+}
+
+impl Good {
+    /// Every good, in the order the Make tab lists them.
+    pub const ALL: [Good; 6] = [Good::Birdhouse, Good::Stool, Good::Posts, Good::Bench, Good::Chair, Good::Table];
+
+    /// Its name in the menus.
+    pub fn name(self) -> &'static str {
+        match self {
+            Good::Birdhouse => "Birdhouse",
+            Good::Stool => "Stool",
+            Good::Posts => "Fence posts",
+            Good::Bench => "Bench",
+            Good::Chair => "Chair",
+            Good::Table => "Table",
+        }
+    }
+
+    /// The wood it is made of.
+    pub fn species(self) -> Species {
+        match self {
+            Good::Chair | Good::Table => Species::Maple,
+            _ => Species::Pine,
+        }
+    }
+
+    /// The pieces it takes: each a length in half meters and how many of it,
+    /// longest first, no length twice.
+    pub fn parts(self) -> &'static [(u32, u32)] {
+        match self {
+            Good::Birdhouse => &[(1, 1)],
+            Good::Stool => &[(2, 1), (1, 1)],
+            Good::Posts => &[(3, 2)],
+            Good::Bench => &[(4, 2)],
+            Good::Chair => &[(2, 2)],
+            Good::Table => &[(4, 2), (2, 1)],
+        }
+    }
+
+    /// Its work and pay.
+    pub fn recipe(self, tuning: &WorkshopTuning) -> Recipe {
+        match self {
+            Good::Birdhouse => tuning.birdhouse,
+            Good::Stool => tuning.stool,
+            Good::Posts => tuning.posts,
+            Good::Bench => tuning.bench,
+            Good::Chair => tuning.chair,
+            Good::Table => tuning.table,
+        }
+    }
+
+    /// What it takes, as the Make tab's foot says it: "2 maple 2 m, 1 maple 1 m".
+    pub fn takes(self) -> String {
+        let species = self.species().name();
+        (self.parts().iter())
+            .map(|&(half, count)| format!("{count} {species} {} m", crate::bucking::meters_text(half)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// Why a good was not made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Refusal {
+    /// The stock is this many pieces short of what it takes.
+    Short(u32),
+    /// The pack holds all it can.
+    PackFull,
+}
+
+/// Whether the workshop is the logger's.
+pub fn owned(world: &World) -> bool {
+    shop::owned(world, Item::Workshop)
+}
+
+/// The goods the Make tab lists: the pine ones, and the maple ones once maple
+/// has reached stock (D47).
+pub fn on_offer(world: &World) -> Vec<Good> {
+    (Good::ALL.into_iter())
+        .filter(|good| good.species() == Species::Pine || world.known.contains(&good.species()))
+        .collect()
+}
+
+/// How many pieces the stock is short of what `good` takes.
+pub fn short(world: &World, good: Good) -> u32 {
+    let species = good.species();
+    (good.parts().iter())
+        .map(|&(half, count)| {
+            let have = (world.stock.iter())
+                .filter(|piece| piece.species == species && piece.half_meters == half)
+                .count() as u32;
+            count.saturating_sub(have)
+        })
+        .sum()
+}
+
+/// Whether the pack holds all it can.
+pub fn pack_full(world: &World) -> bool {
+    world.goods.len() as u32 >= world.tuning.workshop.pack
+}
+
+/// Why `good` cannot be made now, if it cannot.
+pub fn refusal(world: &World, good: Good) -> Option<Refusal> {
+    if pack_full(world) {
+        return Some(Refusal::PackFull);
+    }
+    match short(world, good) {
+        0 => None,
+        short => Some(Refusal::Short(short)),
+    }
+}
+
+/// Steps of holding `a` it takes to make `good` with the best cutting tool
+/// owned.
+pub fn work_steps(world: &World, good: Good) -> u32 {
+    let stroke = world.tuning.tools.stroke(tools::best(world, Job::Cut), Job::Cut);
+    good.recipe(&world.tuning.workshop).strokes.max(1) * stroke.steps.max(1)
+}
+
+/// The good on the Make tab's row picked, with the menu open there.
+pub fn picked(world: &World) -> Option<Good> {
+    let menu = world.menu?;
+    (menu.tab == crate::Tab::Make).then(|| on_offer(world).get(menu.row as usize).copied())?
+}
+
+/// How far the good picked is made, from 0 to 1; None with no work on it.
+pub fn progress(world: &World) -> Option<f32> {
+    let menu = world.menu?;
+    let good = picked(world)?;
+    (menu.work > 0).then(|| menu.work as f32 / work_steps(world, good) as f32)
+}
+
+/// One step of the Make tab, with `a` held or freshly pressed on the row
+/// picked: a fresh press that cannot make is refused, and `a` held where it
+/// can works the good a step, a stroke of the tool heard on its strike, and
+/// makes it on the last.
+pub fn work(world: &mut World, menu: &mut Menu, held: bool, fresh: bool, events: &mut Vec<Event>) {
+    let Some(&good) = on_offer(world).get(menu.row as usize) else { return };
+    if let Some(why) = refusal(world, good) {
+        if fresh {
+            events.push(Event::MakeRefused { good, why });
+        }
+        menu.work = 0;
+        return;
+    }
+    if !held {
+        return;
+    }
+    let tool = tools::best(world, Job::Cut);
+    let stroke = world.tuning.tools.stroke(tool, Job::Cut);
+    menu.work += 1;
+    let steps = stroke.steps.max(1);
+    if (menu.work - 1) % steps + 1 == stroke.strike {
+        events.push(Event::Worked {
+            good,
+            strokes: menu.work.div_ceil(steps),
+            tool,
+        });
+    }
+    if menu.work >= work_steps(world, good) {
+        menu.work = 0;
+        make(world, good);
+        events.push(Event::Made {
+            good,
+            pack: world.goods.len() as u32,
+        });
+    }
+}
+
+/// Takes what `good` takes from the stock, the first such pieces, and puts it
+/// in the pack.
+pub fn make(world: &mut World, good: Good) {
+    let species = good.species();
+    for &(half, count) in good.parts() {
+        let mut left = count;
+        world.stock.retain(|piece| {
+            let take = left > 0 && piece.species == species && piece.half_meters == half;
+            left -= u32::from(take);
+            !take
+        });
+    }
+    world.goods.push(good);
+}
+
+/// The pack by good: each good in it, in the Make tab's order, with how many.
+pub fn kinds(goods: &[Good]) -> Vec<(Good, u32)> {
+    (Good::ALL.into_iter())
+        .map(|good| (good, goods.iter().filter(|&&had| had == good).count() as u32))
+        .filter(|&(_, count)| count > 0)
+        .collect()
+}
+
+/// Sells one `good` from the pack at the general store, for its pay. Returns
+/// whether there was one.
+pub fn sell(world: &mut World, good: Good, events: &mut Vec<Event>) -> bool {
+    let Some(index) = world.goods.iter().rposition(|&had| had == good) else {
+        return false;
+    };
+    world.goods.remove(index);
+    let pay = good.recipe(&world.tuning.workshop).pay;
+    world.money = world.money.saturating_add(pay);
+    events.push(Event::GoodSold {
+        good,
+        pay,
+        money: world.money,
+    });
+    true
+}
+
+/// The lean-to's base in the world, where its sprite's origin goes.
+pub fn base(world: &World) -> Vec2 {
+    world.warehouse_base() + LEAN_TO_AT
+}
+
+/// The lean-to against the warehouse's west wall, once owned, drawn with the
+/// warehouse.
+pub fn draw(world: &World, d: &mut DrawList) {
+    if owned(world) {
+        d.sprite("workshop", base(world)).tag(LEAN_TO_TAG, 0);
+    }
+}
+
+/// The lean-to's shadow, drawn darker with the warehouse's.
+pub fn draw_shadow(world: &World, d: &mut DrawList) {
+    if owned(world) {
+        d.sprite("workshop", base(world) + warehouse::WAREHOUSE_SHADOW)
+            .blend(Blend::Darker)
+            .tag(LEAN_TO_SHADOW_TAG, 0);
+    }
+}
+
+/// The pack holds no more than it can, goods only once the workshop is owned,
+/// and work goes on only on the Make tab.
+pub fn check(world: &World) -> Result<(), String> {
+    if world.goods.len() as u32 > world.tuning.workshop.pack {
+        return Err(format!("{} goods in a pack of {}", world.goods.len(), world.tuning.workshop.pack));
+    }
+    if !world.goods.is_empty() && !owned(world) {
+        return Err("goods in the pack without the workshop".to_string());
+    }
+    if let Some(menu) = world.menu
+        && menu.work > 0
+    {
+        let Some(good) = picked(world) else {
+            return Err(format!("work under way on the {:?} tab", menu.tab));
+        };
+        if menu.work >= work_steps(world, good) {
+            return Err(format!("work at {} of the {:?}'s {}", menu.work, good, work_steps(world, good)));
+        }
+    }
+    Ok(())
+}

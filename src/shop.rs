@@ -3,7 +3,8 @@
 //! which adds to the stock's capacity, and saplings, by the bundle, as often as
 //! there is money (D31); in town, the farm sells the cow and its sled, the
 //! hardware store the bow saw and the chainsaw (D34), and the garage the small
-//! truck (D39), and the hardware store the stump grinder too (D49). All but
+//! truck (D39), and the hardware store the stump grinder too (D49). The
+//! warehouse sells the workshop too (D53), a lean-to that makes goods. All but
 //! saplings are bought once. A purchase without the money
 //! is refused. The chainsaw is on sale only once the bow saw is owned: till
 //! then its seller does not list it. The cow and the truck, bought, wait at the
@@ -33,14 +34,17 @@ pub enum Item {
     Bridge,
     /// The stump grinder (D49), which grinds a stump away.
     Grinder,
+    /// The workshop (D53), a lean-to on the warehouse that makes goods.
+    Workshop,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 7] = [
+    pub const ALL: [Item; 8] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
+        Item::Workshop,
         Item::BowSaw,
         Item::Truck,
         Item::Chainsaw,
@@ -58,6 +62,7 @@ impl Item {
             Item::Truck => tuning.truck_price,
             Item::Bridge => tuning.bridge_price,
             Item::Grinder => tuning.grinder_price,
+            Item::Workshop => tuning.workshop_price,
         }
     }
 
@@ -72,6 +77,7 @@ impl Item {
             Item::Truck => "Small truck".to_string(),
             Item::Bridge => "Bridge repair".to_string(),
             Item::Grinder => "Stump grinder".to_string(),
+            Item::Workshop => "Workshop".to_string(),
         }
     }
 
@@ -93,13 +99,14 @@ impl Item {
             ),
             Item::Bridge => "Mends the broken bridge, so the road south crosses the river.".to_string(),
             Item::Grinder => "Grinds a stump away, leaving clean grass.".to_string(),
+            Item::Workshop => "Makes goods from short pieces in stock. Sell them in town.".to_string(),
         }
     }
 
     /// Who sells it (D46); none for the bridge, paid for at its sign (D47).
     pub fn store(self) -> Option<Store> {
         match self {
-            Item::Capacity | Item::Saplings => Some(Store::Warehouse),
+            Item::Capacity | Item::Saplings | Item::Workshop => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck => Some(Store::Garage),
@@ -133,6 +140,8 @@ pub struct ShopTuning {
     pub bridge_price: u32,
     /// The price of the stump grinder (D49).
     pub grinder_price: u32,
+    /// The price of the workshop (D53).
+    pub workshop_price: u32,
 }
 
 /// Whether `item` has been bought.

@@ -17,6 +17,9 @@ pub const LANTERN_TAG: &str = "lantern";
 pub const WINDOW_TAG: &str = "window";
 pub const LAMP_TAG: &str = "train_lamp";
 pub const SIGNAL_LAMP_TAG: &str = "signal_lamp";
+/// In town (D54): the square's lamps, and the windows of a home with someone in.
+pub const STREET_LAMP_TAG: &str = "street_lamp";
+pub const HOME_WINDOW_TAG: &str = "home_window";
 
 /// The middles of the warehouse's two windows, from the bottom-left of its
 /// sprite.
@@ -265,7 +268,8 @@ pub fn brightness(world: &World) -> f32 {
 
 /// The light layer over the world, after the smoke and before the hint bar: the
 /// ambient, then the lamps while they are lit: the lantern wherever the logger
-/// is, and the homestead's at home. Nothing by day, awake and not on the road.
+/// is, and the homestead's at home, or in town the square's lamps and the
+/// windows of the homes with someone in (D54). Nothing by day, awake and not on the road.
 pub fn draw_lights(world: &World, d: &mut DrawList) {
     let tuning = &world.tuning.clock;
     let bright = brightness(world);
@@ -283,6 +287,21 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         .dither()
         .tag(LANTERN_TAG, 0);
     if town::here(world) {
+        let map = &world.town.map;
+        for (index, lamp) in town::lamps(map).into_iter().enumerate() {
+            d.light(lamp, tuning.window_radius * 1.5, scale(tuning.window_color, bright))
+                .bands(3)
+                .dither()
+                .tag(STREET_LAMP_TAG, index as u32);
+        }
+        for home in (0..town::HOMES).filter(|&home| town::home_lit(world, home)) {
+            for (index, window) in town::HOME_WINDOWS.iter().enumerate() {
+                d.light(town::home_base(map, home) + *window, tuning.window_radius, scale(tuning.window_color, bright))
+                    .bands(3)
+                    .dither()
+                    .tag(HOME_WINDOW_TAG, (2 * home + index) as u32);
+            }
+        }
         return;
     }
     for (index, window) in WINDOWS.iter().enumerate() {
