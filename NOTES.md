@@ -10,6 +10,15 @@ v0.3, dated today, and commits nothing. -->
 # Next
 
 ## Gameplay
+
+## Interface
+
+## Fixes
+
+# v0.7 · 2026-12-03
+
+## Gameplay
+
 - Drive the truck out the west road into town: pick a shop or a home and it drives itself there and parks, and you get out to deliver or sell.
 - At someone's home, unload what they asked for straight off the truck's bed; the general store buys off the bed too.
 - The pack is gone: goods you make go on a shelf in the warehouse, twelve at most, and you carry them by hand, three birdhouses or fence posts, two stools, or one bench, chair or table at a time.
@@ -22,10 +31,6 @@ v0.3, dated today, and commits nothing. -->
 - A log grapple for the tractor, $1,500 at the garage: press Z at any log, even a whole trunk, to pick it up, then Z again to put it into stock at the door, onto the truck, or down where the outline shows.
 - A processor head for the tractor, $2,000 at the garage: press Z at a log, slide the mark, and hold Z to cut there in a quarter second.
 - On the barn's apron, Z now puts on the next attachment you own in turn: felling head, trailer, grapple, processor.
-
-## Interface
-
-## Fixes
 
 # v0.6 · 2026-12-03
 
