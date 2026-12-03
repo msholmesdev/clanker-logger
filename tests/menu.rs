@@ -7,7 +7,7 @@ mod common;
 use common::{A, B, DOWN, LEFT, RIGHT, UP, body_at, draw_list, held, press, priced, world_at};
 use engine::prelude::*;
 use logger::hud::HUD_TAG;
-use logger::menu::{COLUMNS, MENU_ID, Offer, PANEL, lines, offer, row_count};
+use logger::menu::{ABOUT_LINES, ABOUT_RULE_Y, COLUMNS, MENU_ID, Offer, PANEL, ROW_H, ROWS_Y, about, lines, offer, row_count, wrap};
 use logger::scenarios::STARTS;
 use logger::warehouse::in_zone;
 use logger::{Event, Item, Menu, Store, Tab, World};
@@ -227,6 +227,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
         [
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
+            "The stock holds 6 more pieces.".to_string(),
         ]
     );
     assert_eq!(lines(&world)[1], format!("{:<8}{:<13}{:<6}{}", "Orders", "Stock 4/18", "Shop", "Sleep"));
@@ -298,5 +299,52 @@ fn every_row_fits_the_panel_over_mashed_runs() {
                 assert!(line.len() <= COLUMNS, "{start}: `{line}` is {} glyphs", line.len());
             }
         }
+    }
+}
+
+#[test]
+fn the_shop_describes_the_item_picked_under_its_rows() {
+    let mut world = open();
+    // The orders and the stock have no description.
+    assert!(about(&world).is_empty());
+    press(&mut world, RIGHT);
+    assert!(about(&world).is_empty());
+    press(&mut world, RIGHT);
+    assert_eq!(about(&world), ["The stock holds 6 more pieces."]);
+    press(&mut world, DOWN);
+    assert_eq!(about(&world), ["Plant them on grass. Each grows", "into a pine in 4 mornings."]);
+    // Drawn at the panel's foot, under every row and inside the panel.
+    let texts = drawn(&world);
+    let foot: Vec<_> = texts.iter().filter(|(pos, _)| pos.y > ABOUT_RULE_Y).collect();
+    assert_eq!(foot.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>(), about(&world));
+    let last_row = ROWS_Y + ROW_H * (row_count(&world, Tab::Shop) - 1) as f32 + 8.0;
+    assert!(last_row < ABOUT_RULE_Y);
+    for (pos, text) in foot {
+        let glyphs = Rect::new(pos.x, pos.y, 8.0 * text.len() as f32, 8.0);
+        assert!(PANEL.contains_rect(glyphs), "`{text}` at {pos:?} leaves the panel");
+    }
+    // Shut, nothing is described.
+    press(&mut world, B);
+    assert!(about(&world).is_empty());
+}
+
+#[test]
+fn every_item_is_described_in_the_lines_the_panel_has() {
+    let tuning = priced("clearing");
+    for item in Item::ALL.into_iter().chain([Item::Bridge]) {
+        let lines = wrap(&item.about(&tuning), COLUMNS);
+        assert!(!lines.is_empty(), "{item:?} has no description");
+        assert!(lines.len() <= ABOUT_LINES, "{item:?}: {lines:?}");
+        assert!(lines.iter().all(|line| line.len() <= COLUMNS), "{item:?}: {lines:?}");
+    }
+}
+
+#[test]
+fn every_shop_tab_fits_its_rows_over_the_description() {
+    // The most rows any store's shop lists, with everything on sale, stay above the rule.
+    for store in [Store::Warehouse, Store::Farm, Store::Hardware, Store::Garage] {
+        let rows = Item::ALL.iter().filter(|item| item.store() == Some(store)).count();
+        let bottom = ROWS_Y + ROW_H * (rows - 1) as f32 + 8.0;
+        assert!(bottom < ABOUT_RULE_Y, "{store:?}'s {rows} rows reach {bottom}");
     }
 }

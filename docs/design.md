@@ -38,7 +38,7 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 - **Orders.** Each names a species, a length, a count and the pay, such as "12 oak, 3 m, $240". Filling one takes the wood from stock. **Decided** (D16). The board holds 3. An order is filled all at once, when the stock holds its whole count of pieces of exactly its length, and pays in full; short, it is refused. A filled order is replaced at once by a new one, of a length no other order on the board asks for. **Decided** (D26). Pine orders ask for 2 to 4 pieces of 2 to 4 m and pay $10 a meter. *Chosen for M5*. Maple orders pay $20 a meter; the board asks for pine until a maple piece first reaches stock, and from then on a new order is maple one time in three. **Decided** (D47)
 - **Leftovers.** Any piece in stock, offcuts included, sells as scrap from the menu, one at a time, at a low rate: $2 a meter of pine, a fifth of an order's, and $4 of maple. **Decided** (D26, D47)
 - **Money** is whole dollars, from orders and scrap, spent at the shop. **Decided** (D26)
-- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*. *Proposed* (D45): equipment bought once moves to the town's shopfronts, and the warehouse keeps saplings and its own upgrades.
+- **Shop.** Equipment, repairs to the world (the bridge), buildings (cabins, the station). *Decided*. Its first items are the cow and its sled, $500, and the bigger warehouse, $150; each is bought once, and a purchase without the money is refused. **Decided** (D26); the prices are *Chosen for M5*. *Proposed* (D45): equipment bought once moves to the town's shopfronts, and the warehouse keeps saplings and its own upgrades. Each item says what it does in a line or two at the menu's foot, for the row picked. **Decided** (D48)
 - Orders never fail. The unfilled order that has waited longest rotates off in the bookkeeping of a morning you sleep to, and a new one takes its row. **Decided** (D29)
 
 ## Wood
@@ -54,13 +54,13 @@ A cozy, top-down 2D logging game. You start with an axe and a patch of woods bes
 
 - A tree takes a number of chops; the tool sets how many and how fast. With the axe a pine takes 6, each press of `a` one swing of about 0.4 s, and holding `a` keeps swinging. **Decided** (D18)
 - While you face a tree in reach, a ghost shows where the trunk will land: the grid cells it will cover in the direction you face. If any of them holds a standing tree, a building, water, another felled trunk or the rail line, or is off the map or under the logger, the cow or its sled, that direction is blocked: the ghost turns red and the last chop is refused, so you pick another side. The chops before it still land. A tree never hangs up, rolls or lands somewhere you did not choose. **Decided** (D17)
-- The trunk lies on the grid, one cell wide, its butt at the stump, and a stump stays in the tree's cell. A stump is decoration only and has no collision. **Decided** (D8)
+- The trunk lies on the grid, one cell wide, its butt at the stump, and a stump stays in the tree's cell. A stump is decoration only and has no collision. **Decided** (D8). It goes only when a sapling is planted in its tree cell or the stump grinder grinds it away (D49).
 
 ## Hauling
 
 - **By hand.** **Decided** as the start: you cut the trunk smaller so you can carry it. **Decided** (D23): one piece at a time, on the shoulder, up to a weight limit; a piece weighs its length times its species' weight a meter, so a pine piece of up to 4 m lifts, and heavier species carry shorter. Over half the limit (a pine piece over 2 m) you walk at half speed, 30 px/s, the one slower speed that keeps the even beat (D21).
 - At a piece, a tap of `a` opens cut mode and holding `a` (0.3 s) lifts it, so every piece can still be cut. Too heavy, the lift is refused. Carrying, `a` in the drop zone delivers and `b` puts the piece down on the ground in front of you, the way you face, where a ghost shows it will lie; red, it is blocked as a fall is, and refused. With your hands full you do not chop or cut. **Decided** (D23)
-- **Cow and sled.** **Decided**: the cow pulls a full log. **Decided** (D27): you lead it. Bought, it stands in the yard; `a` at it takes its lead, and it follows the exact trail you walked, the sled behind it, colliding with nothing, so it goes through the dense woods and you walk through it. `b`, with empty hands and an empty sled, lets go, and it stands where it is. Leading it you still chop, cut and carry.
+- **Cow and sled.** **Decided**: the cow pulls a full log. **Decided** (D27): you lead it. Bought, it stands in the yard; `a` at it takes its lead, and it follows the exact trail you walked, the sled behind it, colliding with nothing, so it goes through the dense woods and you walk through it. `b`, with empty hands and an empty sled, lets go, and it stands where it is, on pieces too: facing a cow you could lead, `a` takes its lead before any piece at hand, so one let go on logs is never stuck there (a fix, 2026-12-02). Leading it you still chop, cut and carry.
 - **The sled** takes what you cannot lift, one log at a time: leading the cow, holding `a` at a piece over your limit puts it on the sled, a whole trunk too. With an empty sled you walk at full speed; with a log on it, at half speed, as with a heavy piece in your arms. `b` puts the log down in front of you, where the ghost shows, anywhere, the yard included, to be bucked there, and `a` in the drop zone puts it into stock whole. **Decided** (D27). The cow keeps 16 px of trail behind you and the sled 14 behind it. *Chosen for M6*
 - The cow wades the ford behind the logger, a log on the sled or not. **Decided** (D47). *Proposed* (D12): it needs no feeding.
 - **Small truck.** **Decided**. **Decided** (D39): it carries bucked pieces only, several at a time, loaded by hand as you carry them; whole logs stay the cow's. Something that lifts logs onto it may come late in the game. It goes anywhere open at one speed (D43: the designer took the slowdown on grass out until something needs it), never only on roads, and it cannot take the ford. It must never get stuck among trees; how is *Open* (question 9). *Built for the designer to judge* (D41): its box is long the way it faces and turns only where it fits, so it can always go back the way it came; 120 px/s on any ground, and a diagonal drives it on both axes at once (D43); a bed of 6; $800.
@@ -91,7 +91,7 @@ First guess at the order:
 7. Tractor.
 8. Rail station: the far ridge ships home.
 
-Side purchases: warehouse capacity, saplings, cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*
+Side purchases: warehouse capacity, saplings, cabins, headlights, roads, and a stump grinder for a tidy clearing, cosmetic only. *Proposed*. The stump grinder: **Decided** (D49), $1,000 at the hardware store, a money sink for tidiness; facing a stump, `a` grinds it away in about 2 s, held, leaving grass.
 
 Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe keeps felling while the bow saw is the best saw. **Decided** (D34)
 
@@ -137,7 +137,8 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 **Decided** (D31), settling D9 for M9:
 
 - Buy saplings at the warehouse's shop, 5 to a bundle, and plant them on the hidden tree grid, one tree a cell, in the cell ahead of the logger. Each is moved a few pixels and stretched by a hash of its cell, as the map's pines are, so a planting reads as a forest, not rows.
-- Only grass takes a sapling. A taken or too-close cell is refused when you try, shown by a red ghost outline. A stump does not take its cell: planting clears it. Nothing is punished later.
+- Only grass takes a sapling. A taken cell is refused when you try, shown by a red ghost outline. A sapling may stand right beside a tree or another sapling, in the next tree cell, as the map's own pines stand (D49). A stump does not take its cell: planting clears it. Nothing is punished later.
+- A sapling planted badly comes out with the felling tool: facing it, two chops, each started with a fresh press of `a`, or one press held. It leaves grass, no stump and no wood, and the sapling is not given back. **Decided** (D49)
 - A sapling grows a stage every morning, slept or not: a sprout, a seedling, a sapling, a young pine, and on the 4th morning a full pine to fell. A sapling is solid from the day it is planted.
 
 ## Day and night
@@ -158,7 +159,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 
 **Decided** (D36): deer, rabbits, foxes and small birds wander the grass on their own, to make the woods feel alive. They are flavor, not a task: they never block anything, and no save keeps them. On the wider map there are as many to a screen as the homestead had, some 200 in all. *Chosen for M11a* (D42)
 
-- They graze, wander a little, and graze again, on grass only, never the yard, the road, the pond or the rail line.
+- They graze, wander a little, and graze again, on grass only, never the yard, the road, the pond or the rail line, and walk round the trees, never into them.
 - They are shy: the logger coming near, a blow of a tool or a tree's crash nearby, or a passing train startles them, and they bolt away and calm down; a bird flies off in an arc and lands further on.
 - Fewer at night: deer lie down, and birds leave at dusk and come back after dawn.
 - Heard from where they are (D37, D38), quieter the farther and to their side: a bird's alarm as it takes off, robins singing now and then by day, a fox's bark at dusk and at night, and an owl far off at night. Deer and rabbits are silent.

@@ -31,6 +31,7 @@ pub mod cow;
 pub mod draw;
 pub mod event;
 pub mod felling;
+pub mod grinding;
 pub mod haul;
 pub mod hud;
 pub mod menu;
@@ -445,6 +446,7 @@ impl Game for World {
         trees::check(&self.trees, &self.map)?;
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
+        grinding::check(self)?;
         wood::check(&self.trunks, &self.map)?;
         tools::check(&self.tuning.tools)?;
         felling::check(self)?;

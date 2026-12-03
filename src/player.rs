@@ -107,7 +107,7 @@ impl Facing {
     }
 }
 
-/// What a swing of the axe is at.
+/// What a stroke of a tool is at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Aim {
@@ -115,6 +115,10 @@ pub enum Aim {
     Tree(u32),
     /// The cut mark on a trunk lying down: bucking.
     Mark,
+    /// A sapling, by its id: chopped out (D49).
+    Sapling(u32),
+    /// A stump, by its id: ground away with the grinder (D49).
+    Stump(u32),
 }
 
 /// A stroke of a tool under way (D34): the tool, what it is at, the steps since

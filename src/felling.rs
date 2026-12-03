@@ -8,6 +8,12 @@
 //! standing tree, a building, water), the rail line, another trunk, the logger,
 //! the cow and its sled, or the truck.
 //! Then the last chop is refused; the chops before it still land.
+//!
+//! The stroke under way goes on here whatever it is at: a tree, a sapling
+//! chopped out with the felling tool, or a stump ground away with the grinder
+//! (D49). A sapling or a stump is started on a fresh press of `a`, and a held
+//! `a` keeps on at the same one, so a press that planted it, or held past
+//! one cleared, never goes on to the next.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -36,6 +42,10 @@ pub struct FellingTuning {
     pub chops: u32,
     /// Steps a tree shakes after a chop.
     pub shake_steps: u32,
+    /// Chops that clear a sapling (D49).
+    pub sapling_chops: u32,
+    /// Bites of the stump grinder that clear a stump (D49).
+    pub stump_bites: u32,
 }
 
 /// What stops a tree falling one way.
@@ -142,6 +152,14 @@ pub fn reach(player: &Player) -> Rect {
 /// of the logger, the one nearest the middle of their feet across the way they
 /// face, ties to the first in reading order.
 pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
+    let cell = nearest_in_reach(player, map, |kind| kind == TRUNK_KIND)?;
+    trees.iter().position(|tree| tree.trunk == cell)
+}
+
+/// Of the cells in reach in front of the logger whose kind `wanted` takes, the
+/// one nearest the middle of their feet across the way they face, ties to the
+/// first in reading order.
+pub fn nearest_in_reach(player: &Player, map: &Map, wanted: impl Fn(&str) -> bool) -> Option<Cell> {
     let feet = player.body.center();
     let across = |cell: Cell| {
         let center = map.cell_rect(cell).center();
@@ -153,12 +171,38 @@ pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
     };
     let mut best: Option<(f32, Cell)> = None;
     for (cell, kind) in map.cells_in(reach(player)) {
-        if kind == TRUNK_KIND && best.is_none_or(|(off, _)| across(cell) < off) {
+        if wanted(kind) && best.is_none_or(|(off, _)| across(cell) < off) {
             best = Some((across(cell), cell));
         }
     }
-    let (_, cell) = best?;
-    trees.iter().position(|tree| tree.trunk == cell)
+    best.map(|(_, cell)| cell)
+}
+
+/// Whether `a` is free for a sapling, a stump or planting (D31, D49): empty
+/// hands, on foot, no menu, cut mode or press under way, and nothing else at
+/// hand that takes `a` first: a tree, a piece, the cow, the truck, the bridge's
+/// sign or the warehouse's menu.
+pub fn hands_free(world: &World) -> bool {
+    world.menu.is_none()
+        && world.carry.is_none()
+        && world.cut.is_none()
+        && world.press.is_none()
+        && target(&world.player, &world.map, &world.trees).is_none()
+        && crate::haul::piece_at_hand(world).is_none()
+        && !crate::truck::driving(world)
+        && !crate::truck::can_board(world)
+        && crate::cow::offer(world).is_none()
+        && crate::river::offer(world).is_none()
+        && !crate::menu::can_open(world)
+}
+
+/// The job a stroke at `aim` does.
+pub fn job(aim: Aim) -> Job {
+    match aim {
+        Aim::Mark => Job::Cut,
+        Aim::Stump(_) => Job::Grind,
+        Aim::Tree(_) | Aim::Sapling(_) => Job::Fell,
+    }
 }
 
 /// Where `tree` would fall `toward` in `world`: its `preview`, which the cow
@@ -181,20 +225,25 @@ pub fn ghost(world: &World) -> Option<Preview> {
     Some(fall(world, &world.trees[index], world.player.facing))
 }
 
-/// One step of felling: the stroke under way goes on, its chop lands on its
+/// One step of felling: the stroke under way goes on, its bite lands on its
 /// strike step, and a held `a` facing a tree starts the next, with the best
-/// tool owned for felling. Returns whether the logger is chopping, and so
-/// stands still, this step.
+/// tool owned for felling; facing a sapling or a stump, a fresh press starts
+/// one and a held `a` keeps on at it (D49). Returns whether the logger is at
+/// work with a tool, and so stands still, this step.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let tuning = world.tuning.felling.clone();
+    let mut last = None;
     if let Some(chop) = world.player.chop.as_mut() {
-        let stroke = world.tuning.tools.stroke(chop.tool, Job::Fell);
-        let tool = chop.tool;
+        let stroke = world.tuning.tools.stroke(chop.tool, job(chop.at));
+        let (tool, at) = (chop.tool, chop.at);
         chop.step += 1;
         if chop.step == stroke.strike {
             chop.struck = true;
-            if let Aim::Tree(tree) = chop.at {
-                strike(world, tree, tool, &tuning, events);
+            match at {
+                Aim::Tree(tree) => strike(world, tree, tool, &tuning, events),
+                Aim::Sapling(id) => crate::planting::chop(world, id, tool, events),
+                Aim::Stump(id) => crate::grinding::bite(world, id, events),
+                Aim::Mark => {}
             }
         }
         let chop = world.player.chop.as_mut().expect("the stroke goes on");
@@ -202,12 +251,26 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
             return true;
         }
         world.player.chop = None;
+        last = Some(at);
     }
     if !input.a {
         return false;
     }
     let Some(index) = target(&world.player, &world.map, &world.trees) else {
-        return false;
+        let fresh = input.newly_pressed(&world.prev_input).a;
+        let aim = (crate::planting::chop_target(world).map(Aim::Sapling))
+            .or_else(|| crate::grinding::target(world).map(Aim::Stump))
+            .filter(|&aim| fresh || last == Some(aim));
+        let Some(aim) = aim else { return false };
+        world.player.chop = Some(Chop {
+            tool: tools::best(world, job(aim)),
+            at: aim,
+            step: 0,
+            struck: false,
+        });
+        world.player.walk = 0;
+        world.player.idle = 0;
+        return true;
     };
     let tree = &world.trees[index];
     if tree.chops + 1 >= tuning.chops && fall(world, tree, world.player.facing).blocked.is_some() {
@@ -307,7 +370,10 @@ pub fn draw_debug(player: &Player, d: &mut DrawList) {
 /// tree is at a standing tree.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(chop) = world.player.chop else { return Ok(()) };
-    let job = if chop.at == Aim::Mark { Job::Cut } else { Job::Fell };
+    let job = job(chop.at);
+    if (job == Job::Grind) != (chop.tool == Tool::Grinder) {
+        return Err(format!("a stroke of the {:?} at {:?}", chop.tool, chop.at));
+    }
     let steps = world.tuning.tools.stroke(chop.tool, job).steps;
     if chop.step > steps {
         return Err(format!(

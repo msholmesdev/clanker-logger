@@ -22,6 +22,14 @@ pub enum Event {
         toward: Facing,
         meters: f32,
     },
+    /// `tool` chopped sapling `sapling`, which has now taken `chops` (D49).
+    SaplingChopped { sapling: u32, chops: u32, tool: Tool },
+    /// Sapling `sapling` was chopped out of `cell`, grass again (D49).
+    SaplingCleared { sapling: u32, cell: Cell },
+    /// The stump grinder bit stump `stump`, `bites` times now (D49).
+    StumpGround { stump: u32, bites: u32 },
+    /// Stump `stump` was ground away from `cell` (D49).
+    StumpCleared { stump: u32, cell: Cell },
     /// `tool` bit at the cut mark on trunk `trunk`, `bites` times now.
     CutStruck { trunk: u32, bites: u32, tool: Tool },
     /// Trunk `trunk` was cut in two: `into` the butt side, which keeps its id,

@@ -92,6 +92,40 @@ decay = 0.02
 seconds = 0.2
 level = 0.6
 
+# A bite of the stump grinder (D49): a lower motor than the chainsaw's, under
+# a spray of chips, as long as its stroke.
+[grind]
+energy = -30
+vary = 1.0
+
+[[grind.layer]]
+kind = "modes"
+hz = 110
+modes = [[1.0, 0.3, 0.3], [2.0, 0.55, 0.3], [3.0, 0.6, 0.3], [4.0, 0.5, 0.3], [5.0, 0.4, 0.3], [6.0, 0.3, 0.3], [8.0, 0.2, 0.3]]
+attack = 0.02
+hold = 0.4
+release = 0.06
+seconds = 0.48
+
+[[grind.layer]]
+kind = "grains"
+over = 0.44
+hz = [900, 3200]
+pace = [90, 140]
+decay = 0.004
+each = [0.3, 1.0]
+
+[[grind.layer]]
+kind = "noise"
+filter = "band"
+hz = 1500
+q = 0.7
+attack = 0.03
+hold = 0.38
+decay = 0.05
+seconds = 0.48
+level = 0.5
+
 # A tree comes down. The sfxr sound held -16.7 dB as one burst of noise; this
 # one's blows cannot hold that under full scale.
 [fell]

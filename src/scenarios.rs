@@ -10,13 +10,14 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 37] = [
+pub const STARTS: [&str; 38] = [
     "clearing",
     "by_tree",
     "behind_tree",
     "ready_to_fell",
     "fell_blocked",
     "tree_felled",
+    "grinder",
     "by_trunk",
     "cutting",
     "pieces",
@@ -104,6 +105,13 @@ pub fn build(world: &mut World, name: &str) {
             let index = felling::target(&world.player, &world.map, &world.trees)
                 .expect("the tree is in reach");
             felling::fell(world, index, Facing::Up, &mut Vec::new());
+        }
+        // `tree_felled` with its trunk taken away, the stump bare in reach,
+        // and the stump grinder bought (D49).
+        "grinder" => {
+            build(world, "tree_felled");
+            world.trunks.clear();
+            world.bought.push(crate::Item::Grinder);
         }
         // Beside an 11 m trunk just felled east, just below its butt, facing up
         // at it, cut mode shut.
@@ -290,7 +298,7 @@ pub fn build(world: &mut World, name: &str) {
             world.player = plant_spot(world, Facing::Down).expect("grass in the clearing");
             let feet = world.player.feet();
             for (kind, offset) in WILDLIFE {
-                let at = animals::ground_near(&world.map, feet + offset).expect("grass for an animal");
+                let at = animals::room_near(&world.map, kind, feet + offset).expect("grass for an animal");
                 let id = animals::add(world, kind, at);
                 if let Some(animal) = world.wildlife.animals.iter_mut().find(|a| a.id == id) {
                     animal.doing = animals::Doing::Idle { left: 3600 };

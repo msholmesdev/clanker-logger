@@ -14,6 +14,8 @@ idle_frame_steps = 40   # steps each frame of the idle breath shows
 [felling]
 chops = 6               # chops that fell a pine, a stroke of the tool each (D18, D34)
 shake_steps = 8         # steps a tree shakes after a chop
+sapling_chops = 2       # chops that clear a sapling, the first on a fresh press of `a` (D49)
+stump_bites = 4         # bites of the stump grinder that clear a stump: 2 s (D49)
 
 [bucking]
 bites = 3               # strokes of the tool at the mark that cut a trunk (D22, D34)
@@ -27,6 +29,7 @@ axe = { steps = 24, strike = 14 }           # a swing of the axe: a pine in 6, 2
 saw = { steps = 12, strike = 8 }            # the bow saw at the mark: a cut in 0.6 s, half the axe's
 chainsaw_fell = { steps = 10, strike = 6 }  # the chainsaw into a tree: a pine in 1 s
 chainsaw_cut = { steps = 6, strike = 4 }    # the chainsaw at the mark: a cut in 0.3 s
+grinder = { steps = 30, strike = 15 }       # a bite of the stump grinder: a stump in 4, 2 s (D49)
 
 [haul]
 pine_kg_per_m = 20      # what a meter of pine weighs
@@ -59,6 +62,7 @@ bow_saw_price = 300     # the bow saw, which cuts at the mark in half the axe's 
 chainsaw_price = 1200   # the chainsaw, on sale once the bow saw is owned: fells and cuts fastest
 truck_price = 0       # the small truck (D39): between the bow saw and the chainsaw (D14)
 bridge_price = 2000   # the bridge's repair (D47), paid at its sign: after the chainsaw
+grinder_price = 1000    # the stump grinder (D49), at the hardware store: tidiness, a money sink
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)

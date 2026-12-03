@@ -9,16 +9,18 @@
 //! standing pine of `trees`, its cell `trunk`, keeping its id and look.
 //!
 //! Only grass takes a sapling. A cell is refused when its tree cell already holds
-//! a tree or sapling, when one of the 8 cells round it holds a standing trunk or
-//! sapling, when a felled trunk lies on it, or when the cow, its sled or its trail
-//! is on it. A stump does not take its tree cell: planting clears it.
+//! a tree or sapling, when a felled trunk lies on it, or when the cow, its sled,
+//! its trail or the truck is on it. A sapling may stand right beside a trunk or
+//! another sapling, in the next tree cell, as the map's pines do (D49). A stump
+//! does not take its tree cell: planting clears it.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::felling::{BLOCKED_COLOR, CLEAR_COLOR};
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
-use crate::{Event, Look, Player, Species, Tree, World, cow, felling, haul, menu};
+use crate::tools::Tool;
+use crate::{Event, Look, Player, Species, Tree, World, cow, felling, grinding};
 
 /// The kind of the map cell under a sapling.
 pub const SAPLING_KIND: &str = "sapling";
@@ -47,6 +49,9 @@ pub struct Sapling {
     pub look: Look,
     /// Mornings it has grown since it was planted, from 0.
     pub stage: u32,
+    /// The chops it has taken (D49).
+    #[serde(default)]
+    pub chops: u32,
 }
 
 /// Why a cell takes no sapling.
@@ -57,8 +62,6 @@ pub enum Refusal {
     Ground,
     /// Its tree cell holds tree or sapling `id`.
     Taken { id: u32 },
-    /// The trunk of tree or sapling `id` is in a cell next to it.
-    TooClose { id: u32 },
     /// Felled trunk or piece `trunk` lies on it.
     Trunk { trunk: u32 },
     /// The cow, its sled or its trail is on it.
@@ -95,14 +98,8 @@ pub fn ahead(player: &Player, map: &Map) -> Option<Cell> {
     map.cell_at(front + vec2((dx * w as i32) as f32, (dy * h as i32) as f32))
 }
 
-/// The id of the standing tree or sapling whose trunk is in `cell`.
-fn rooted_in(world: &World, cell: Cell) -> Option<u32> {
-    (world.trees.iter().find(|tree| tree.trunk == cell).map(|tree| tree.id))
-        .or_else(|| world.planted.iter().find(|young| young.cell == cell).map(|young| young.id))
-}
-
 /// Why `cell` takes no sapling, if it does not: the first of its tree cell
-/// taken, its ground, a trunk too close, wood lying on it, and the cow.
+/// taken, its ground, wood lying on it, the cow and the truck.
 pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     let map = &world.map;
     let grid = trees::tree_cell(cell);
@@ -113,16 +110,6 @@ pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     }
     if map.kind(cell) != Some(GROUND_KIND) {
         return Some(Refusal::Ground);
-    }
-    for row in cell.row.saturating_sub(1)..=cell.row + 1 {
-        for col in cell.col.saturating_sub(1)..=cell.col + 1 {
-            let near = Cell::new(col, row);
-            if matches!(map.kind(near), Some(TRUNK_KIND | SAPLING_KIND))
-                && let Some(id) = rooted_in(world, near)
-            {
-                return Some(Refusal::TooClose { id });
-            }
-        }
     }
     if let Some(trunk) = (world.trunks.iter()).find(|trunk| trunk.cells(map).contains(&cell)) {
         return Some(Refusal::Trunk { trunk: trunk.id });
@@ -141,17 +128,40 @@ pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
 /// a piece, the cow or the menu.
 pub fn offered(world: &World) -> bool {
     world.saplings > 0
-        && world.menu.is_none()
-        && world.carry.is_none()
-        && world.cut.is_none()
-        && world.press.is_none()
         && world.player.chop.is_none()
-        && felling::target(&world.player, &world.map, &world.trees).is_none()
-        && haul::piece_at_hand(world).is_none()
-        && !crate::truck::driving(world)
-        && !crate::truck::can_board(world)
-        && cow::offer(world).is_none()
-        && !menu::can_open(world)
+        && felling::hands_free(world)
+        && chop_target(world).is_none()
+        && grinding::target(world).is_none()
+}
+
+/// The id of the sapling `a` would chop out (D49): one in reach in front of
+/// the logger, with nothing else at hand that takes the press first.
+pub fn chop_target(world: &World) -> Option<u32> {
+    if !felling::hands_free(world) {
+        return None;
+    }
+    let cell = felling::nearest_in_reach(&world.player, &world.map, |kind| kind == SAPLING_KIND)?;
+    world.planted.iter().find(|young| young.cell == cell).map(|young| young.id)
+}
+
+/// `tool` chops sapling `id` (D49); on its last chop it is gone and its cell
+/// is grass again, with no stump and no wood.
+pub fn chop(world: &mut World, id: u32, tool: Tool, events: &mut Vec<Event>) {
+    let Some(index) = world.planted.iter().position(|young| young.id == id) else {
+        return;
+    };
+    let young = &mut world.planted[index];
+    young.chops += 1;
+    events.push(Event::SaplingChopped {
+        sapling: id,
+        chops: young.chops,
+        tool,
+    });
+    if young.chops >= world.tuning.felling.sapling_chops.max(1) {
+        let young = world.planted.remove(index);
+        world.map.set(young.cell, GROUND_KIND);
+        events.push(Event::SaplingCleared { sapling: id, cell: young.cell });
+    }
 }
 
 /// The cell ahead and whether it takes a sapling, when planting is offered.
@@ -197,6 +207,7 @@ pub fn plant(world: &mut World, cell: Cell, events: &mut Vec<Event>) {
         cell,
         look: Look::of(cell),
         stage: 0,
+        chops: 0,
     });
     events.push(Event::Planted {
         sapling: id,
@@ -309,6 +320,9 @@ pub fn check(world: &World) -> Result<(), String> {
                 young.cell,
                 world.map.kind(young.cell)
             ));
+        }
+        if young.chops >= world.tuning.felling.sapling_chops.max(1) {
+            return Err(format!("sapling {} has taken {} chops and still stands", young.id, young.chops));
         }
         if young.stage >= mornings {
             return Err(format!("sapling {} is at stage {}, past its {mornings} mornings", young.id, young.stage));

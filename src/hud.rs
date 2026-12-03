@@ -198,12 +198,17 @@ fn keys(world: &World) -> Vec<Hint> {
     if menu::can_open(world) {
         hints.push(key("Z", "warehouse"));
     }
+    if planting::chop_target(world).is_some() {
+        hints.push(key("Z", "chop sapling"));
+    }
+    if crate::grinding::target(world).is_some() {
+        hints.push(key("Z", "grind stump"));
+    }
     if let Some(spot) = planting::spot(world) {
         hints.push(match spot.refused {
             None => key("Z", &format!("plant {}", world.saplings)),
             Some(Refusal::Ground) => note("plant on grass"),
             Some(Refusal::Taken { .. }) => note("cell taken"),
-            Some(Refusal::TooClose { .. }) => note("too close to plant"),
             Some(Refusal::Trunk { .. }) => note("wood in the way"),
             Some(Refusal::Cow) => note("cow in the way"),
             Some(Refusal::Truck) => note("truck in the way"),

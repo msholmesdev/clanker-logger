@@ -131,8 +131,11 @@ fn nearest_mark(map: &Map, trunk: &Trunk, at: Vec2) -> u32 {
 /// The trunk at hand, under the logger's feet or in reach in front of them, that
 /// can be cut, and the mark cut mode would open at on it: the place a cut may
 /// go nearest the middle of their feet. Of two, the one whose mark is nearer,
-/// ties to the first.
+/// ties to the first. None while they face a cow they could lead (`cow::faced`).
 pub fn at_hand(world: &World) -> Option<(usize, u32)> {
+    if crate::cow::faced(world) {
+        return None;
+    }
     let body = world.player.body.rect();
     let near = felling::reach(&world.player);
     let feet = body.center();

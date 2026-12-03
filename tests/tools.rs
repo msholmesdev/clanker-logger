@@ -72,18 +72,20 @@ fn the_hardware_store_sells_the_bow_saw_and_then_the_chainsaw() {
     press(&mut world, A);
     assert_eq!(world.menu.map(|m| (m.store, m.tab)), Some((Store::Hardware, Tab::Shop)));
     // The chainsaw is not on sale, and asked for it is refused, nothing taken.
-    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw]);
+    // The stump grinder is, under the bow saw (D49).
+    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
     let before = world.clone();
     assert!(!buy(&mut world, Item::Chainsaw, &mut Vec::new()));
     assert_eq!(world, before);
-    // The bow saw is the one row; buy it.
+    // The bow saw is the first row; buy it.
     assert_eq!(lines(&world)[2], format!("{:<2}{:<22}{}", ">", "Bow saw", "$300"));
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::BowSaw, price: 300, money: 1200 }]);
-    // Now the chainsaw is on sale, below it; buy it with the rest.
-    assert_eq!(row_count(&world, Tab::Shop), 2);
+    // Now the chainsaw is on sale, below it and above the grinder; buy it with
+    // the rest.
+    assert_eq!(row_count(&world, Tab::Shop), 3);
     press(&mut world, DOWN);
-    assert_eq!(lines(&world).last().map(String::as_str), Some(&*format!("{:<2}{:<22}{}", ">", "Chainsaw", "$1200")));
+    assert_eq!(lines(&world)[3], format!("{:<2}{:<22}{}", ">", "Chainsaw", "$1200"));
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::Chainsaw, price: 1200, money: 0 }]);
     assert_eq!(world.bought, [Item::BowSaw, Item::Chainsaw]);

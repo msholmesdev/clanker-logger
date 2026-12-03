@@ -1,6 +1,6 @@
 //! Planting (D9, D31): saplings bought by the bundle, planted in the cell ahead
-//! of the logger, refused where a cell is not grass, taken, too close, under
-//! wood or the cow; a stump cleared by planting; a stage every morning, slept or
+//! of the logger, refused where a cell is not grass, taken, under wood or
+//! the cow, and taken beside a tree as the map's pines stand; a stump cleared by planting; a stage every morning, slept or
 //! not, and a pine to fell on the 4th.
 
 mod common;
@@ -146,7 +146,7 @@ fn only_grass_takes_a_sapling() {
 }
 
 #[test]
-fn a_tree_cell_is_taken_by_its_tree_and_a_cell_next_to_a_trunk_is_too_close() {
+fn a_tree_cell_is_taken_by_its_tree_and_the_cells_beside_it_take_a_sapling() {
     let mut world = world_at("planting");
     for tree in &world.trees {
         // Every grass cell of a tree's cell is taken by it.
@@ -157,26 +157,32 @@ fn a_tree_cell_is_taken_by_its_tree_and_a_cell_next_to_a_trunk_is_too_close() {
             }
         }
     }
-    // Next to the sapling just planted, in a tree cell of no tree, is too close.
+    // Right beside the sapling just planted, in a tree cell of no tree, takes
+    // one, as the map's pines stand beside each other (D49).
     let cell = ahead(&world.player, &world.map).expect("a cell ahead");
     press(&mut world, A);
-    let id = world.planted[0].id;
-    let mut close = 0;
+    let mut beside = 0;
     for near in round(&world, cell) {
         let grid = tree_cell(near);
         let free = grid != tree_cell(cell) && !world.trees.iter().any(|tree| tree.grid_cell() == grid);
         if free && world.map.kind(near) == Some("grass") {
-            let why = refusal(&world, near);
-            assert!(
-                matches!(why, Some(Refusal::TooClose { .. })),
-                "{near} next to the sapling is {why:?}"
-            );
-            if why == Some(Refusal::TooClose { id }) {
-                close += 1;
-            }
+            assert_eq!(refusal(&world, near), None, "{near} beside the sapling");
+            beside += 1;
         }
     }
-    assert!(close > 0, "no cell was too close to the sapling");
+    assert!(beside > 0, "no free cell beside the sapling");
+}
+
+#[test]
+fn the_maps_pines_stand_beside_each_other_as_planting_allows() {
+    // The rule planting keeps is the one the map was laid out by: one tree to a
+    // tree cell, and none kept apart from the next.
+    let world = world_at("clearing");
+    let trunks: Vec<Cell> = world.trees.iter().map(|tree| tree.trunk).collect();
+    let beside = (world.trees.iter())
+        .filter(|tree| round(&world, tree.trunk).iter().any(|near| trunks.contains(near)))
+        .count();
+    assert!(beside > 0, "no two of the map's trees stand side by side");
 }
 
 #[test]
@@ -315,4 +321,59 @@ fn a_bundle_bought_planted_and_grown_is_a_pine_to_fell() {
         events.iter().any(|event| matches!(event, Event::TreeFelled { tree, toward: Facing::Up, .. } if *tree == sapling)),
         "the pine was not felled: {events:?}"
     );
+}
+
+#[test]
+fn a_sapling_planted_badly_is_chopped_out_with_two_presses_and_leaves_grass() {
+    let mut world = world_at("planting");
+    let cell = ahead(&world.player, &world.map).expect("a cell ahead");
+    // The press that plants, held on, chops nothing.
+    let events = held(&mut world, A, 90);
+    assert!(events.iter().any(|e| matches!(e, Event::Planted { .. })), "{events:?}");
+    assert!(!events.iter().any(|e| matches!(e, Event::SaplingChopped { .. })), "{events:?}");
+    held(&mut world, Input::NONE, 1);
+    let id = world.planted[0].id;
+    // Planted a cell ahead, it is out of reach till the logger steps up to it.
+    assert_eq!(logger::planting::chop_target(&world), None);
+    held(&mut world, UP, 20);
+    held(&mut world, Input::NONE, 1);
+    assert_eq!(logger::planting::chop_target(&world), Some(id));
+    assert!(bar(&world).contains("chop sapling"), "{}", bar(&world));
+    // Facing it, planting is not offered: `a` is the sapling's.
+    assert_eq!(spot(&world), None);
+    // One press chops it once and stops; it stands.
+    let stroke = world.tuning.tools.axe;
+    let events = held(&mut world, A, 1);
+    let events = [events, held(&mut world, Input::NONE, stroke.steps)].concat();
+    assert!(events.contains(&Event::SaplingChopped { sapling: id, chops: 1, tool: logger::Tool::Axe }), "{events:?}");
+    assert_eq!(world.planted.len(), 1);
+    assert!(world.player.chop.is_none());
+    // A second press, held, takes it out: grass again, no stump, no wood, and
+    // the sapling back neither.
+    let saplings = world.saplings;
+    let events = held(&mut world, A, 1 + stroke.steps * 2);
+    assert!(events.contains(&Event::SaplingCleared { sapling: id, cell }), "{events:?}");
+    assert!(world.planted.is_empty());
+    assert_eq!(world.map.kind(cell), Some("grass"));
+    assert!(world.stumps.iter().all(|stump| stump.cell != cell));
+    assert!(world.trunks.is_empty());
+    assert_eq!(world.saplings, saplings);
+    // Held on past it, nothing more is chopped, and the cell takes a sapling.
+    assert!(!events.iter().any(|e| matches!(e, Event::SaplingChopped { chops: 3, .. })));
+    assert_eq!(refusal(&world, cell), None);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn a_sapling_is_chopped_with_the_best_felling_tool_and_heard() {
+    let mut world = world_at("planting");
+    world.bought.extend([Item::BowSaw, Item::Chainsaw]);
+    press(&mut world, A);
+    held(&mut world, UP, 20);
+    held(&mut world, Input::NONE, 1);
+    let strike = world.tuning.tools.chainsaw_fell.strike;
+    let events = held(&mut world, A, 1 + strike);
+    let chop = (events.iter()).find(|e| matches!(e, Event::SaplingChopped { .. })).expect("a chop");
+    assert!(matches!(chop, Event::SaplingChopped { tool: logger::Tool::Chainsaw, .. }));
+    assert_eq!(logger::sound::of(chop), Some("chainsaw"));
 }

@@ -215,6 +215,9 @@ pub struct Stump {
     /// The map cell the tree's trunk stood on.
     pub cell: Cell,
     pub look: Look,
+    /// The bites of the stump grinder it has taken (D49).
+    #[serde(default)]
+    pub ground: u32,
 }
 
 impl Stump {
@@ -224,6 +227,7 @@ impl Stump {
             species: tree.species,
             cell: tree.trunk,
             look: tree.look,
+            ground: 0,
         }
     }
 }

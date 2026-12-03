@@ -8,6 +8,10 @@
 //! A shopfront in town (D46) opens the same menu at its door, `town::press`,
 //! with one tab, its shop, of what it sells, and its name for a title.
 //!
+//! On the shop's tab, the item picked is described at the panel's foot, under
+//! a rule, in a line or two (`about`, D48), so the player knows what it does
+//! before buying it.
+//!
 //! It is drawn in screen space, a panel of ink over the world, as rows of text
 //! `rows` lays out, so a test reads the same rows the frame draws.
 
@@ -33,6 +37,12 @@ pub const TABS_Y: f32 = 34.0;
 pub const RULE_Y: f32 = 45.0;
 pub const ROWS_Y: f32 = 50.0;
 pub const ROW_H: f32 = 10.0;
+
+/// The rule over the item's description at the panel's foot, the top of its
+/// first line, and the most lines it takes.
+pub const ABOUT_RULE_Y: f32 = 117.0;
+pub const ABOUT_Y: f32 = 122.0;
+pub const ABOUT_LINES: usize = 2;
 
 /// Text that is not the point of its row, and a price out of reach: the
 /// palette's light stone and light red.
@@ -304,6 +314,34 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
 
+/// The description of the item picked on the shop's tab, wrapped to the
+/// panel's columns; none on another tab or with the menu shut.
+pub fn about(world: &World) -> Vec<String> {
+    let Some(menu) = world.menu else { return Vec::new() };
+    if menu.tab != Tab::Shop {
+        return Vec::new();
+    }
+    let Some(&item) = shop::for_sale(world, menu.store).get(menu.row as usize) else {
+        return Vec::new();
+    };
+    wrap(&item.about(&world.tuning), COLUMNS)
+}
+
+/// `text` broken into lines of at most `columns` glyphs, at spaces.
+pub fn wrap(text: &str, columns: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(line) if line.len() + 1 + word.len() <= columns => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    lines
+}
+
 /// The title's runs: the name, the day and its part, and the money at the
 /// right edge.
 pub fn title(world: &World) -> Vec<Part> {
@@ -343,8 +381,9 @@ pub fn line(parts: &[Part]) -> String {
     line
 }
 
-/// The open menu as plain text, as it is drawn: the title, the tabs, and the
-/// open tab's rows, the one picked marked `>`. Empty with the menu shut.
+/// The open menu as plain text, as it is drawn: the title, the tabs, the open
+/// tab's rows, the one picked marked `>`, and on the shop's tab the item
+/// picked described. Empty with the menu shut.
 pub fn lines(world: &World) -> Vec<String> {
     let Some(menu) = world.menu else { return Vec::new() };
     let mut lines = vec![line(&title(world)), line(&tabs(world, menu.tab))];
@@ -353,11 +392,13 @@ pub fn lines(world: &World) -> Vec<String> {
         let mark = if picked == Some(index) { ">" } else { "" };
         lines.push(format!("{mark}{}", &line(row)[mark.len()..]));
     }
+    lines.extend(about(world));
     lines
 }
 
 /// The menu, in screen space, under the hint bar: the panel, the title with the
-/// money, the tabs, and the open tab's rows, a `>` before the one picked.
+/// money, the tabs, the open tab's rows, a `>` before the one picked, and the
+/// item picked described at the foot under a rule.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(menu) = world.menu else { return };
     d.rect(PANEL, BAND_COLOR).tag(HUD_TAG, MENU_ID);
@@ -379,6 +420,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
             put(d, y, &[part(0, ">", KEY_COLOR)]);
         }
         put(d, y, row);
+    }
+    let about = about(world);
+    if !about.is_empty() {
+        let rule = Rect::new(TEXT_LEFT, ABOUT_RULE_Y, 8.0 * COLUMNS as f32, 1.0);
+        d.rect(rule, DIM_COLOR).tag(HUD_TAG, MENU_ID);
+        for (index, text) in about.iter().enumerate() {
+            put(d, ABOUT_Y + ROW_H * index as f32, &[part(0, text.as_str(), DIM_COLOR)]);
+        }
     }
 }
 

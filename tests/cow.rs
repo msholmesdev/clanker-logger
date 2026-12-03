@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{A, B, DOWN, LEFT, RIGHT, draw_list, held, index_of, press, walk_to};
+use common::{A, B, DOWN, LEFT, RIGHT, draw_list, held, index_of, press, walk_feet, walk_to};
 use engine::prelude::*;
 use logger::cow::{self, COW_SHADOW_TAG, COW_TAG, LEAD_TAG, Point, SLED_LOAD_TAG, SLED_TAG};
 use logger::felling::{self, Blocker};
@@ -439,4 +439,34 @@ fn a_haul_with_the_cow_is_the_same_every_time_and_restores_halfway() {
     if let Err(failure) = check_restore(&run) {
         panic!("{failure:?}");
     }
+}
+
+#[test]
+fn a_cow_let_go_on_the_pieces_is_led_again_facing_it() {
+    // Led along the trunk and let go on it, the cow stands on a piece.
+    let mut world = world_at("leading");
+    let rect = world.trunks[0].rect(&world.map);
+    let y = rect.bottom() as i32 - 1;
+    walk_feet(&mut world, (rect.x as i32 + 4, y), &mut |_| {});
+    walk_feet(&mut world, (rect.right() as i32 - 4, y), &mut |_| {});
+    assert_eq!(press(&mut world, B), [Event::LeadDropped]);
+    let on = the_cow(&world).touch();
+    assert!(on.overlaps(rect), "the cow stands on the trunk");
+    // Walked back to face it, `a` is the cow's, though the trunk is at hand.
+    for _ in 0..60 {
+        if cow::faced(&world) {
+            break;
+        }
+        held(&mut world, LEFT, 1);
+    }
+    assert_eq!(world.player.facing, Facing::Left);
+    assert!(rect.overlaps(world.player.body.rect()) && cow::faced(&world));
+    assert_eq!(bar(&world), "Z lead cow");
+    assert!(matches!(press(&mut world, A)[..], [Event::LeadTaken { .. }]));
+    assert!(the_cow(&world).led && world.press.is_none() && world.cut.is_none());
+    // Let go again and turned away from it, `a` is the trunk's again.
+    assert_eq!(press(&mut world, B), [Event::LeadDropped]);
+    held(&mut world, RIGHT, 1);
+    assert!(!cow::faced(&world));
+    assert_eq!(bar(&world), "Z cut  too heavy to lift");
 }

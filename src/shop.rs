@@ -3,14 +3,15 @@
 //! which adds to the stock's capacity, and saplings, by the bundle, as often as
 //! there is money (D31); in town, the farm sells the cow and its sled, the
 //! hardware store the bow saw and the chainsaw (D34), and the garage the small
-//! truck (D39). All but saplings are bought once. A purchase without the money
+//! truck (D39), and the hardware store the stump grinder too (D49). All but
+//! saplings are bought once. A purchase without the money
 //! is refused. The chainsaw is on sale only once the bow saw is owned: till
 //! then its seller does not list it. The cow and the truck, bought, wait at the
 //! west road's end for the logger to bring home.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Store, World, town};
+use crate::{Event, Store, Tuning, World, town};
 
 /// Something the shop sells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -30,17 +31,20 @@ pub enum Item {
     Truck,
     /// The broken bridge's repair (D6, D47), paid at its sign, not in a menu.
     Bridge,
+    /// The stump grinder (D49), which grinds a stump away.
+    Grinder,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 6] = [
+    pub const ALL: [Item; 7] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
         Item::BowSaw,
         Item::Truck,
         Item::Chainsaw,
+        Item::Grinder,
     ];
 
     /// Its price.
@@ -53,6 +57,7 @@ impl Item {
             Item::Chainsaw => tuning.chainsaw_price,
             Item::Truck => tuning.truck_price,
             Item::Bridge => tuning.bridge_price,
+            Item::Grinder => tuning.grinder_price,
         }
     }
 
@@ -66,6 +71,28 @@ impl Item {
             Item::Chainsaw => "Chainsaw".to_string(),
             Item::Truck => "Small truck".to_string(),
             Item::Bridge => "Bridge repair".to_string(),
+            Item::Grinder => "Stump grinder".to_string(),
+        }
+    }
+
+    /// What it does, in a line or two of plain words, shown under the shop's
+    /// rows for the row picked (D48). The numbers are the tuning's.
+    pub fn about(self, tuning: &Tuning) -> String {
+        match self {
+            Item::Cow => "Its sled drags logs too heavy to carry, even a whole trunk.".to_string(),
+            Item::Capacity => format!("The stock holds {} more pieces.", tuning.shop.capacity_add),
+            Item::Saplings => format!(
+                "Plant them on grass. Each grows into a pine in {} mornings.",
+                tuning.planting.grow_mornings
+            ),
+            Item::BowSaw => "Cuts logs twice as fast as the axe. Trees still need the axe.".to_string(),
+            Item::Chainsaw => "Fells trees and cuts logs, both faster than any other tool.".to_string(),
+            Item::Truck => format!(
+                "Carries up to {} pieces. Unload them at the warehouse door.",
+                tuning.truck.capacity
+            ),
+            Item::Bridge => "Mends the broken bridge, so the road south crosses the river.".to_string(),
+            Item::Grinder => "Grinds a stump away, leaving clean grass.".to_string(),
         }
     }
 
@@ -74,7 +101,7 @@ impl Item {
         match self {
             Item::Capacity | Item::Saplings => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
-            Item::BowSaw | Item::Chainsaw => Some(Store::Hardware),
+            Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck => Some(Store::Garage),
             Item::Bridge => None,
         }
@@ -104,6 +131,8 @@ pub struct ShopTuning {
     pub truck_price: u32,
     /// The price of the bridge's repair (D47).
     pub bridge_price: u32,
+    /// The price of the stump grinder (D49).
+    pub grinder_price: u32,
 }
 
 /// Whether `item` has been bought.

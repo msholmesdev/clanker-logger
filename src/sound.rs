@@ -62,11 +62,16 @@ pub fn at(event: &Event) -> Option<(f32, f32)> {
 /// the trip to town or home, a fade with no sound of its own yet (D46).
 pub fn of(event: &Event) -> Option<&'static str> {
     Some(match event {
-        Event::Chopped { tool: Tool::Chainsaw, .. } => "chainsaw",
-        Event::Chopped { .. } => "chop",
+        Event::Chopped { tool: Tool::Chainsaw, .. } | Event::SaplingChopped { tool: Tool::Chainsaw, .. } => {
+            "chainsaw"
+        }
+        Event::Chopped { .. } | Event::SaplingChopped { .. } => "chop",
+        Event::SaplingCleared { .. } => "plant",
+        Event::StumpGround { .. } => "grind",
+        Event::StumpCleared { .. } => "split",
         Event::CutStruck { tool: Tool::Axe, .. } => "bite",
         Event::CutStruck { tool: Tool::BowSaw, .. } => "saw",
-        Event::CutStruck { tool: Tool::Chainsaw, .. } => "chainsaw",
+        Event::CutStruck { tool: Tool::Chainsaw | Tool::Grinder, .. } => "chainsaw",
         Event::TreeFelled { .. } => "fell",
         Event::Bucked { .. } => "split",
         Event::Lifted { .. } => "lift",

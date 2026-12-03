@@ -248,8 +248,21 @@ pub enum Offer {
     Deliver,
 }
 
+/// Whether the logger faces a cow they could take the lead of: one not led,
+/// its box in reach in front of them, with a way from it to their feet. Such a
+/// cow has `a` before the pieces at hand, so one that stands on pieces is never
+/// stuck there; turned away from it, `a` is the pieces' again.
+pub fn faced(world: &World) -> bool {
+    world.cow.as_ref().is_some_and(|cow| {
+        !cow.led
+            && cow.touch().overlaps(felling::reach(&world.player))
+            && way(&world.map, cow.at(), feet(world)).is_some()
+    })
+}
+
 /// What a fresh press of `a` would do with the cow, if anything: with empty
-/// hands, no tree in reach and no piece at hand, which have the press first.
+/// hands, no tree in reach and no piece at hand, which have the press first,
+/// but for a cow faced (`faced`).
 pub fn offer(world: &World) -> Option<Offer> {
     let cow = world.cow.as_ref()?;
     let idle = world.menu.is_none()

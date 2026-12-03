@@ -134,7 +134,7 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_two() {
     let world = world_at("town");
     use logger::shop::for_sale;
     assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
-    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw]);
+    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
     assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings]);
     // Every item is sold by one of them, the chainsaw once the bow saw is owned.
@@ -160,6 +160,8 @@ fn a_at_the_farms_door_opens_its_menu_and_buys_the_cow_which_waits_at_the_roads_
             format!("{:<11}{:<16}{}", "FARM", "Day 1", "$3000"),
             "For sale".to_string(),
             format!("{:<2}{:<22}{}", ">", "Cow and sled", "$500"),
+            "Its sled drags logs too heavy to".to_string(),
+            "carry, even a whole trunk.".to_string(),
         ]
     );
     // One tab and one row: the arrows do nothing, and the bar says so.

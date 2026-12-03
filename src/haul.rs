@@ -65,8 +65,11 @@ pub fn heavy(world: &World) -> bool {
 
 /// The index of the piece at hand, under the logger's feet or in reach in front
 /// of them: of those, the one nearest the middle of their feet, ties to the
-/// first.
+/// first. None while they face a cow they could lead, which has `a` first.
 pub fn piece_at_hand(world: &World) -> Option<usize> {
+    if cow::faced(world) {
+        return None;
+    }
     let body = world.player.body.rect();
     let near = felling::reach(&world.player);
     let feet = body.center();

@@ -4,7 +4,10 @@
 //! keeps none of them in a save.
 //!
 //! Each keeps to grass, so never the yard, the road, the pond or the rail line.
-//! It stands a while, grazing, then wanders to a spot near it, and again. They
+//! It stands a while, grazing, then wanders to a spot near it, and again. Its
+//! body, as wide as it is drawn, keeps clear of a tree's trunk, and it sets off
+//! only for a spot it can walk to straight, every step of the way grass: one
+//! that meets what it cannot cross on the way stops and stands. They
 //! are shy: the logger within an animal's `shy` pixels, a blow of a tool or a
 //! tree's crash within `loud` of it, or a train passing near, startles it, and
 //! it bolts away at its `run` speed for its `flee` seconds, a bird flying off in
@@ -98,6 +101,16 @@ impl Kind {
         matches!(self, Kind::Rabbit | Kind::Bird)
     }
 
+    /// Pixels either side of its feet its body takes, which keeps clear of
+    /// all but its ground: a trunk's cell is never under it as it is drawn.
+    pub fn half_width(self) -> f32 {
+        match self {
+            Kind::Deer | Kind::Fox => 6.0,
+            Kind::Rabbit => 3.0,
+            Kind::Bird => 2.0,
+        }
+    }
+
     /// Whether it lies down at night rather than wander.
     fn rests_at_night(self) -> bool {
         self == Kind::Deer
@@ -185,8 +198,9 @@ pub enum Doing {
     Idle { left: u32 },
     /// Wandering to `to`.
     Walk { to: Vec2 },
-    /// Bolting along `away`, a unit vector, for `left` steps more.
-    Flee { away: Vec2, left: u32 },
+    /// Bolting along `away`, a unit vector, for `left` steps more; `cornered`
+    /// when every way was shut this step, so it stands.
+    Flee { away: Vec2, left: u32, cornered: bool },
     /// A bird flying from `from` to `to`, `step` of `steps` along; one `leaving`
     /// is gone when it lands, which is off the map.
     Fly {
@@ -290,11 +304,47 @@ pub fn feet_rect(at: Vec2) -> Rect {
     Rect::new((at.x - 2.0).round(), (at.y - 2.0).round(), 4.0, 2.0)
 }
 
+/// The box an animal of `kind` takes at its feet, as wide as it is drawn,
+/// which must be on its ground for it to go there.
+pub fn body_rect(kind: Kind, at: Vec2) -> Rect {
+    let half = kind.half_width();
+    Rect::new((at.x - half).round(), (at.y - 2.0).round(), 2.0 * half, 2.0)
+}
+
+/// Whether every cell under `rect` is an animal's ground, on the map.
+fn all_ground(map: &Map, rect: Rect) -> bool {
+    map_rect(map).contains_rect(rect) && map.cells_in(rect).iter().all(|(_, kind)| *kind == GROUND)
+}
+
 /// Whether an animal may stand at `at`: on the map, every cell under its feet
 /// grass.
 pub fn on_ground(map: &Map, at: Vec2) -> bool {
-    let feet = feet_rect(at);
-    map_rect(map).contains_rect(feet) && map.cells_in(feet).iter().all(|(_, kind)| *kind == GROUND)
+    all_ground(map, feet_rect(at))
+}
+
+/// Whether an animal of `kind` has room at `at`: every cell under its body
+/// grass, so it goes there.
+pub fn room(map: &Map, kind: Kind, at: Vec2) -> bool {
+    all_ground(map, body_rect(kind, at))
+}
+
+/// Whether an animal of `kind` can walk from `from` to `to` in a straight
+/// line, with room at every half pixel of the way.
+pub fn clear_way(map: &Map, kind: Kind, from: Vec2, to: Vec2) -> bool {
+    let samples = (from.distance(to) * 2.0).ceil().max(1.0) as u32;
+    (1..=samples).all(|i| room(map, kind, from + (to - from) * (i as f32 / samples as f32)))
+}
+
+/// The point with room for an animal of `kind` nearest `at`, within four
+/// cells, if any.
+pub fn room_near(map: &Map, kind: Kind, at: Vec2) -> Option<Vec2> {
+    let at = px(at);
+    (0..=32).find_map(|far| {
+        (0..8).find_map(|turn| {
+            let to = px(at + Vec2::from_angle(turn as f32 * std::f32::consts::FRAC_PI_4) * far as f32);
+            room(map, kind, to).then_some(to)
+        })
+    })
 }
 
 /// The point on an animal's ground nearest `at`, within four cells, if any.
@@ -317,7 +367,7 @@ pub fn populate(world: &mut World) {
         let shy = world.tuning.animals.of(kind).shy * 1.5;
         let want = world.tuning.animals.count(kind, part) as usize;
         while count(&world.wildlife, kind) < want {
-            let Some(at) = spot(world, |at| at.distance(feet) > shy) else { break };
+            let Some(at) = spot(world, kind, |at| at.distance(feet) > shy) else { break };
             add(world, kind, at);
         }
     }
@@ -330,8 +380,8 @@ fn count(wildlife: &Wildlife, kind: Kind) -> usize {
         .count()
 }
 
-/// A random point on an animal's ground that `ok` takes, if one is found.
-fn spot(world: &mut World, ok: impl Fn(Vec2) -> bool) -> Option<Vec2> {
+/// A random point with room for `kind` that `ok` takes, if one is found.
+fn spot(world: &mut World, kind: Kind, ok: impl Fn(Vec2) -> bool) -> Option<Vec2> {
     let area = map_rect(&world.map);
     for _ in 0..TRIES {
         let rng = &mut world.wildlife.rng;
@@ -339,7 +389,7 @@ fn spot(world: &mut World, ok: impl Fn(Vec2) -> bool) -> Option<Vec2> {
             rng.range_f32(area.x + 4.0, area.right() - 4.0).round(),
             rng.range_f32(area.y + 4.0, area.bottom() - 4.0).round(),
         );
-        if on_ground(&world.map, at) && ok(at) {
+        if room(&world.map, kind, at) && ok(at) {
             return Some(at);
         }
     }
@@ -389,7 +439,11 @@ fn frights(world: &World, fresh: &[Event]) -> Vec<Fright> {
     for event in fresh {
         let reach = match event {
             Event::TreeFelled { .. } => loud * 1.5,
-            Event::Chopped { .. } | Event::CutStruck { .. } | Event::Bucked { .. } => loud,
+            Event::Chopped { .. }
+            | Event::SaplingChopped { .. }
+            | Event::StumpGround { .. }
+            | Event::CutStruck { .. }
+            | Event::Bucked { .. } => loud,
             _ => continue,
         };
         frights.push(Fright { from: feet, reach: Some(reach) });
@@ -443,7 +497,7 @@ pub fn step(world: &mut World, fresh: &[Event], events: &mut Vec<Event>) {
             fly(animal, tuning, rng);
             continue;
         }
-        if !on_ground(map, animal.at) {
+        if !room(map, animal.kind, animal.at) {
             step_off(animal, map);
         }
         if let Some(from) = startled_by(animal.at, kind, &frights, train, tuning.train) {
@@ -483,15 +537,17 @@ pub fn step(world: &mut World, fresh: &[Event], events: &mut Vec<Event>) {
                 };
                 let reach = speed * DT;
                 if gap.length() <= reach.max(0.01) {
-                    if on_ground(map, to) {
+                    if room(map, animal.kind, to) {
                         animal.at = to;
                     }
                     idle(animal, kind, rng);
                 } else if speed > 0.0 && !walk(animal, gap.normalized() * reach, map) {
+                    // Something stands in the way since it set off, such as a
+                    // sapling: it stops there rather than walk on the spot.
                     idle(animal, kind, rng);
                 }
             }
-            Doing::Flee { away, left } => {
+            Doing::Flee { away, left, .. } => {
                 let speed = if animal.kind.hops() {
                     hop_speed(animal.age, kind.run, tuning)
                 } else {
@@ -610,20 +666,26 @@ fn idle(animal: &mut Animal, kind: &KindTuning, rng: &mut Rng) {
     animal.age = 0;
 }
 
-/// Picks a spot within `roam` on its ground and sets off to it, or stands a
-/// while longer if the spot picked is not on its ground.
+/// Wanders tried before it stands a while longer.
+const WANDERS: u32 = 4;
+
+/// Picks a spot within `roam` that it can walk to straight, with room all the
+/// way, and sets off to it; or stands a while longer if none of a few it
+/// picks is.
 fn wander(animal: &mut Animal, kind: &KindTuning, map: &Map, rng: &mut Rng) {
-    let way = Vec2::from_angle(rng.range_f32(-std::f32::consts::PI, std::f32::consts::PI));
-    let far = if kind.roam > 4.0 { rng.range_f32(4.0, kind.roam) } else { kind.roam };
-    let to = animal.at + way * far;
-    let to = vec2(to.x.round(), to.y.round());
-    if on_ground(map, to) {
-        face(animal, to - animal.at);
-        animal.doing = Doing::Walk { to };
-        animal.age = 0;
-    } else {
-        animal.doing = Doing::Idle { left: 30 };
+    for _ in 0..WANDERS {
+        let way = Vec2::from_angle(rng.range_f32(-std::f32::consts::PI, std::f32::consts::PI));
+        let far = if kind.roam > 4.0 { rng.range_f32(4.0, kind.roam) } else { kind.roam };
+        let to = animal.at + way * far;
+        let to = vec2(to.x.round(), to.y.round());
+        if clear_way(map, animal.kind, animal.at, to) {
+            face(animal, to - animal.at);
+            animal.doing = Doing::Walk { to };
+            animal.age = 0;
+            return;
+        }
     }
+    animal.doing = Doing::Idle { left: 30 };
 }
 
 /// Turns to face along `way` when it goes sideways enough to see.
@@ -633,36 +695,32 @@ fn face(animal: &mut Animal, way: Vec2) {
     }
 }
 
-/// Moves by `delta`, or along one axis of it if only that is on its ground.
-/// False if it could not move at all.
+/// Moves by `delta` if it has room there. False if not: it never slides
+/// along what is in its way, which would leave it treading on the spot.
 fn walk(animal: &mut Animal, delta: Vec2, map: &Map) -> bool {
-    let tries = [delta, vec2(delta.x, 0.0), vec2(0.0, delta.y)];
-    for delta in tries {
-        if delta == Vec2::ZERO {
-            continue;
-        }
-        let to = animal.at + delta;
-        if on_ground(map, to) {
-            animal.at = to;
-            return true;
-        }
+    let to = animal.at + delta;
+    let moved = room(map, animal.kind, to);
+    if moved {
+        animal.at = to;
     }
-    false
+    moved
 }
 
 /// Runs `far` pixels along `away`, or turned to either side when that way is
-/// shut, keeping the way it found. It stays put if every way is shut.
+/// shut, keeping the way it found. It stands, cornered, if every way is shut.
 fn bolt(animal: &mut Animal, away: Vec2, far: f32, map: &Map) {
-    for turn in TURNS {
+    let found = TURNS.into_iter().find_map(|turn| {
         let way = Vec2::from_angle(away.angle() + turn * std::f32::consts::FRAC_PI_4);
-        let to = animal.at + way * far;
-        if on_ground(map, to) {
-            animal.at = to;
-            face(animal, way);
-            if let Doing::Flee { away, .. } = &mut animal.doing {
-                *away = way;
-            }
-            return;
+        room(map, animal.kind, animal.at + way * far).then_some(way)
+    });
+    if let Some(way) = found {
+        animal.at += way * far;
+        face(animal, way);
+    }
+    if let Doing::Flee { away, cornered, .. } = &mut animal.doing {
+        *cornered = found.is_none();
+        if let Some(way) = found {
+            *away = way;
         }
     }
 }
@@ -678,7 +736,7 @@ fn startle(animal: &mut Animal, from: Vec2, kind: &KindTuning, map: &Map, rng: &
         if !animal.fleeing() {
             animal.age = 0;
         }
-        animal.doing = Doing::Flee { away, left };
+        animal.doing = Doing::Flee { away, left, cornered: false };
         face(animal, away);
         return;
     }
@@ -687,7 +745,7 @@ fn startle(animal: &mut Animal, from: Vec2, kind: &KindTuning, map: &Map, rng: &
         let way = Vec2::from_angle(away.angle() + turn * 0.4 + rng.range_f32(-0.2, 0.2));
         let to = animal.at + way * far;
         let to = vec2(to.x.round(), to.y.round());
-        if on_ground(map, to) {
+        if room(map, Kind::Bird, to) {
             take_off(animal, to, left, false);
             return;
         }
@@ -722,9 +780,9 @@ fn fly(animal: &mut Animal, tuning: &AnimalsTuning, rng: &mut Rng) {
 }
 
 /// Steps off a cell that is not its ground, such as a sapling planted where it
-/// stood: to the nearest point on its ground within a cell or two.
+/// stood: to the nearest point with room for it within a cell or two.
 fn step_off(animal: &mut Animal, map: &Map) {
-    if let Some(to) = ground_near(map, animal.at) {
+    if let Some(to) = room_near(map, animal.kind, animal.at) {
         animal.at = to;
     }
 }
@@ -762,7 +820,7 @@ fn comings_and_goings(world: &mut World, part: Part, tick: u32) {
         }
         if tick.is_multiple_of(tuning.arrive_every.max(1))
             && count(&world.wildlife, kind) < want
-            && let Some(at) = spot(world, |at| !view.contains(at))
+            && let Some(at) = spot(world, kind, |at| !view.contains(at))
         {
             add(world, kind, at);
         }
@@ -782,6 +840,8 @@ pub fn frame(animal: &Animal, tuning: &AnimalsTuning, night: bool) -> u32 {
     let hopping = animal.kind.hops() && hop_speed(animal.age, 1.0, tuning) > 0.0;
     match (&animal.doing, animal.kind) {
         (Doing::Fly { .. }, _) => 2 + (animal.age / 4) % 2,
+        // Cornered, it stands, its head up.
+        (Doing::Flee { cornered: true, .. }, _) => 0,
         (Doing::Idle { .. }, Kind::Deer) if night => 4,
         // Standing, its head down most of the time, up a third of it.
         (Doing::Idle { .. }, Kind::Fox) => u32::from((animal.age / 90) % 3 == 2),

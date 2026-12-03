@@ -8,8 +8,8 @@ mod common;
 use common::{A, RIGHT, draw_list, held, index_of, tuning_at, world_at};
 use engine::prelude::*;
 use logger::animals::{
-    ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, Voice, add, frame,
-    ground_near, on_ground,
+    ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, Voice, add, body_rect,
+    clear_way, frame, ground_near, on_ground, room,
 };
 use logger::camera::view;
 use logger::clock::{self, Part};
@@ -345,6 +345,100 @@ fn a_long_run_with_the_logger_about_keeps_every_animal_on_grass() {
     common::after("wildlife", "right:200 down:300 left:400 up:200 a:60 right+down:600 wait:600");
 }
 
+
+#[test]
+fn a_walking_animal_always_gets_somewhere_and_its_body_keeps_off_the_trunks() {
+    // A minute of every animal on the map: one walking moves at least a pixel
+    // in any 30 steps, the pause of a hop included, and none stands with its
+    // body, as wide as it is drawn, over a trunk or anything but grass.
+    let mut world = world_at("wildlife");
+    let mut still: std::collections::BTreeMap<u32, (Vec2, u32)> = Default::default();
+    for step in 0..3600 {
+        held(&mut world, Input::NONE, 1);
+        for animal in world.wildlife.animals.iter().filter(|animal| !animal.flying()) {
+            assert!(room(&world.map, animal.kind, animal.at), "step {step}: {animal:?} has room");
+            let (at, steps) = still.entry(animal.id).or_insert((animal.at, 0));
+            if matches!(animal.doing, Doing::Walk { .. }) && animal.at.distance(*at) < 1.0 {
+                *steps += 1;
+                assert!(*steps <= 30, "step {step}: {animal:?} walks on the spot");
+            } else {
+                *at = animal.at;
+                *steps = 0;
+            }
+        }
+    }
+}
+
+#[test]
+fn a_deer_walking_into_a_trunk_stops_and_stands_rather_than_tread_on_the_spot() {
+    let mut world = alone("wildlife");
+    let feet = world.player.feet();
+    // A trunk near the logger with room for a deer either side of it, on a
+    // line through its cell that is not quite straight across.
+    let mut trees: Vec<_> = world.trees.iter().map(|tree| tree.trunk).collect();
+    trees.sort_by(|a, b| {
+        let far = |cell| world.map.cell_rect(cell).center().distance(feet);
+        far(*a).total_cmp(&far(*b))
+    });
+    let (from, to) = (trees.into_iter())
+        .map(|trunk| {
+            let cell = world.map.cell_rect(trunk);
+            let y = cell.y + 6.0;
+            (vec2(cell.x - 10.0, y), vec2(cell.right() + 10.0, y + 1.0))
+        })
+        .find(|&(from, to)| {
+            room(&world.map, Kind::Deer, from)
+                && room(&world.map, Kind::Deer, to)
+                && from.distance(feet) > world.tuning.animals.deer.shy * 2.0
+        })
+        .expect("a trunk with grass either side");
+    assert!(!clear_way(&world.map, Kind::Deer, from, to), "the trunk is in the way");
+    let deer = add(&mut world, Kind::Deer, from);
+    let index = world.wildlife.animals.len() - 1;
+    world.wildlife.animals[index].doing = Doing::Walk { to };
+    let mut steps = 0;
+    while matches!(animal(&world, deer).doing, Doing::Walk { .. }) {
+        held(&mut world, Input::NONE, 1);
+        steps += 1;
+        assert!(steps < 120, "the deer stops at the trunk: {:?}", animal(&world, deer));
+    }
+    let stopped = animal(&world, deer);
+    assert!(matches!(stopped.doing, Doing::Idle { .. }), "it stands: {stopped:?}");
+    assert!(stopped.at.x < to.x, "on its own side of the trunk");
+    let body = body_rect(Kind::Deer, stopped.at);
+    let trunk = world.map.cell_rect(world.map.cell_at(vec2(from.x + 10.0, from.y)).unwrap());
+    assert!(!body.overlaps(trunk), "its body is off the trunk: {body:?}");
+    // From where it stands, its next wander goes only where the way is clear.
+    let mut walks = 0;
+    for _ in 0..1200 {
+        let before = animal(&world, deer).at;
+        held(&mut world, Input::NONE, 1);
+        let now = animal(&world, deer);
+        if let Doing::Walk { to } = now.doing
+            && now.age == 0
+        {
+            walks += 1;
+            assert!(clear_way(&world.map, Kind::Deer, before, to), "a clear way to {to:?}");
+        }
+    }
+    assert!(walks > 0, "it wandered off again");
+}
+
+#[test]
+fn a_cornered_animal_stands_rather_than_run_on_the_spot() {
+    let tuning = tuning_at("wildlife").animals;
+    for kind in Kind::ALL {
+        let bolting = Animal {
+            id: 1,
+            kind,
+            at: Vec2::ZERO,
+            facing_left: false,
+            doing: Doing::Flee { away: vec2(1.0, 0.0), left: 60, cornered: true },
+            age: 13,
+        };
+        assert_eq!(frame(&bolting, &tuning, false), 0, "{kind:?} stands");
+    }
+}
 
 /// The calls of `events`: each voice, the animal that gave it, and its take.
 fn calls(events: &[Event]) -> Vec<(Voice, Option<u32>, u32)> {
