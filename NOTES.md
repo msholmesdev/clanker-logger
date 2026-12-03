@@ -1,0 +1,65 @@
+<!-- What changed in each release, in players' words, the newest first (A139
+of the engine). The release carries this file, and the launcher and the games
+page show it beside the game. Players never see Next.
+
+A change a player would notice adds its line under Next in the commit that
+makes it: one line each, the game's words and not the code's, and no "we".
+Before a release is tagged, `cargo ship notes v0.3` makes Next the notes of
+v0.3, dated today, and commits nothing. -->
+
+# Next
+
+## Gameplay
+
+## Interface
+
+## Fixes
+
+# v0.5 · 2026-12-03
+
+## Gameplay
+
+- The town is two screens wide, with a square: an old tree, benches, a well, a notice board, lamps and four homes.
+- Five townsfolk keep their own day in town and talk when you face them.
+- The workshop, a lean-to at the homestead: its Make tab turns offcuts into goods, which the general store buys from your pack.
+- A more varied forest, with trees of new shapes and tones, and glints on the water.
+
+## Interface
+
+- Enter opens the map, and the world stops while it is open.
+
+# v0.4 · 2026-12-03
+
+## Interface
+
+- Esc opens a menu: Resume, Sound and Exit. Sleeping is still the only way to save.
+
+# v0.3 · 2026-12-03
+
+## Gameplay
+
+- The stump grinder, $1,000 at the hardware store, grinds a stump away in about two seconds.
+- A sapling comes out with two chops, and can be planted on any free grass, even beside a tree.
+- Animals keep to the grass and wander only along a clear way.
+
+## Interface
+
+- Each item in a shop is described at the foot of its menu.
+
+## Fixes
+
+- A cow let go on the pieces can be led again by facing it.
+
+# v0.2 · 2026-12-03
+
+## Gameplay
+
+- A gravel road runs west out of the yard to a town of shopfronts, on foot.
+- The farm sells a cow, the hardware store a bow saw and a chainsaw, and the garage a truck; what you buy waits at the end of the west road.
+- A bridge.
+
+# v0.1 · 2026-12-02
+
+## Gameplay
+
+- The first release: fell trees, carry and deliver the wood, keep animals, plant, and sleep through the night, which saves the morning it brings.
