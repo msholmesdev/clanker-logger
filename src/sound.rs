@@ -84,6 +84,12 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Boarded => "truck_start",
         Event::TractorStarted => "tractor_start",
         Event::Gripped { .. } => "head",
+        Event::Attached { .. } => "hitch",
+        Event::Grappled { .. } => "head",
+        Event::Sawing { .. } => "chainsaw",
+        Event::Winching { .. } => "winch",
+        Event::Winched { .. } => "bed",
+        Event::RolledOff { .. } => "thud",
         Event::GotOut => "door",
         Event::TruckLoaded { .. } => "bed",
         Event::FellRefused { .. }
@@ -91,6 +97,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }
         | Event::TruckFull { .. }
+        | Event::TrailerFull { .. }
+        | Event::SwapRefused { .. }
+        | Event::BedTooShort { .. }
         | Event::GetOutRefused
         | Event::OrderRefused { .. }
         | Event::PurchaseRefused { .. }

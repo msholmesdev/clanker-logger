@@ -11,6 +11,13 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A log trailer for the tractor, two bunks on a long pole that carry the logs across them, $1,000 at the garage once you own the tractor. Drive onto the barn's apron and press Z to swap it for the felling head.
+- The trailer's winch loads it: park beside a log, even a whole trunk, and hold Z. It takes three logs.
+- Drive the trailer into the drop zone and press Z to unload it into stock, or press X beside it on foot to roll a log off and cut it where it lies.
+- A log grapple for the tractor, $1,500 at the garage: press Z at any log, even a whole trunk, to pick it up, then Z again to put it into stock at the door, onto the truck, or down where the outline shows.
+- A processor head for the tractor, $2,000 at the garage: press Z at a log, slide the mark, and hold Z to cut there in a quarter second.
+- On the barn's apron, Z now puts on the next attachment you own in turn: felling head, trailer, grapple, processor.
+
 ## Interface
 
 ## Fixes

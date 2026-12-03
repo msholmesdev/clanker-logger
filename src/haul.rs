@@ -183,13 +183,14 @@ pub fn put_spot(world: &World) -> Option<Trunk> {
 
 /// What keeps the piece carried from lying at `put_spot`, if anything: what
 /// would block a fall there, but for the logger, who walks over it, and the
-/// truck (D39).
+/// truck (D39), the tractor and its trailer (D56, D58).
 pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
     let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters);
     let cells = trunk.cells(&world.map);
     (felling::blocker(&world.map, &cells, count, &world.trunks, None))
         .or_else(|| truck::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
         .or_else(|| crate::tractor::in_the_way(world, &cells).map(|cell| Blocker::Tractor { cell }))
+        .or_else(|| crate::trailer::in_the_way(world, &cells).map(|cell| Blocker::Trailer { cell }))
 }
 
 /// Puts the piece carried, or else the sled's log, down at `put_spot`, or
@@ -266,6 +267,8 @@ pub fn check(world: &World) -> Result<(), String> {
     ids.extend(world.stock.iter().map(|piece| piece.id));
     ids.extend(world.cow.iter().filter_map(|cow| cow.load.as_ref()).map(|piece| piece.id));
     ids.extend(world.truck.iter().flat_map(|truck| truck.load.iter()).map(|piece| piece.id));
+    ids.extend(world.trailer.iter().flat_map(|trailer| trailer.load.iter()).map(|piece| piece.id));
+    ids.extend(world.tractor.iter().filter_map(|tractor| tractor.jaws.as_ref()).map(|piece| piece.id));
     ids.sort_unstable();
     if let Some(pair) = ids.windows(2).find(|pair| pair[0] == pair[1]) {
         return Err(format!("two pieces have the id {}", pair[0]));

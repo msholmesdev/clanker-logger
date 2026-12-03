@@ -46,6 +46,9 @@ pub struct TruckTuning {
     pub speed: f32,
     /// Pieces the bed holds.
     pub capacity: u32,
+    /// The longest piece the bed takes from the grapple, in half meters
+    /// (D60): no whole trunk.
+    pub bed_half_meters: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

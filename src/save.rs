@@ -7,7 +7,9 @@
 //! bed, the species the board knows (D47), the goods in the pack (D53), the
 //! townsfolk's asks taken and done (D55), and where ids go on. The bridge's
 //! repair is among what was bought, and a load lays its deck again; so is the
-//! barn (D56), which a load raises built, the tractor on its apron.
+//! barn (D56), which a load raises built, the tractor on its apron with the
+//! attachment it carried (D60), the trailer behind it if it was on, with its
+//! logs (D58), or the grapple's log in its jaws.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::planting::SAPLING_KIND;
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
 use crate::quests::Quests;
-use crate::{Event, Good, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
+use crate::{Attachment, Event, Good, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
 
 /// What a save means. A change to what a field means bumps it, and `load`
 /// converts from the old.
@@ -69,6 +71,13 @@ pub struct Kept {
     pub sled: Option<Piece>,
     /// The pieces on the truck's bed (D39).
     pub truck: Vec<Piece>,
+    /// The logs on the trailer, if it is hitched to the tractor (D58).
+    pub trailer: Option<Vec<Piece>>,
+    /// What the tractor carries, but the trailer, which `trailer` keeps
+    /// (D60).
+    pub attachment: Attachment,
+    /// The log in the grapple's jaws (D60).
+    pub jaws: Option<Piece>,
     /// The species that have reached stock, which orders may ask for (D47).
     pub known: Vec<Species>,
     /// The goods the workshop made, in the pack (D53).
@@ -97,6 +106,9 @@ impl Default for Kept {
             trunks: Vec::new(),
             sled: None,
             truck: Vec::new(),
+            trailer: None,
+            attachment: Attachment::Head,
+            jaws: None,
             known: Vec::new(),
             goods: Vec::new(),
             quests: Quests::default(),
@@ -152,6 +164,9 @@ pub fn kept(world: &World) -> Kept {
         trunks: world.trunks.clone(),
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
+        trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
+        attachment: crate::tractor::attachment(world).filter(|&on| on != Attachment::Trailer).unwrap_or_default(),
+        jaws: world.tractor.as_ref().and_then(|tractor| tractor.jaws.clone()),
         known: world.known.clone(),
         goods: world.goods.clone(),
         quests: world.quests.clone(),
@@ -241,6 +256,16 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     }
     world.tractor = None;
     crate::tractor::arrive(&mut world);
+    if let Some(load) = kept.trailer {
+        crate::trailer::hitch(&mut world, load);
+    } else if crate::tractor::owned(&world, kept.attachment) {
+        crate::tractor::put_on(&mut world, kept.attachment);
+        if let Some(tractor) = world.tractor.as_mut()
+            && kept.attachment == Attachment::Grapple
+        {
+            tractor.jaws = kept.jaws;
+        }
+    }
     while world.ids.count() < kept.next_id {
         world.ids.next_id();
     }
@@ -269,6 +294,8 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     kept.stock.iter_mut().for_each(piece);
     kept.sled.iter_mut().for_each(piece);
     kept.truck.iter_mut().for_each(piece);
+    kept.trailer.iter_mut().flatten().for_each(piece);
+    kept.jaws.iter_mut().for_each(piece);
     for order in &mut kept.orders {
         order.id = id(order.id);
     }

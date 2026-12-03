@@ -143,7 +143,8 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(cut) = world.cut {
         let mut hints = Vec::new();
         if bucking::piece_at(&world.trunks, cut.line, cut.mark).is_some() {
-            hints.push(key("Z", "cut here"));
+            // The processor saws while `a` is held (D60).
+            hints.push(if crate::tractor::driving(world) { key("hold Z", "cut") } else { key("Z", "cut here") });
         }
         let arrows = if cut.line.toward.is_across() { "<>" } else { "^v" };
         hints.push(key(arrows, "move mark"));
@@ -168,6 +169,7 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if crate::tractor::driving(world) {
         let mut hints = Vec::new();
+        attachment_hints(world, &mut hints);
         if let Some(ghost) = felling::ghost(world) {
             hints.push(if ghost.blocked.is_some() { note("blocked: fell another way") } else { key("hold Z", "fell") });
         }
@@ -270,8 +272,81 @@ fn keys(world: &World) -> Vec<Hint> {
     } else if cow::can_let_go(world) {
         hints.push(key("X", "let go"));
     }
+    if let Some(spot) = crate::trailer::roll_spot(world) {
+        hints.push(if haul::put_blocker(world, &spot).is_none() { key("X", "roll off") } else { note("no room to roll off") });
+    }
     road(world, &mut hints);
     hints
+}
+
+/// In the tractor, the keys of what it carries (D58, D60): at the barn, the
+/// swap to the next attachment owned, or what to let go of first; then the
+/// trailer's, the grapple's or the processor's.
+fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
+    use crate::tractor::{self, Attachment};
+    if tractor::at_barn(world)
+        && let Some(next) = tractor::next(world)
+    {
+        hints.push(if tractor::holding(world) == 0 {
+            key("Z", &format!("{} on", next.name()))
+        } else if world.trailer.is_some() {
+            note("unload to swap")
+        } else {
+            note("let go to swap")
+        });
+    }
+    match tractor::attachment(world) {
+        Some(Attachment::Trailer) => trailer_hints(world, hints),
+        Some(Attachment::Grapple) => grapple_hints(world, hints),
+        Some(Attachment::Processor) if crate::processor::at_hand(world).is_some() => hints.push(key("Z", "process")),
+        _ => {}
+    }
+}
+
+/// The grapple's key (D60): what a fresh `a` does with it.
+fn grapple_hints(world: &World, hints: &mut Vec<Hint>) {
+    use crate::grapple::{self, Offer};
+    let Some(offer) = grapple::offer(world) else { return };
+    let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
+    hints.push(match offer {
+        Offer::Grip(_) => key("Z", "grip"),
+        Offer::Stock => deliver(world),
+        Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
+        Offer::Truck => {
+            let (load, capacity) = (world.truck.as_ref().map_or(0, |truck| truck.load.len()), world.tuning.truck.capacity);
+            if truck::full(world) {
+                note(&format!("truck full {load}/{capacity}"))
+            } else {
+                key("Z", &format!("load truck {load}/{capacity}"))
+            }
+        }
+        Offer::SetDown if grapple::drop_spot(world).is_some_and(|spot| haul::put_blocker(world, &spot).is_none()) => {
+            key("Z", "set down")
+        }
+        Offer::SetDown => note("no room to set down"),
+    });
+}
+
+/// The trailer's keys (D58): unloading in the drop zone, the winch at a log,
+/// and the load.
+fn trailer_hints(world: &World, hints: &mut Vec<Hint>) {
+    let trailer = world.trailer.as_ref();
+    let count = trailer.map_or(0, |trailer| trailer.load.len());
+    let capacity = world.tuning.trailer.capacity;
+    if trailer.is_none() {
+        return;
+    }
+    if count > 0 && crate::trailer::in_zone(world) {
+        hints.push(unload(world, count));
+    } else if crate::trailer::target(world).is_some() {
+        hints.push(if crate::trailer::full(world) {
+            note(&format!("trailer full {count}/{capacity}"))
+        } else {
+            key("hold Z", &format!("winch {count}/{capacity}"))
+        });
+    } else if count > 0 {
+        hints.push(note(&format!("load {count}/{capacity}")));
+    }
 }
 
 /// Near the west road's end on foot, the way to town, or what to leave first

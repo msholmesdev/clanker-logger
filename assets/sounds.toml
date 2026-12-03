@@ -515,3 +515,43 @@ hz = 330
 at = 0.005
 modes = [[1.0, 0.5, 0.06], [2.7, 0.3, 0.04], [5.1, 0.12, 0.02]]
 level = 0.1
+
+# The trailer's winch pulls a log on (D58): a pawl clicking over the ratchet's
+# teeth, quicker as it takes up, over the drum's low groan, a second long.
+[winch]
+energy = -28
+
+[[winch.layer]]
+kind = "modes"
+hz = 1500
+modes = [[1.0, 0.5, 0.012], [2.4, 0.3, 0.008], [4.1, 0.1, 0.005]]
+notes = [[0.0, 1500], [0.11, 1500], [0.21, 1520], [0.30, 1520], [0.38, 1540], [0.46, 1540], [0.53, 1560], [0.60, 1560], [0.67, 1580], [0.74, 1580], [0.81, 1600], [0.88, 1600]]
+level = 0.5
+
+[[winch.layer]]
+kind = "noise"
+filter = "band"
+hz = 240
+q = 3.0
+rise = 0.1
+hold = 0.7
+decay = 0.15
+seconds = 1.0
+level = 0.35
+
+# The trailer hitched, or the felling head put back on, at the barn (D58): a
+# steel pin dropped home in its socket.
+[hitch]
+energy = -26
+
+[[hitch.layer]]
+kind = "thump"
+hz = [180, 90]
+decay = 0.04
+level = 0.5
+
+[[hitch.layer]]
+kind = "modes"
+hz = 760
+modes = [[1.0, 0.5, 0.25], [2.76, 0.3, 0.15], [5.4, 0.12, 0.08]]
+level = 0.25

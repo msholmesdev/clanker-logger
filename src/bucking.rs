@@ -116,7 +116,7 @@ pub fn bounds(trunks: &[Trunk], line: Line, mark: u32) -> Option<(u32, u32)> {
 
 /// The half meter along `trunk`'s line nearest `at`, measured from the stump's
 /// edge; 0 for a point behind it.
-fn nearest_mark(map: &Map, trunk: &Trunk, at: Vec2) -> u32 {
+pub fn nearest_mark(map: &Map, trunk: &Trunk, at: Vec2) -> u32 {
     let start = trunk.point(map, 0);
     let along = match trunk.toward {
         Facing::Right => at.x - start.x,
@@ -202,6 +202,31 @@ pub fn slide(trunks: &[Trunk], on: Line, mark: u32, way: i32) -> Option<u32> {
     }
 }
 
+/// The arrows along the line slide the mark a place a press, repeating when
+/// held: on foot, and in the tractor with the processor on (D60). Returns
+/// whether it moved.
+pub fn slide_mark(trunks: &[Trunk], tuning: &BuckingTuning, cut: &mut Cut, input: &Input) -> bool {
+    let way = way_along(cut.line, input);
+    if way == 0 || way != cut.way {
+        cut.held = 0;
+    }
+    if way != 0 {
+        cut.held = cut.held.saturating_add(1);
+    }
+    cut.way = way;
+    let due = cut.held == 1
+        || (cut.held > tuning.slide_delay
+            && (cut.held - tuning.slide_delay).is_multiple_of(tuning.slide_repeat.max(1)));
+    if way != 0
+        && due
+        && let Some(mark) = slide(trunks, cut.line, cut.mark, way)
+    {
+        cut.mark = mark;
+        return true;
+    }
+    false
+}
+
 /// One step of cut mode: `b` leaves; the swing under way goes on and bites on
 /// its strike step; with no swing, the arrows slide the mark and a held `a`
 /// swings at it. The logger stands still throughout. Returns whether cut mode is open, and so took the step.
@@ -229,22 +254,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         }
     }
 
-    let way = way_along(cut.line, input);
-    if way == 0 || way != cut.way {
-        cut.held = 0;
-    }
-    if way != 0 {
-        cut.held = cut.held.saturating_add(1);
-    }
-    cut.way = way;
-    let due = cut.held == 1
-        || (cut.held > tuning.slide_delay
-            && (cut.held - tuning.slide_delay).is_multiple_of(tuning.slide_repeat.max(1)));
-    if way != 0
-        && due
-        && let Some(mark) = slide(&world.trunks, cut.line, cut.mark, way)
-    {
-        cut.mark = mark;
+    if slide_mark(&world.trunks, &tuning, &mut cut, input) {
         cut.bites = 0;
     }
 
@@ -329,7 +339,8 @@ pub fn meters_text(half_meters: u32) -> String {
 /// The mark, over the figures: a bar across the trunk, cream where a cut may go
 /// and barn red on a cut already made; a tick at each meter from the cut or end
 /// before it to the one after; and the lengths either side, as text on ink, above
-/// a trunk lying across or to the right of one lying up and down.
+/// a trunk lying across or to the right of one lying up and down, or on the
+/// side away from the tractor cutting it with its processor.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(cut) = world.cut else { return };
     let map = &world.map;
@@ -395,12 +406,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
     // lying down.
     let forward = matches!(toward, Facing::Right | Facing::Down);
     let (first_text, second_text) = if forward { (near, far) } else { (far, near) };
+    // From the tractor's seat (D60), on the side of the log away from it, so
+    // the lengths never cover it.
+    let seat = crate::tractor::driven(world).map(|tractor| tractor.facing);
     if across {
         let text = format!("{first_text}|{second_text}");
         let w = 8.0 * text.len() as f32;
-        label(d, vec2(at.x - w / 2.0, at.y - half - 2.0 - 10.0), &text, cut.line.tree);
+        let y = if seat == Some(Facing::Down) { at.y + half + 3.0 } else { at.y - half - 2.0 - 10.0 };
+        label(d, vec2(at.x - w / 2.0, y), &text, cut.line.tree);
     } else {
-        let x = at.x + half + 3.0;
+        let w = 8.0 * first_text.len().max(second_text.len()) as f32;
+        let x = if seat == Some(Facing::Left) { at.x - half - 3.0 - w } else { at.x + half + 3.0 };
         label(d, vec2(x, at.y - 10.0), &first_text, cut.line.tree);
         label(d, vec2(x, at.y + 2.0), &second_text, cut.line.tree);
     }

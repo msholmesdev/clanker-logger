@@ -453,7 +453,7 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
         .frame(u32::from(!sled_across(cow, tuning)))
         .tag(SLED_TAG, 0);
     if let Some(piece) = &cow.load {
-        draw_load(cow, piece, tuning, d);
+        draw_log(sled, load_way(cow, piece, tuning), piece, (SLED_LOAD_TAG, piece.id), d);
     }
     if cow.led {
         let (dx, dy) = cow.facing.delta();
@@ -462,12 +462,11 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The log on the sled, its butt on the sled's middle, lying `load_way`: its
-/// width in lines a pixel apart, a cut end's light wood on each end, or the
-/// crown's tip, turned, on the last.
-fn draw_load(cow: &Cow, piece: &Piece, tuning: &CowTuning, d: &mut DrawList) {
-    let butt = sled_middle(cow, tuning);
-    let way = load_way(cow, piece, tuning);
+/// A log towed flat, its butt at `butt`, lying `way`, tagged `tag`: the
+/// sled's (its butt on the sled's middle) or the trailer's (D58). Its width in
+/// lines a pixel apart, a cut end's light wood on each end, or the crown's
+/// tip, turned, on the last.
+pub fn draw_log(butt: Vec2, way: Vec2, piece: &Piece, (kind, id): (&'static str, u32), d: &mut DrawList) {
     let long = (piece.half_meters * PX_PER_M / 2) as f32;
     let bark = if piece.crown { (long - TIP + 2.0).max(1.0) } else { long };
     let end = butt + way * (bark - 1.0);
@@ -479,22 +478,22 @@ fn draw_load(cow: &Cow, piece: &Piece, tuning: &CowTuning, d: &mut DrawList) {
         if across { vec2(0.0, off) } else { vec2(off, 0.0) }
     };
     for (row, color) in log_colors(piece.species).iter().enumerate() {
-        d.line(butt + side(row), end + side(row), *color).tag(SLED_LOAD_TAG, piece.id);
+        d.line(butt + side(row), end + side(row), *color).tag(kind, id);
     }
     for (row, color) in CUT_COLORS.iter().enumerate() {
         let at = butt + side(row + 1);
         d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
-            .tag(SLED_LOAD_TAG, piece.id);
+            .tag(kind, id);
         if !piece.crown {
             let at = end + side(row + 1);
             d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
-                .tag(SLED_LOAD_TAG, piece.id);
+                .tag(kind, id);
         }
     }
     if piece.crown {
         d.sprite(piece.species.log_sprites(true)[2], butt + way * (long - TIP).max(0.0))
             .rotate(way.angle())
-            .tag(SLED_LOAD_TAG, piece.id);
+            .tag(kind, id);
     }
 }
 

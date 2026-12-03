@@ -6,7 +6,7 @@
 //! The ghost is the trunk's box on the ground, shown whenever a tree is in reach.
 //! It is red when the fall is blocked: by a cell off the map, a solid cell (a
 //! standing tree, a building, water), the rail line, another trunk, the logger,
-//! the cow and its sled, the truck, or the tractor.
+//! the cow and its sled, the truck, or the tractor and its trailer.
 //! Then the last chop is refused; the chops before it still land.
 //!
 //! The stroke under way goes on here whatever it is at: a tree, a sapling
@@ -68,6 +68,8 @@ pub enum Blocker {
     Truck { cell: Cell },
     /// The tractor (D56).
     Tractor { cell: Cell },
+    /// The tractor's trailer (D58).
+    Trailer { cell: Cell },
 }
 
 /// Where a tree would fall one way: the box the trunk would lie in, its cells,
@@ -221,7 +223,8 @@ pub fn fall(world: &World, tree: &Tree, toward: Facing) -> Preview {
     if fall.blocked.is_none() {
         fall.blocked = (crate::cow::in_the_way(world, &fall.cells).map(|cell| Blocker::Cow { cell }))
             .or_else(|| crate::truck::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }))
-            .or_else(|| crate::tractor::in_the_way(world, &fall.cells).map(|cell| Blocker::Tractor { cell }));
+            .or_else(|| crate::tractor::in_the_way(world, &fall.cells).map(|cell| Blocker::Tractor { cell }))
+            .or_else(|| crate::trailer::in_the_way(world, &fall.cells).map(|cell| Blocker::Trailer { cell }));
     }
     fall
 }

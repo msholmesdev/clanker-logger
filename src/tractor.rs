@@ -6,11 +6,15 @@
 //! stuck; it is held off the closed track and out of the ford, and the train
 //! waits for it. It goes at the walk's pace.
 //!
-//! It carries the felling head. Facing a standing tree from the seat, the
-//! ghost shows where it will fall, the way the tractor faces; holding `a`
-//! grips it and fells it in `grip_steps`, the tree shaking all the while, and
-//! letting go lets go. A blocked fall is refused as on foot. The trailer, the
-//! grapple and the processor, swapped at the barn, are to come (M13b, M13c).
+//! It carries one `Attachment` at a time (D56, D60). On the barn's apron a
+//! fresh `a` puts on the next one owned, in the order of `Attachment::ALL`,
+//! refused while the trailer is loaded or the grapple holds a log. The
+//! felling head: facing a standing tree from the seat, the ghost shows where
+//! it will fall, the way the tractor faces; holding `a` grips it and fells it
+//! in `grip_steps`, the tree shaking all the while, and letting go lets go. A
+//! blocked fall is refused as on foot. The trailer (D58, `trailer`), with its
+//! own winch; the grapple (`grapple`), which carries a log in its jaws; and
+//! the processor (`processor`), which cuts at the mark in `saw_steps`.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::player::BEAT_START;
 use crate::trees::TRUNK_KIND;
 use crate::truck::{self, Size};
+use crate::wood::Piece;
 use crate::{Event, Facing, Item, World, barn, felling, shop, town};
 
 /// The tags of the tractor and its shadow.
@@ -48,6 +53,48 @@ pub struct TractorTuning {
     pub speed: f32,
     /// Steps `a` is held at a tree for the felling head to fell it.
     pub grip_steps: u32,
+    /// Steps `a` is held at the mark for the processor to cut there (D60).
+    pub saw_steps: u32,
+}
+
+/// What the tractor carries, one at a time, swapped on the barn's apron
+/// (D56, D60).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Attachment {
+    /// The felling head (M13a), which comes with the tractor.
+    #[default]
+    Head,
+    /// The log trailer, with its winch (D58).
+    Trailer,
+    /// The grapple, which carries a log in its jaws (D60).
+    Grapple,
+    /// The processor, which cuts to length at the mark (D60).
+    Processor,
+}
+
+impl Attachment {
+    /// Every attachment, in the order the apron swaps them.
+    pub const ALL: [Attachment; 4] = [Attachment::Head, Attachment::Trailer, Attachment::Grapple, Attachment::Processor];
+
+    /// Its name in the hint bar.
+    pub fn name(self) -> &'static str {
+        match self {
+            Attachment::Head => "head",
+            Attachment::Trailer => "trailer",
+            Attachment::Grapple => "grapple",
+            Attachment::Processor => "processor",
+        }
+    }
+
+    /// What buys it: none for the head, which comes with the tractor.
+    pub fn item(self) -> Option<Item> {
+        match self {
+            Attachment::Head => None,
+            Attachment::Trailer => Some(Item::Trailer),
+            Attachment::Grapple => Some(Item::Grapple),
+            Attachment::Processor => Some(Item::Processor),
+        }
+    }
 }
 
 /// The felling head's grip on a tree.
@@ -73,6 +120,15 @@ pub struct Tractor {
     pub beat: u32,
     /// The head's grip on a tree, while `a` is held at one.
     pub grip: Option<Grip>,
+    /// What it carries (D60).
+    #[serde(default)]
+    pub attachment: Attachment,
+    /// The log in the grapple's jaws.
+    #[serde(default)]
+    pub jaws: Option<Piece>,
+    /// Steps `a` has been held at the mark, the processor cutting.
+    #[serde(default)]
+    pub saw: u32,
 }
 
 impl Tractor {
@@ -84,6 +140,9 @@ impl Tractor {
             driven: false,
             beat: BEAT_START,
             grip: None,
+            attachment: Attachment::Head,
+            jaws: None,
+            saw: 0,
         }
     }
 
@@ -106,6 +165,76 @@ pub fn driven(world: &World) -> Option<&Tractor> {
 /// Whether the logger is in the tractor.
 pub fn driving(world: &World) -> bool {
     driven(world).is_some()
+}
+
+/// What the tractor carries, if there is one.
+pub fn attachment(world: &World) -> Option<Attachment> {
+    world.tractor.as_ref().map(|tractor| tractor.attachment)
+}
+
+/// Whether the tractor is driven with `attachment` on.
+pub fn working(world: &World, attachment: Attachment) -> bool {
+    driven(world).is_some_and(|tractor| tractor.attachment == attachment)
+}
+
+/// Whether `attachment` is owned: the head with the tractor, the rest once
+/// bought.
+pub fn owned(world: &World, attachment: Attachment) -> bool {
+    attachment.item().is_none_or(|item| shop::owned(world, item))
+}
+
+/// The attachment a swap would put on: the next owned after the one on, in
+/// the order of `Attachment::ALL`.
+pub fn next(world: &World) -> Option<Attachment> {
+    let on = attachment(world)?;
+    let at = Attachment::ALL.iter().position(|&one| one == on)?;
+    (1..Attachment::ALL.len())
+        .map(|k| Attachment::ALL[(at + k) % Attachment::ALL.len()])
+        .find(|&one| owned(world, one))
+}
+
+/// Whether the tractor, driven, stands with the barn's apron under its
+/// footprint, the barn built and an attachment besides the head owned: where
+/// a fresh `a` swaps.
+pub fn at_barn(world: &World) -> bool {
+    let Some(tractor) = driven(world) else { return false };
+    let (x, y) = barn::apron(world);
+    barn::built(world) && next(world).is_some() && tractor.rect().contains(vec2(x as f32, y as f32))
+}
+
+/// What keeps the attachment on from coming off, as the logs it holds: the
+/// trailer's load, or the log in the grapple's jaws.
+pub fn holding(world: &World) -> u32 {
+    let trailer = world.trailer.as_ref().map_or(0, |trailer| trailer.load.len() as u32);
+    let jaws = world.tractor.as_ref().map_or(0, |tractor| u32::from(tractor.jaws.is_some()));
+    trailer + jaws
+}
+
+/// Swaps what the tractor carries for the next one owned: the trailer
+/// hitched behind it or left in the barn as it comes or goes. Refused while
+/// the trailer is loaded or the grapple holds a log.
+pub fn swap(world: &mut World, events: &mut Vec<Event>) {
+    let logs = holding(world);
+    if logs > 0 {
+        events.push(Event::SwapRefused { logs });
+        return;
+    }
+    let Some(next) = next(world) else { return };
+    put_on(world, next);
+    events.push(Event::Attached { attachment: next });
+}
+
+/// Puts `attachment` on the tractor, hitching the trailer behind it or
+/// leaving it in the barn: a swap's, a load's and a start's.
+pub fn put_on(world: &mut World, attachment: Attachment) {
+    let Some(tractor) = world.tractor.as_mut() else { return };
+    tractor.attachment = attachment;
+    tractor.grip = None;
+    tractor.saw = 0;
+    world.trailer = None;
+    if attachment == Attachment::Trailer {
+        crate::trailer::hitch(world, Vec::new());
+    }
 }
 
 /// Whether the tractor stands within the logger's reach: its footprint under
@@ -163,6 +292,10 @@ pub fn board(world: &mut World, events: &mut Vec<Event>) {
     tractor.driven = true;
     tractor.beat = BEAT_START;
     tractor.grip = None;
+    tractor.saw = 0;
+    if let Some(trailer) = world.trailer.as_mut() {
+        trailer.winch = None;
+    }
     let (at, facing) = (tractor.at, tractor.facing);
     truck::seat_at(&mut world.player, at, facing);
     events.push(Event::TractorStarted);
@@ -184,6 +317,10 @@ pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
     tractor.driven = false;
     tractor.beat = BEAT_START;
     tractor.grip = None;
+    tractor.saw = 0;
+    if let Some(trailer) = world.trailer.as_mut() {
+        trailer.winch = None;
+    }
     world.player = crate::Player::standing_at(feet);
     world.player.facing = facing;
     events.push(Event::GotOut);
@@ -191,8 +328,26 @@ pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
 
 /// The box in front of the tractor's footprint the way it faces, `REACH` deep.
 pub fn reach(tractor: &Tractor) -> Rect {
+    front(tractor, REACH)
+}
+
+/// The middle of the tractor's front edge, a pixel inside its footprint:
+/// where the grapple holds a log and the processor's mark starts.
+pub fn nose(tractor: &Tractor) -> Vec2 {
+    let (rect, middle) = (tractor.rect(), tractor.middle());
+    match tractor.facing {
+        Facing::Right => vec2(rect.right() - 1.0, middle.y),
+        Facing::Left => vec2(rect.x, middle.y),
+        Facing::Down => vec2(middle.x, rect.bottom() - 1.0),
+        Facing::Up => vec2(middle.x, rect.y),
+    }
+}
+
+/// The box in front of the tractor's footprint the way it faces, `depth`
+/// deep.
+pub fn front(tractor: &Tractor, depth: i32) -> Rect {
     let rect = tractor.rect();
-    let r = REACH as f32;
+    let r = depth as f32;
     match tractor.facing {
         Facing::Up => Rect::new(rect.x, rect.y - r, rect.w, r),
         Facing::Down => Rect::new(rect.x, rect.bottom(), rect.w, r),
@@ -203,9 +358,12 @@ pub fn reach(tractor: &Tractor) -> Rect {
 
 /// The index of the standing tree in the head's reach, if any: of the trunk
 /// cells in front of the tractor, the one nearest its middle across the way it
-/// faces.
+/// faces. None while another attachment is on in the head's place.
 pub fn target(world: &World) -> Option<usize> {
     let tractor = world.tractor.as_ref()?;
+    if tractor.attachment != Attachment::Head {
+        return None;
+    }
     let cell = felling::nearest_in(&world.map, reach(tractor), tractor.middle(), tractor.facing, |kind| {
         kind == TRUNK_KIND
     })?;
@@ -219,10 +377,13 @@ pub fn ghost(world: &World) -> Option<felling::Preview> {
     Some(felling::fall(world, &world.trees[index], tractor.facing))
 }
 
-/// One step in the tractor: a fresh `b` gets out; `a` held at a tree in reach
-/// grips it, and on the last step of the grip fells it, unless its fall is
-/// blocked, which a fresh press hears refused; and otherwise the arrows drive
-/// it as the truck is driven, at the tractor's speed.
+/// One step in the tractor: a fresh `b` gets out; on the barn's apron a
+/// fresh `a` swaps; the attachment on has `a` (the trailer's winch, the
+/// grapple's jaws, the processor opening on a log); with the head, `a` held
+/// at a tree in reach grips it, and on the last step of the grip fells it,
+/// unless its fall is blocked, which a fresh press hears refused; and
+/// otherwise the arrows drive it as the truck is driven, at the tractor's
+/// speed.
 pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.b {
@@ -230,6 +391,21 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         return;
     }
     world.player.idle = world.player.idle.saturating_add(1);
+    let still = if pressed.a && at_barn(world) {
+        swap(world, events);
+        true
+    } else {
+        match attachment(world) {
+            Some(Attachment::Trailer) => crate::trailer::drive(world, input, events),
+            Some(Attachment::Grapple) => crate::grapple::drive(world, input, events),
+            Some(Attachment::Processor) => crate::processor::press(world, input),
+            _ => false,
+        }
+    };
+    if still {
+        world.rail.held_back = false;
+        return;
+    }
     if input.a
         && let Some(index) = target(world)
     {
@@ -312,12 +488,20 @@ pub fn near_cell(world: &World, cell: Cell) -> bool {
 }
 
 /// The sprite the tractor shows facing `facing`: from the side, flipped to
-/// face left, from the front, or from behind.
-pub fn sprite(facing: Facing) -> &'static str {
+/// face left, from the front, or from behind; with its felling head, bare
+/// with the trailer on in its place (D58), or with the grapple or the
+/// processor out front (D60).
+pub fn sprite(facing: Facing, attachment: Attachment) -> &'static str {
+    let views = match attachment {
+        Attachment::Head => ["tractor_side", "tractor_front", "tractor_back"],
+        Attachment::Trailer => ["tractor_side_bare", "tractor_front_bare", "tractor_back_bare"],
+        Attachment::Grapple => ["tractor_side_grapple", "tractor_front_grapple", "tractor_back_grapple"],
+        Attachment::Processor => ["tractor_side_processor", "tractor_front_processor", "tractor_back_processor"],
+    };
     match facing {
-        Facing::Left | Facing::Right => "tractor_side",
-        Facing::Down => "tractor_front",
-        Facing::Up => "tractor_back",
+        Facing::Left | Facing::Right => views[0],
+        Facing::Down => views[1],
+        Facing::Up => views[2],
     }
 }
 
@@ -329,22 +513,25 @@ pub fn foot(tractor: &Tractor) -> i32 {
 /// The tractor's shadow, with the others.
 pub fn draw_shadow(world: &World, d: &mut DrawList) {
     let Some(tractor) = &world.tractor else { return };
-    d.sprite(sprite(tractor.facing), tractor.middle() + SHADOW)
+    d.sprite(sprite(tractor.facing, tractor.attachment), tractor.middle() + SHADOW)
         .flip_x(tractor.facing == Facing::Left)
         .blend(Blend::Darker)
         .tag(TRACTOR_SHADOW_TAG, 0);
 }
 
-/// The tractor among the figures, shaking a pixel while its head grips.
+/// The tractor among the figures, shaking a pixel while its head grips or
+/// its processor cuts, and the log in the grapple's jaws over it.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(tractor) = &world.tractor else { return };
-    let shake = match tractor.grip {
-        Some(grip) if grip.step % 4 < 2 => vec2(0.0, -1.0),
+    let working = tractor.grip.map(|grip| grip.step).or((tractor.saw > 0).then_some(tractor.saw));
+    let shake = match working {
+        Some(step) if step % 4 < 2 => vec2(0.0, -1.0),
         _ => Vec2::ZERO,
     };
-    d.sprite(sprite(tractor.facing), tractor.middle() + shake)
+    d.sprite(sprite(tractor.facing, tractor.attachment), tractor.middle() + shake)
         .flip_x(tractor.facing == Facing::Left)
         .tag(TRACTOR_TAG, 0);
+    crate::grapple::draw_held(tractor, d);
 }
 
 /// The footprint and the head's reach, in the debug layer.
@@ -368,6 +555,25 @@ pub fn check(world: &World) -> Result<(), String> {
             tractor.at, tractor.facing
         ));
     }
+    if !owned(world, tractor.attachment) {
+        return Err(format!("the {} on, never bought", tractor.attachment.name()));
+    }
+    if (tractor.attachment == Attachment::Trailer) != world.trailer.is_some() {
+        return Err(format!("the {} on, and the trailer hitched {}", tractor.attachment.name(), world.trailer.is_some()));
+    }
+    if tractor.jaws.is_some() && tractor.attachment != Attachment::Grapple {
+        return Err(format!("a log in the grapple's jaws with the {} on", tractor.attachment.name()));
+    }
+    if tractor.grip.is_some() && tractor.attachment != Attachment::Head {
+        return Err(format!("the head grips with the {} on", tractor.attachment.name()));
+    }
+    let cutting = tractor.driven && world.cut.is_some();
+    if cutting && tractor.attachment != Attachment::Processor {
+        return Err(format!("cut mode open in the tractor with the {} on", tractor.attachment.name()));
+    }
+    if tractor.saw > 0 && (!cutting || tractor.saw >= world.tuning.tractor.saw_steps) {
+        return Err(format!("the processor saws {} steps, in cut mode {cutting}", tractor.saw));
+    }
     if let Some(grip) = tractor.grip {
         if !tractor.driven || grip.step >= world.tuning.tractor.grip_steps {
             return Err(format!("the head grips {grip:?}, driven {}", tractor.driven));
@@ -384,8 +590,8 @@ pub fn check(world: &World) -> Result<(), String> {
         if seat != tractor.middle() {
             return Err(format!("driving with the logger at {seat:?}, not the tractor's middle {:?}", tractor.middle()));
         }
-        if world.carry.is_some() || world.cut.is_some() || world.menu.is_some() || world.player.chop.is_some() {
-            return Err("driving while carrying, cutting, in the menu or swinging".to_string());
+        if world.carry.is_some() || world.menu.is_some() || world.player.chop.is_some() {
+            return Err("driving while carrying, in the menu or swinging".to_string());
         }
     }
     Ok(())

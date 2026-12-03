@@ -140,14 +140,16 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_four() {
     // The general store sells nothing: it buys goods (D53).
     assert!(for_sale(&world, Store::Goods).is_empty());
     // Every item is sold by one of them, the chainsaw once the bow saw is
-    // owned and the tractor once the barn stands (D56).
+    // owned, the tractor once the barn stands (D56) and the trailer once the
+    // tractor is owned (D58).
     let mut owner = world.clone();
-    owner.bought.push(Item::BowSaw);
+    owner.bought.extend([Item::BowSaw, Item::Tractor]);
     owner.barn = Some(logger::Barn { built: true });
     let sold: usize = [Store::Warehouse, Store::Farm, Store::Hardware, Store::Garage]
         .into_iter()
         .map(|store| for_sale(&owner, store).len())
         .sum();
+    // The tractor owned is still listed, as an owned item is.
     assert_eq!(sold, Item::ALL.len());
 }
 

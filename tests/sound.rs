@@ -80,6 +80,15 @@ fn every_event() -> Vec<Event> {
         Event::QuestDone { quest: logger::quests::Quest::Fence, pay: 160, money: 160 },
         Event::TractorStarted,
         Event::Gripped { tree: 4 },
+        Event::Attached { attachment: logger::Attachment::Trailer },
+        Event::SwapRefused { logs: 1 },
+        Event::Grappled { piece: 4 },
+        Event::BedTooShort { piece: 4, half_meters: 22 },
+        Event::Sawing { trunk: 4 },
+        Event::Winching { piece: 4 },
+        Event::Winched { piece: 4, load: 1 },
+        Event::TrailerFull { piece: 4 },
+        Event::RolledOff { trunk: 4 },
         Event::BarnBuilt,
         Event::TimberShort { item: Item::Barn, have: 2, need: 8 },
         Event::LotBlocked { item: Item::Barn, by: logger::barn::Blocker::Vehicle },
@@ -132,6 +141,9 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "quest_refused",
         "timber_short",
         "lot_blocked",
+        "swap_refused",
+        "trailer_full",
+        "bed_too_short",
     ];
     let events = every_event();
     for event in &events {

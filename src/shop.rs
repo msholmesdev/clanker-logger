@@ -10,7 +10,8 @@
 //! then its seller does not list it. The cow and the truck, bought, wait at the
 //! west road's end for the logger to bring home. The barn (D56) takes timber
 //! from stock as well as money, and is refused short of it or with its lot not
-//! clear; the garage sells the tractor once the barn stands.
+//! clear; the garage sells the tractor once the barn stands, and the trailer
+//! once the tractor is owned (D58), kept in the barn.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,11 +43,17 @@ pub enum Item {
     Barn,
     /// The tractor (D56), whose felling head fells a tree while `a` is held.
     Tractor,
+    /// The trailer (D58), towed by the tractor, whose winch loads it.
+    Trailer,
+    /// The grapple (D60), the tractor's, which carries a log in its jaws.
+    Grapple,
+    /// The processor (D60), the tractor's, which cuts at the mark at once.
+    Processor,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 10] = [
+    pub const ALL: [Item; 13] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
@@ -55,6 +62,9 @@ impl Item {
         Item::BowSaw,
         Item::Truck,
         Item::Tractor,
+        Item::Trailer,
+        Item::Grapple,
+        Item::Processor,
         Item::Chainsaw,
         Item::Grinder,
     ];
@@ -73,6 +83,9 @@ impl Item {
             Item::Workshop => tuning.workshop_price,
             Item::Barn => tuning.barn_price,
             Item::Tractor => tuning.tractor_price,
+            Item::Trailer => tuning.trailer_price,
+            Item::Grapple => tuning.grapple_price,
+            Item::Processor => tuning.processor_price,
         }
     }
 
@@ -90,6 +103,9 @@ impl Item {
             Item::Workshop => "Workshop".to_string(),
             Item::Barn => "Barn".to_string(),
             Item::Tractor => "Tractor".to_string(),
+            Item::Trailer => "Log trailer".to_string(),
+            Item::Grapple => "Log grapple".to_string(),
+            Item::Processor => "Processor head".to_string(),
         }
     }
 
@@ -120,6 +136,12 @@ impl Item {
             Item::Tractor => {
                 "Hold Z at a tree to fell it in a moment. Slow, and no ford.".to_string()
             }
+            Item::Trailer => format!(
+                "Its winch takes {} logs, whole ones too. Swap it on at the barn.",
+                tuning.trailer.capacity
+            ),
+            Item::Grapple => "Carries any log in its jaws, to stock, the truck or the ground.".to_string(),
+            Item::Processor => "Cuts a log at the mark you slide, in a moment.".to_string(),
         }
     }
 
@@ -129,7 +151,7 @@ impl Item {
             Item::Capacity | Item::Saplings | Item::Workshop | Item::Barn => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
-            Item::Truck | Item::Tractor => Some(Store::Garage),
+            Item::Truck | Item::Tractor | Item::Trailer | Item::Grapple | Item::Processor => Some(Store::Garage),
             Item::Bridge => None,
         }
     }
@@ -169,6 +191,12 @@ pub struct ShopTuning {
     pub barn_half_meters: u32,
     /// The price of the tractor, on sale once the barn stands (D56).
     pub tractor_price: u32,
+    /// The price of the trailer, on sale once the tractor is owned (D58).
+    pub trailer_price: u32,
+    /// The prices of the grapple and the processor, on sale once the
+    /// tractor is owned (D60).
+    pub grapple_price: u32,
+    pub processor_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -177,11 +205,13 @@ pub fn owned(world: &World, item: Item) -> bool {
 }
 
 /// Whether `item` is on sale: the chainsaw once the bow saw is owned, the
-/// tractor once the barn stands (D56), the rest always.
+/// tractor once the barn stands (D56), the trailer, the grapple and the
+/// processor once the tractor is owned (D58, D60), the rest always.
 pub fn on_sale(world: &World, item: Item) -> bool {
     match item {
         Item::Chainsaw => owned(world, Item::BowSaw),
         Item::Tractor => crate::barn::built(world),
+        Item::Trailer | Item::Grapple | Item::Processor => owned(world, Item::Tractor),
         _ => true,
     }
 }
@@ -249,6 +279,11 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
 pub fn check(world: &World) -> Result<(), String> {
     if owned(world, Item::Chainsaw) && !owned(world, Item::BowSaw) {
         return Err("the chainsaw is owned without the bow saw".to_string());
+    }
+    for item in [Item::Trailer, Item::Grapple, Item::Processor] {
+        if owned(world, item) && !owned(world, Item::Tractor) {
+            return Err(format!("{item:?} is owned without the tractor"));
+        }
     }
     for (index, item) in world.bought.iter().enumerate() {
         if !item.once() {

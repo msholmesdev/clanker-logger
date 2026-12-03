@@ -17,7 +17,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
-    barn, smoke, town, tractor, trees, truck, warehouse, water, wood,
+    barn, grapple, smoke, town, tractor, trailer, trees, truck, warehouse, water, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -33,6 +33,8 @@ enum Thing {
     Barn,
     /// The tractor (D56).
     Tractor,
+    /// Its trailer (D58).
+    Trailer,
     /// An animal on the ground: an index into the wildlife's animals.
     Animal(usize),
     Player,
@@ -67,6 +69,8 @@ pub fn world(world: &World, d: &mut DrawList) {
     felling::draw(world, d);
     bucking::draw(world, d);
     haul::draw(world, d);
+    trailer::draw_over(world, d);
+    grapple::draw_over(world, d);
     planting::draw_ghost(world, d);
     animals::draw_flying(world, view, d);
     smoke::draw(world, d);
@@ -92,6 +96,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     cow::draw_shadow(world, d);
     truck::draw_shadow(world, d);
     tractor::draw_shadow(world, d);
+    trailer::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
     if !truck::riding(world) {
@@ -100,6 +105,8 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     wood::draw(&world.trunks, &world.map, view, d);
     warehouse::draw_pile(world, d);
     cow::draw_ground(world, d);
+    trailer::draw_ground(world, d);
+    grapple::draw_ground(world, d);
     felling::draw_ground(world, d);
     haul::draw_ground(world, d);
     planting::draw_ground(world, d);
@@ -139,6 +146,9 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(tractor) = &world.tractor {
         things.push((tractor::foot(tractor), Thing::Tractor));
+    }
+    if let Some(trailer) = &world.trailer {
+        things.push((trailer::foot(trailer, world.tuning.trailer.span), Thing::Trailer));
     }
     if let Some(foot) = barn::foot(world) {
         things.push((foot, Thing::Barn));
@@ -191,6 +201,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Cow => cow::draw(world, d),
             Thing::Truck => truck::draw(world, d),
             Thing::Tractor => tractor::draw(world, d),
+            Thing::Trailer => trailer::draw(world, d),
             Thing::Barn => barn::draw(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
@@ -214,6 +225,7 @@ fn debug(world: &World, view: Rect, d: &mut DrawList) {
     cow::draw_debug(world, d);
     truck::draw_debug(world, d);
     tractor::draw_debug(world, d);
+    trailer::draw_debug(world, d);
     animals::draw_debug(world, d);
     rail::draw_debug(world, d);
 }

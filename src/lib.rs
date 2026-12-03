@@ -15,11 +15,13 @@
 //! and birds wander the grass and keep away from the logger. A workshop on the
 //! warehouse (D53) makes goods from short pieces, sold at a general store in
 //! town. A barn built of the logger's own timber (D56) houses the tractor,
-//! whose felling head fells a tree while `a` is held.
+//! whose felling head fells a tree while `a` is held, and its trailer (D58),
+//! whose winch takes three logs, whole ones too, its grapple, which carries
+//! any log, and its processor, which cuts at the mark at once (D60).
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `barn`, `tractor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -55,6 +57,9 @@ pub mod town;
 pub mod folk;
 pub mod quests;
 pub mod tractor;
+pub mod trailer;
+pub mod grapple;
+pub mod processor;
 pub mod trees;
 pub mod truck;
 pub mod warehouse;
@@ -83,7 +88,8 @@ pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
 pub use barn::Barn;
 pub use tools::{Tool, ToolsTuning};
-pub use tractor::{Tractor, TractorTuning};
+pub use tractor::{Attachment, Tractor, TractorTuning};
+pub use trailer::{Trailer, TrailerTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
@@ -116,6 +122,7 @@ pub struct Tuning {
     pub cow: CowTuning,
     pub truck: TruckTuning,
     pub tractor: TractorTuning,
+    pub trailer: TrailerTuning,
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
@@ -199,6 +206,10 @@ pub struct World {
     /// The tractor, once bought (D56).
     #[serde(default)]
     pub tractor: Option<Tractor>,
+    /// The trailer, while it is hitched to the tractor (D58); unhitched, it is
+    /// in the barn, empty.
+    #[serde(default)]
+    pub trailer: Option<Trailer>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -402,6 +413,7 @@ impl Game for World {
             truck: None,
             barn: None,
             tractor: None,
+            trailer: None,
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -447,6 +459,8 @@ impl Game for World {
             true
         } else if in_town {
             town::press(self, input, events)
+        } else if self.cut.is_some() && tractor::driving(self) {
+            processor::step(self, input, events)
         } else if self.cut.is_some() {
             bucking::step(self, input, events)
         } else if truck::driving(self) {
@@ -463,6 +477,7 @@ impl Game for World {
                 || haul::step(self, input, events)
                 || truck::press(self, input, events)
                 || tractor::press(self, input, events)
+                || trailer::press(self, input, events)
                 || cow::press(self, input, events)
                 || river::press(self, input, events)
                 || menu::open(self, input)
@@ -482,6 +497,7 @@ impl Game for World {
             self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
         cow::step(self);
+        trailer::step(self);
         folk::step(self);
         // The line keeps to the clock, which stands still through sleep's fade.
         if !asleep {
@@ -524,6 +540,7 @@ impl Game for World {
         truck::check(self)?;
         barn::check(self)?;
         tractor::check(self)?;
+        trailer::check(self)?;
         rail::check(self)?;
         river::check(self)?;
         clock::check(self)?;

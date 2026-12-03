@@ -88,6 +88,27 @@ pub enum Event {
     TractorStarted,
     /// The tractor's felling head gripped tree `tree`, `a` held at it (D56).
     Gripped { tree: u32 },
+    /// At the barn, the tractor swapped what it carries for `attachment`
+    /// (D58, D60).
+    Attached { attachment: crate::tractor::Attachment },
+    /// The attachment on was not swapped off, holding `logs`: the trailer's
+    /// load or the grapple's log (D58, D60).
+    SwapRefused { logs: u32 },
+    /// The grapple took log `piece` in its jaws (D60).
+    Grappled { piece: u32 },
+    /// The grapple's log `piece`, `half_meters` long, is longer than the
+    /// truck's bed, and stays in its jaws (D60).
+    BedTooShort { piece: u32, half_meters: u32 },
+    /// The processor began sawing trunk `trunk` at the mark, `a` held (D60).
+    Sawing { trunk: u32 },
+    /// The trailer's winch began pulling log `piece` on, `a` held (D58).
+    Winching { piece: u32 },
+    /// Log `piece` went onto the trailer, which now holds `load` (D58).
+    Winched { piece: u32, load: u32 },
+    /// The trailer is full, and log `piece` stays where it lies (D58).
+    TrailerFull { piece: u32 },
+    /// The last log on the trailer was rolled off onto the ground (D58).
+    RolledOff { trunk: u32 },
     /// The barn's site stood as a barn at morning (D56).
     BarnBuilt,
     /// `item`, the barn, was refused: the stock holds `have` of the `need`

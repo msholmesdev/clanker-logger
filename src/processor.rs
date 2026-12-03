@@ -1,0 +1,109 @@
+//! The processor (D56, D60), one of the tractor's attachments, sold at the
+//! garage once the tractor is owned and kept in the barn. It cuts to length:
+//! from the seat, a fresh `a` at a log lying in front of the tractor, `REACH`
+//! deep, opens cut mode on its line (`bucking::Cut`), the mark at the half
+//! meter nearest the tractor's nose. The tractor holds still; the arrows along
+//! the log slide the mark as on foot (`bucking::slide_mark`); `a` held at the
+//! mark saws through in `saw_steps`, a quarter second, and letting go sooner
+//! starts again; `b` closes it. The choice of where to cut stays the
+//! logger's, and only the waiting goes. It does not fell.
+
+use engine::prelude::*;
+
+use crate::bucking::{self, Cut};
+use crate::tractor::{self, Attachment};
+use crate::{Event, World};
+
+/// How far in front of the footprint a log is in the processor's reach, in
+/// pixels.
+pub const REACH: i32 = 8;
+
+/// Whether the tractor is driven with the processor on.
+pub fn on(world: &World) -> bool {
+    tractor::working(world, Attachment::Processor)
+}
+
+/// The log in the processor's reach that can be cut, with cut mode shut, and
+/// the mark cut mode would open at on it: the place a cut may go nearest the
+/// tractor's nose. Of two, the one whose mark is nearer, ties to the first.
+pub fn at_hand(world: &World) -> Option<(usize, u32)> {
+    if !on(world) || world.cut.is_some() {
+        return None;
+    }
+    let tractor = world.tractor.as_ref()?;
+    let (near, nose) = (tractor::front(tractor, REACH), tractor::nose(tractor));
+    let mut best: Option<(f32, usize, u32)> = None;
+    for (index, trunk) in world.trunks.iter().enumerate() {
+        if !trunk.rect(&world.map).overlaps(near) {
+            continue;
+        }
+        let Some((first, last)) = bucking::cuttable(trunk) else { continue };
+        let mark = bucking::nearest_mark(&world.map, trunk, nose).clamp(first, last);
+        let off = (trunk.point(&world.map, mark) - nose).length();
+        if best.is_none_or(|(least, _, _)| off < least) {
+            best = Some((off, index, mark));
+        }
+    }
+    best.map(|(_, index, mark)| (index, mark))
+}
+
+/// The processor's part of a step in the tractor, after `b` and the barn's
+/// swap: a fresh `a` at a log opens cut mode on it. Returns whether it did,
+/// the tractor standing still.
+pub fn press(world: &mut World, input: &Input) -> bool {
+    if !input.newly_pressed(&world.prev_input).a {
+        return false;
+    }
+    let Some((index, mark)) = at_hand(world) else { return false };
+    world.cut = Some(Cut {
+        line: world.trunks[index].line(),
+        mark,
+        bites: 0,
+        way: 0,
+        held: 0,
+    });
+    if let Some(tractor) = world.tractor.as_mut() {
+        tractor.saw = 0;
+    }
+    true
+}
+
+/// One step of cut mode from the seat: a fresh `b` closes it; the arrows slide
+/// the mark; `a` held at a place a cut may go saws, and on the `saw_steps`th
+/// step cuts there. Returns true: the tractor stands still.
+pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    let Some(mut cut) = world.cut else { return false };
+    let saw = world.tractor.as_ref().map_or(0, |tractor| tractor.saw);
+    if input.newly_pressed(&world.prev_input).b {
+        world.cut = None;
+        set_saw(world, 0);
+        return true;
+    }
+    let tuning = world.tuning.bucking.clone();
+    let mut saw = if bucking::slide_mark(&world.trunks, &tuning, &mut cut, input) { 0 } else { saw };
+    world.cut = Some(cut);
+    let at = bucking::piece_at(&world.trunks, cut.line, cut.mark);
+    let (Some(index), true) = (at, input.a) else {
+        set_saw(world, 0);
+        return true;
+    };
+    let id = world.trunks[index].id;
+    saw += 1;
+    if saw == 1 {
+        events.push(Event::Sawing { trunk: id });
+    }
+    if saw >= world.tuning.tractor.saw_steps.max(1) {
+        saw = 0;
+        let piece = bucking::buck(world, index, cut.mark);
+        let meters = [world.trunks[index].meters(), world.trunks[index + 1].meters()];
+        events.push(Event::Bucked { trunk: id, into: [id, piece], meters });
+    }
+    set_saw(world, saw);
+    true
+}
+
+fn set_saw(world: &mut World, saw: u32) {
+    if let Some(tractor) = world.tractor.as_mut() {
+        tractor.saw = saw;
+    }
+}

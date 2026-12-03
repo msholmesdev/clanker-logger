@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 48] = [
+pub const STARTS: [&str; 52] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -59,6 +59,10 @@ pub const STARTS: [&str; 48] = [
     "barn_ready",
     "barn",
     "tractor",
+    "trailer",
+    "winch",
+    "grapple",
+    "processor",
 ];
 
 /// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
@@ -234,11 +238,14 @@ pub fn build(world: &mut World, name: &str) {
                 })
                 .collect();
         }
-        // `at_warehouse` with the barn's timber (D56) added to the stock, 8
-        // pieces of 4 m pine, and its price in money.
+        // `at_warehouse` with the barn's timber (D56) added to the stock, the
+        // tuning's `barn_pieces` of 4 m pine, and its price in money.
         "barn_ready" => {
             build(world, "at_warehouse");
             let (count, species, half_meters) = barn::timber(world);
+            // As many of `at_warehouse`'s pieces as leave the timber room.
+            let room = warehouse::capacity(world).saturating_sub(count) as usize;
+            world.stock.truncate(room);
             for _ in 0..count {
                 let id = world.ids.next_id();
                 world.stock.push(Piece {
@@ -268,6 +275,43 @@ pub fn build(world: &mut World, name: &str) {
                 (tractor.at, tractor.facing) = (at, Facing::Right);
             }
             tractor::board(world, &mut Vec::new());
+        }
+        // `barn` with the trailer bought too (D58), the logger in the tractor
+        // on the barn's apron with its head on: `a` swaps the trailer on.
+        "trailer" => {
+            build(world, "barn");
+            world.bought.push(Item::Trailer);
+            tractor::board(world, &mut Vec::new());
+        }
+        // `by_trunk`'s 11 m trunk lying east, the barn, the tractor and the
+        // trailer, hitched and standing beside the trunk, the logger in the
+        // tractor: holding `a` winches the trunk on.
+        "winch" => {
+            build(world, "by_trunk");
+            world.bought.extend([Item::Barn, Item::Tractor, Item::Trailer]);
+            barn::raise(world);
+            world.barn = Some(crate::Barn { built: true });
+            tractor::arrive(world);
+            let index = world.trunks.len() - 1;
+            let at = trailer_by(world, index).expect("room for the trailer beside the trunk");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, Facing::Right);
+            }
+            crate::trailer::hitch(world, Vec::new());
+            tractor::board(world, &mut Vec::new());
+        }
+        // `by_trunk`'s 11 m trunk lying east, the barn, the tractor and the
+        // grapple (D60), on, the logger in the tractor facing the trunk from
+        // above or below its middle, found by `facing_log`: `a` grips it.
+        "grapple" => {
+            build(world, "by_trunk");
+            at_log_with(world, Item::Grapple, tractor::Attachment::Grapple);
+        }
+        // That with the processor (D60) on in its place: `a` opens cut mode
+        // on the trunk, the mark at its middle.
+        "processor" => {
+            build(world, "by_trunk");
+            at_log_with(world, Item::Processor, tractor::Attachment::Processor);
         }
         // In town at the general store's door (D53), the workshop owned and
         // the goods of `SELLING_PACK` in the pack, with no money.
@@ -758,6 +802,96 @@ pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> 
         found.push((distance(tree.trunk), tree.id, index, at));
     }
     found.into_iter().min().map(|(_, _, index, at)| (index, at))
+}
+
+/// The barn, the tractor and `item` bought, `attachment` on, and the logger
+/// in the tractor facing the last trunk lying, found by `facing_log`.
+fn at_log_with(world: &mut World, item: Item, attachment: tractor::Attachment) {
+    world.bought.extend([Item::Barn, Item::Tractor, item]);
+    barn::raise(world);
+    world.barn = Some(crate::Barn { built: true });
+    tractor::arrive(world);
+    let index = world.trunks.len() - 1;
+    let (at, facing) = facing_log(world, index).expect("room for the tractor facing the trunk");
+    if let Some(tractor) = world.tractor.as_mut() {
+        (tractor.at, tractor.facing) = (at, facing);
+    }
+    tractor::put_on(world, attachment);
+    tractor::board(world, &mut Vec::new());
+}
+
+/// Where the tractor stands facing the trunk or piece at `index` across it,
+/// down at it from above or up at it from below, with the log in the `REACH`
+/// of the grapple and the processor: of the places where it fits off the
+/// track and off the log, the one whose nose is nearest the log's middle,
+/// above it if there is one there (D60).
+pub fn facing_log(world: &World, index: usize) -> Option<((i32, i32), Facing)> {
+    let rect = world.trunks[index].rect(&world.map);
+    let middle = rect.center();
+    let track = rail::track(&world.map);
+    let mut best: Option<(i64, (i32, i32), Facing)> = None;
+    for facing in [Facing::Down, Facing::Up] {
+        if best.is_some() {
+            break;
+        }
+        for x in rect.x as i32..rect.right() as i32 {
+            for y in rect.y as i32 - 20..rect.bottom() as i32 + 20 {
+                let mut probe = crate::Tractor::standing_at((x, y));
+                probe.facing = facing;
+                let body = probe.rect();
+                if !truck::fits(&world.map, body)
+                    || body.overlaps(track)
+                    || body.overlaps(rect)
+                    || !tractor::front(&probe, crate::grapple::REACH).overlaps(rect)
+                {
+                    continue;
+                }
+                let off = (tractor::nose(&probe) - middle).length() as i64;
+                if best.is_none_or(|(least, _, _)| off < least) {
+                    best = Some((off, (x, y), facing));
+                }
+            }
+        }
+    }
+    best.map(|(_, at, facing)| (at, facing))
+}
+
+/// Where the tractor, facing east, stands so the trailer straight behind it
+/// has the trunk or piece at `index` in its winch's reach: of the places
+/// beside it above and below where the tractor and its trailer fit off the
+/// track and off the log, and the logger is not, the one nearest the log's
+/// middle (D58).
+pub fn trailer_by(world: &World, index: usize) -> Option<(i32, i32)> {
+    let rect = world.trunks[index].rect(&world.map);
+    let middle = rect.center();
+    let (gap, span) = crate::trailer::lengths(world);
+    let track = rail::track(&world.map);
+    let mut best: Option<(i64, (i32, i32))> = None;
+    let rows = (4..14).flat_map(|dy| [rect.y as i32 - dy, rect.bottom() as i32 + dy]);
+    for y in rows {
+        for x in rect.x as i32..rect.right() as i32 + (gap + span) as i32 {
+            let mut probe = crate::Tractor::standing_at((x, y));
+            probe.facing = Facing::Right;
+            let body = probe.rect();
+            if !truck::fits(&world.map, body) || body.overlaps(track) || body.overlaps(world.player.body.rect()) {
+                continue;
+            }
+            let trailer = crate::Trailer::behind(&world.map, (x, y), Facing::Right, (gap, span));
+            let parts = trailer.parts(span);
+            if trailer.trail.len() as u32 != gap + span + 1
+                || parts.iter().any(|part| part.overlaps(track) || part.overlaps(rect))
+                || body.overlaps(rect)
+                || !crate::trailer::reach(&trailer, span).overlaps(rect)
+            {
+                continue;
+            }
+            let off = (middle - (trailer.middle() + trailer.rear_middle(span)) * 0.5).length() as i64;
+            if best.is_none_or(|(least, _)| off < least) {
+                best = Some((off, (x, y)));
+            }
+        }
+    }
+    best.map(|(_, at)| at)
 }
 
 /// The logger just below the butt of `trunk`, lying across, facing up at it:
