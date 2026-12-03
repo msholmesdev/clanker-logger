@@ -9,8 +9,9 @@
 //!
 //! Facing one, a fresh press of `a` talks: a box over the hint bar with their
 //! name and a line, a different one each time, which `a` or `b` closes; they
-//! stop and face the logger while it is open. The notice board on the square
-//! reads the same way, blank for now: the town's asks will go up there.
+//! stop and face the logger while it is open. Facing the notice board on the
+//! square, `a` opens its menu of the townsfolk's asks (`quests`, D55); the one
+//! who asked takes the goods when talked to with them in the pack.
 //!
 //! The day's spots are content, here in code; the stroll's speed is
 //! `[town] folk_speed`. Nothing of it is saved (D46): a load wakes at home on
@@ -20,12 +21,15 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W, DOWN_FRAMES, IDLE_FRAMES, SIDE_FRAMES, STEPS_PER_S, UP_FRAMES, WALK_FRAMES};
-use crate::{Event, Facing, Store, World, town, trees};
+use crate::quests::{self, Quest};
+use crate::{Event, Facing, Menu, Store, Tab, World, town, trees};
 
 /// The tag of a person's sprite and of their shadow, by their place in
 /// `Who::ALL`.
 pub const FOLK_TAG: &str = "folk";
 pub const FOLK_SHADOW_TAG: &str = "folk_shadow";
+/// The tag of Hank's boat out on the pond, with him in it (D57).
+pub const BOAT_TAG: &str = "boat";
 
 /// The frame of a person sitting, facing down, and how far up and right of
 /// the seat in front of a bench they are drawn, onto its middle.
@@ -49,8 +53,6 @@ const GLANCE: u32 = 150;
 pub const BOARD: &str = "board";
 pub const BOARD_FRONT: &str = "board_front";
 
-/// What the board says while nothing is posted.
-pub const BOARD_BLANK: &str = "Nothing posted yet. The town's asks will go up here.";
 
 /// A person of the town.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -99,10 +101,10 @@ impl Who {
         }
     }
 
-    /// Their day: from each time, in seconds from morning, the spot they go
-    /// to, until the next. The first is home, at morning; the last home, at
-    /// dusk. No two people are bound for one spot at once.
-    pub fn day(self) -> &'static [(f32, Spot)] {
+    /// Their day on an ordinary day, before anything their asks change: from
+    /// each time, in seconds from morning, the spot they go to, until the next.
+    /// `day` makes the day they keep.
+    pub fn usual(self) -> &'static [(f32, Spot)] {
         match self {
             Who::Mabel => &[
                 (0.0, Spot::Home),
@@ -146,41 +148,172 @@ impl Who {
         }
     }
 
-    /// What they say, a line a time, round and round.
-    pub fn lines(self) -> &'static [&'static str] {
+    /// Their day on market day (D57), out on the square from morning to dusk.
+    pub fn market(self) -> &'static [(f32, Spot)] {
         match self {
             Who::Mabel => &[
-                "Morning, dear! Otto says you're the one felling pines out east.",
-                "My roses want a proper fence. Fence posts, that's what I need.",
-                "The general store pays well for a good bench. We do love to sit.",
-                "Otto and I have lived on this square forty years. It was busier once.",
+                (0.0, Spot::Home),
+                (30.0, Spot::Stall(1)),
+                (250.0, Spot::Seat(0)),
+                (420.0, Spot::Stall(1)),
+                (590.0, Spot::Home),
             ],
             Who::Otto => &[
-                "A train every three minutes, like clockwork. I drove them once.",
-                "That bridge south over the river? Two thousand to mend, they say.",
-                "Maple grows past the river. Twice the pay of pine, and heavy with it.",
-                "Mabel keeps on about a fence. Don't tell her I told you.",
+                (0.0, Spot::Home),
+                (45.0, Spot::Well),
+                (200.0, Spot::Seat(2)),
+                (420.0, Spot::Shade),
+                (595.0, Spot::Home),
             ],
             Who::June => &[
-                "The children counted eleven birds this morning!",
-                "A birdhouse by every door. That's my dream for this town.",
-                "The hardware store has a bow saw. Twice as quick as an axe.",
-                "Do you hear the owl at night, out in your woods?",
+                (0.0, Spot::Home),
+                (20.0, Spot::Shade),
+                (250.0, Spot::SquareSeat),
+                (420.0, Spot::Well),
+                (600.0, Spot::Home),
             ],
             Who::Hank => &[
-                "Fish aren't biting. Never are, but I come every morning.",
-                "A cow wades the ford fine. A truck won't, mind.",
-                "A chainsaw would make short work of those pines of yours.",
-                "This pond's deeper than it looks. Don't ask how I know.",
+                (0.0, Spot::Home),
+                (10.0, Spot::Board),
+                (250.0, Spot::Stall(1)),
+                (420.0, Spot::Seat(2)),
+                (610.0, Spot::Home),
             ],
             Who::Rosa => &[
-                "This square had a market once. Wagons from three valleys.",
-                "The town needs timber to grow again. Maybe you're the one.",
-                "The notice board's bare. It won't stay that way, I reckon.",
-                "Sit a while. The bench is warm in the afternoon.",
+                (0.0, Spot::Home),
+                (60.0, Spot::Stall(0)),
+                (420.0, Spot::Seat(1)),
+                (620.0, Spot::Home),
             ],
         }
     }
+
+    /// What they say, a line a time, round and round (`docs/townsfolk.md`),
+    /// each with the ask it hints at, if any: once that ask is done, the line
+    /// gives way to the one remembering it.
+    pub fn lines(self) -> &'static [(&'static str, Option<Quest>)] {
+        match self {
+            Who::Mabel => &[
+                ("Morning, dear! Otto says you're the one felling pines out east.", None),
+                ("My roses want a proper fence. Fence posts, that's what I need.", Some(Quest::Fence)),
+                ("Kneeling in the beds is hard on me now. A little stool would do.", Some(Quest::Kneeler)),
+                ("I taught every child in this town their letters. June too, bless her.", None),
+                ("Are you eating, dear? Felling trees on an empty stomach. Honestly.", None),
+                ("Otto and I have lived on this square forty years. It was busier once.", None),
+                ("I read the board first thing. Somebody has to know what's going on!", None),
+                ("Otto thinks I don't know he's up to something. Forty years, dear.", Some(Quest::Porch)),
+            ],
+            Who::Otto => &[
+                ("A train every three minutes, like clockwork. I drove them once.", None),
+                ("Thirty years on the log line. Never late. Not once.", None),
+                ("That bridge south over the river? Two thousand to mend, they say.", None),
+                ("Maple grows past the river. Twice the pay of pine, and heavy with it.", None),
+                ("Mabel keeps on about a fence. Don't tell her I told you.", Some(Quest::Fence)),
+                ("Forty years wed come spring. A man ought to mark that, I'd say.", Some(Quest::Porch)),
+                ("This square wants a clock. I've the works in a drawer. Need a post.", Some(Quest::Clock)),
+                ("Hank says trucks beat trains. Hank says a lot of things.", None),
+            ],
+            Who::June => &[
+                ("The children counted eleven birds this morning!", None),
+                ("A birdhouse by every door. That's my dream for this town.", Some(Quest::Doors)),
+                ("Mabel taught me my letters. Now I teach the little ones. Funny, that.", None),
+                ("Do you hear the owl at night, out in your woods?", None),
+                ("Have you seen a fox out there? Red, with a white tip to its tail?", None),
+                ("My pupils sit on the floor. Stools would be a luxury. A lovely one!", Some(Quest::School)),
+                ("Lessons under the old tree, in summer. Wouldn't that be something?", Some(Quest::School)),
+                ("The hardware store has a bow saw. Twice as quick as an axe.", None),
+            ],
+            Who::Hank => &[
+                ("Fish aren't biting. Never are, but I come every morning.", None),
+                ("A cow wades the ford fine. A truck won't, mind.", None),
+                ("A chainsaw would make short work of those pines of yours.", None),
+                ("This pond's deeper than it looks. Don't ask how I know.", None),
+                ("Ran the garage thirty years. Miss the grease. Not the hours.", None),
+                ("Bank's wet. A man could use a stool out here. Just saying.", Some(Quest::PondStool)),
+                ("Had a boat once. Maple, she was. Rowed like a dream.", Some(Quest::Boat)),
+                ("Otto and his trains. Never needed a timetable for a truck.", None),
+            ],
+            Who::Rosa => &[
+                ("This square had a market once. Wagons from three valleys.", Some(Quest::Market)),
+                ("The town needs timber to grow again. Maybe you're the one.", None),
+                ("Sit a while. The bench is warm in the afternoon.", None),
+                ("Three benches for a square that once sat a hundred. Hm.", Some(Quest::Bench)),
+                ("My mother sold apples from a maple stall. Forty years, child.", None),
+                ("A town is its people and its wood. We've still the people.", None),
+                ("Mabel reads that board like scripture. Give her news to read.", None),
+                ("Hank was a wild boy. Ask him about the pond. He'll go red.", None),
+            ],
+        }
+    }
+
+    /// What they say first on a market day (D57).
+    pub fn market_line(self) -> &'static str {
+        match self {
+            Who::Mabel => "Market day, dear! All five of us out on the square. Honestly!",
+            Who::Otto => "Market day. Opened at nine sharp. I checked the clock.",
+            Who::June => "Market day! The children are selling the eggs they found!",
+            Who::Hank => "Market day. Nothing to sell. Came for the company. Don't tell.",
+            Who::Rosa => "Market day, child. The store pays half again for goods today.",
+        }
+    }
+}
+
+/// `who`'s day today: on market day their market day (D57); otherwise their
+/// usual day with what their asks and others' have changed: June teaches
+/// under the old tree once it has its stools, Otto checks the clock against
+/// the train once it stands, Hank sits on his stool by the pond, then fishes
+/// from his jetty, and some mornings rows out in his boat, and sits on Rosa's
+/// fourth bench in the afternoon, and Mabel sits on Otto's bench by the roses
+/// on her way home, and with Otto on their porch at dusk once it has its
+/// chairs. The first is home, at morning; the last home, at dusk. No two
+/// people are bound for one spot at once.
+pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
+    let done = |quest| quests::done(world, quest);
+    if quests::market_day(world) {
+        let mut day = who.market().to_vec();
+        for (_, spot) in &mut day {
+            *spot = match *spot {
+                Spot::Shade if who == Who::June && done(Quest::School) => Spot::School,
+                Spot::Well if who == Who::Otto && done(Quest::Clock) => Spot::ClockSide,
+                other => other,
+            };
+        }
+        return day;
+    }
+    let mut day: Vec<(f32, Spot)> = Vec::new();
+    for &(at, spot) in who.usual() {
+        let spot = match spot {
+            Spot::Shade if who == Who::June && done(Quest::School) => Spot::School,
+            Spot::Well if who == Who::Otto && done(Quest::Clock) => Spot::ClockSide,
+            Spot::Pond if done(Quest::Boat) && boat_day(world) => Spot::Boat,
+            Spot::Pond if done(Quest::Jetty) => Spot::Jetty,
+            Spot::Pond if done(Quest::PondStool) => Spot::Stool,
+            Spot::Well if who == Who::Hank && done(Quest::Bench) => Spot::SquareSeat,
+            Spot::Home if at > 0.0 && matches!(who, Who::Mabel | Who::Otto) => {
+                if who == Who::Mabel && done(Quest::Garden) {
+                    day.push((if done(Quest::Porch) { 520.0 } else { 540.0 }, Spot::Garden));
+                }
+                if done(Quest::Porch) {
+                    day.push((580.0, Spot::Porch(who as u8)));
+                    day.push((PORCH_UNTIL, Spot::Home));
+                    continue;
+                }
+                Spot::Home
+            }
+            other => other,
+        };
+        day.push((at, spot));
+    }
+    day
+}
+
+/// When Mabel and Otto go in from their porch, well into dusk.
+pub const PORCH_UNTIL: f32 = 645.0;
+
+/// Whether this is one of the mornings Hank rows out in his boat (D57), one in
+/// three by a hash of the day.
+pub fn boat_day(world: &World) -> bool {
+    quests::done(world, Quest::Boat) && trees::hash(world.clock.day, 7).is_multiple_of(3)
 }
 
 /// Where a person spends part of their day.
@@ -201,14 +334,53 @@ pub enum Spot {
     Pond,
     /// Before a shopfront's window, beside its door.
     Door(Store),
+    /// On Otto's bench by the roses (D57).
+    Garden,
+    /// On a porch chair by the red home, Mabel's 0 and Otto's 1.
+    Porch(u8),
+    /// Teaching amid the stools under the old tree.
+    School,
+    /// On Hank's stool by the pond.
+    Stool,
+    /// At the end of the jetty.
+    Jetty,
+    /// Out in the boat: they board it at the jetty's end and are drawn in it
+    /// out on the pond.
+    Boat,
+    /// On Rosa's fourth bench.
+    SquareSeat,
+    /// Before the clock.
+    ClockSide,
+    /// Before a market stall, by its place among the `stall_front` spawns.
+    Stall(u8),
 }
 
 impl Spot {
     /// The way they face there.
     pub fn facing(self) -> Facing {
         match self {
-            Spot::Seat(_) | Spot::Shade | Spot::Pond => Facing::Down,
-            Spot::Home | Spot::Well | Spot::Board | Spot::Door(_) => Facing::Up,
+            Spot::Seat(_)
+            | Spot::Shade
+            | Spot::Pond
+            | Spot::Garden
+            | Spot::Porch(_)
+            | Spot::School
+            | Spot::Stool
+            | Spot::Jetty
+            | Spot::Boat
+            | Spot::SquareSeat => Facing::Down,
+            Spot::Home | Spot::Well | Spot::Board | Spot::Door(_) | Spot::ClockSide | Spot::Stall(_) => Facing::Up,
+        }
+    }
+
+    /// How far right they are drawn sitting there, onto the middle of what
+    /// they sit on, if they sit: a bench's two cells, or a chair's or a
+    /// stool's one.
+    pub fn sits(self) -> Option<f32> {
+        match self {
+            Spot::Seat(_) | Spot::Garden | Spot::SquareSeat => Some(SIT_RIGHT),
+            Spot::Porch(_) | Spot::Stool => Some(0.0),
+            _ => None,
         }
     }
 }
@@ -246,9 +418,27 @@ impl Folk {
         body_at(self.feet)
     }
 
+    /// Whether they are at their spot, out of doors, with nowhere left to
+    /// walk.
+    pub fn arrived(&self) -> bool {
+        self.path.is_empty() && !self.inside
+    }
+
     /// Whether they sit, at a seat with nowhere left to walk.
     pub fn sitting(&self) -> bool {
-        matches!(self.goal, Spot::Seat(_)) && self.path.is_empty() && !self.inside
+        self.goal.sits().is_some() && self.arrived()
+    }
+
+    /// Whether they are out in the boat (D57): drawn in it out on the pond, and
+    /// neither talked to nor in the logger's way.
+    pub fn afloat(&self) -> bool {
+        self.goal == Spot::Boat && self.arrived()
+    }
+
+    /// Whether they are about the town where the logger can meet them: out
+    /// of doors and not out in the boat.
+    pub fn about(&self) -> bool {
+        !self.inside && !self.afloat()
     }
 
     /// The frame of their sprite, as the logger's: the way they face, then
@@ -288,33 +478,59 @@ pub enum Listener {
     Board,
 }
 
-/// The talk box, while it is open: who, and the line they said.
+/// What someone says in the talk box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Say {
+    /// A line of their talk, an index into `lines`.
+    Line(u32),
+    /// What they are still hoping for, an ask of theirs taken (D55).
+    Waiting(Quest),
+    /// Their thanks, taking the goods of an ask.
+    Thanks(Quest),
+}
+
+/// The talk box, while it is open: who, and what they said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Talk {
-    pub to: Listener,
-    /// The line, an index into their `lines`; 0 for the board.
-    pub line: u32,
+    pub who: Who,
+    pub say: Say,
 }
 
 impl Talk {
     /// The name at the top of the box.
     pub fn title(self) -> &'static str {
-        match self.to {
-            Listener::Folk(who) => who.name(),
-            Listener::Board => "Notice board",
-        }
+        self.who.name()
     }
 
     /// What is said.
-    pub fn text(self) -> &'static str {
-        match self.to {
-            Listener::Folk(who) => {
-                let lines = who.lines();
-                lines[self.line as usize % lines.len()]
+    pub fn text(self, world: &World) -> &'static str {
+        match self.say {
+            Say::Line(line) => {
+                let lines = lines(world, self.who);
+                lines[line as usize % lines.len()]
             }
-            Listener::Board => BOARD_BLANK,
+            Say::Waiting(quest) => quest.waiting(),
+            Say::Thanks(quest) => quest.thanks(),
         }
     }
+}
+
+/// The lines of `who`'s talk: on market day theirs for it first (D57); then
+/// their own, but those hinting at an ask done (D57); then one remembering
+/// each ask of theirs done (D55).
+pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
+    let mut lines = Vec::new();
+    if quests::market_day(world) {
+        lines.push(who.market_line());
+    }
+    for &(line, hint) in who.lines() {
+        if !hint.is_some_and(|quest| quests::done(world, quest)) {
+            lines.push(line);
+        }
+    }
+    lines.extend(quests::remembered(world, who));
+    lines
 }
 
 /// The feet of someone standing in `cell`, as `Player::on_cell` puts them.
@@ -348,6 +564,14 @@ pub fn spot_cell(map: &Map, who: Who, spot: Spot) -> Cell {
         Spot::Well => first("well_side", 0),
         Spot::Board => first(BOARD_FRONT, 0),
         Spot::Pond => first("pond_side", 0),
+        Spot::Garden => first("garden_seat", 0),
+        Spot::Porch(index) => first("porch", index as usize),
+        Spot::School => first("school", 0),
+        Spot::Stool => first("stool_side", 0),
+        Spot::Jetty | Spot::Boat => (map.spawns_of("jetty").last()).expect("town.map has a `jetty`"),
+        Spot::SquareSeat => first("square_seat", 0),
+        Spot::ClockSide => first("clock_side", 0),
+        Spot::Stall(index) => first("stall_front", index as usize),
         Spot::Door(store) => {
             // Before the shopfront's first window, a cell left of its door.
             let cell = first(store.spawn(), 0);
@@ -356,11 +580,11 @@ pub fn spot_cell(map: &Map, who: Who, spot: Spot) -> Cell {
     }
 }
 
-/// Where `who` is bound at `tick` of the day.
-pub fn goal_at(who: Who, tick: u32) -> Spot {
+/// Where `who` is bound at `tick` of today.
+pub fn goal_at(world: &World, who: Who, tick: u32) -> Spot {
     let seconds = tick as f32 / STEPS_PER_S as f32;
     let mut goal = Spot::Home;
-    for &(from, spot) in who.day() {
+    for (from, spot) in day(world, who) {
         if seconds >= from {
             goal = spot;
         }
@@ -416,10 +640,11 @@ pub fn route_round(map: &Map, from: Cell, to: Cell, avoid: Option<Rect>) -> Vec<
 
 /// The town's people as the day has them at `tick`: at home, or already at
 /// the spot they are bound for. For a new world, and each morning.
-pub fn settle(map: &Map, tick: u32) -> Vec<Folk> {
+pub fn settle(world: &World, tick: u32) -> Vec<Folk> {
+    let map = &world.town.map;
     (Who::ALL.into_iter())
         .map(|who| {
-            let goal = goal_at(who, tick);
+            let goal = goal_at(world, who, tick);
             let cell = spot_cell(map, who, goal);
             Folk {
                 who,
@@ -467,7 +692,7 @@ pub fn ahead(world: &World) -> Option<Listener> {
     let zone = reach(world);
     let feet = world.player.feet();
     let near = (world.town.folk.iter())
-        .filter(|folk| !folk.inside && folk.body().overlaps(zone))
+        .filter(|folk| folk.about() && folk.body().overlaps(zone))
         .min_by_key(|folk| {
             let d = vec2(folk.feet.0 as f32, folk.feet.1 as f32).distance(feet);
             ((d * 16.0) as u32, folk.who)
@@ -485,8 +710,11 @@ pub fn talking(world: &World) -> bool {
 }
 
 /// In town, with no menu open: a fresh `a` or `b` closes the talk box, and a
-/// fresh `a` facing someone, or the board, opens it. Returns whether the box
-/// is open, which holds the logger still.
+/// fresh `a` facing someone opens it, or facing the board opens its menu
+/// (D55). Talking to someone with an ask of theirs taken, they take its goods
+/// if the pack holds them, and thank the logger, or say what they still hope
+/// for; otherwise they say their next line. Returns whether the box or the
+/// board's menu is open, which holds the logger still.
 pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let fresh = input.newly_pressed(&world.prev_input);
     if world.town.talk.is_some() {
@@ -501,29 +729,51 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
         return false;
     }
     let Some(to) = ahead(world) else { return false };
-    let line = match to {
-        Listener::Folk(who) => {
-            let day = world.clock.day;
-            let folk = (world.town.folk.iter_mut().find(|folk| folk.who == who)).expect("everyone is in the town");
-            let line = (day + folk.heard) % who.lines().len() as u32;
-            folk.heard += 1;
-            events.push(Event::Talked { who, line });
-            line
-        }
+    let who = match to {
+        Listener::Folk(who) => who,
         Listener::Board => {
             events.push(Event::ReadBoard);
-            0
+            world.menu = Some(Menu {
+                tab: Tab::Asks,
+                row: 0,
+                store: Store::Board,
+                work: 0,
+            });
+            world.player.walk = 0;
+            world.player.idle = 0;
+            return true;
         }
     };
-    world.town.talk = Some(Talk { to, line });
+    let say = match quests::due(world, who) {
+        Some(quest) if quests::ready(world, quest) => {
+            quests::deliver(world, quest, events);
+            Say::Thanks(quest)
+        }
+        Some(quest) => {
+            events.push(Event::Reminded { who, quest });
+            Say::Waiting(quest)
+        }
+        None => {
+            // From a line a day on, or on market day from its own.
+            let day = if quests::market_day(world) { 0 } else { world.clock.day };
+            let count = lines(world, who).len() as u32;
+            let folk = (world.town.folk.iter_mut().find(|folk| folk.who == who)).expect("everyone is in the town");
+            let line = (day + folk.heard) % count;
+            folk.heard += 1;
+            events.push(Event::Talked { who, line });
+            Say::Line(line)
+        }
+    };
+    world.town.talk = Some(Talk { who, say });
     world.player.walk = 0;
     world.player.idle = 0;
     true
 }
 
-/// The boxes of the people out of doors, which the logger's walk is gated by.
+/// The boxes of the people about the town, which the logger's walk is gated
+/// by.
 pub fn fences(world: &World) -> Vec<Rect> {
-    (world.town.folk.iter()).filter(|folk| !folk.inside).map(Folk::body).collect()
+    (world.town.folk.iter()).filter(|folk| folk.about()).map(Folk::body).collect()
 }
 
 /// The way from `from` to `to`, a neighbor away.
@@ -547,15 +797,14 @@ fn toward(from: (i32, i32), to: (i32, i32)) -> Facing {
 pub fn step(world: &mut World) {
     if world.town.day != world.clock.day {
         world.town.day = world.clock.day;
-        world.town.folk = settle(&world.town.map, 0);
+        world.town.folk = settle(world, 0);
     }
+    town::reshape(world);
     let tick = world.clock.tick;
+    let goals: Vec<Spot> = Who::ALL.iter().map(|&who| goal_at(world, who, tick)).collect();
     let speed = world.tuning.town.folk_speed.round().max(0.0) as u32;
     let logger = (town::here(world) && !town::traveling(world)).then(|| world.player.body.rect());
-    let listening = match world.town.talk {
-        Some(Talk { to: Listener::Folk(who), .. }) => Some(who),
-        _ => None,
-    };
+    let listening = world.town.talk.map(|talk| talk.who);
     let me = world.player.feet();
     let map = &world.town.map;
     for folk in &mut world.town.folk {
@@ -565,7 +814,7 @@ pub fn step(world: &mut World) {
             folk.idle += 1;
             continue;
         }
-        let goal = goal_at(folk.who, tick);
+        let goal = goals[folk.who as usize];
         if goal != folk.goal {
             folk.goal = goal;
             let at = if folk.inside {
@@ -643,18 +892,31 @@ pub fn step(world: &mut World) {
     }
 }
 
-/// Each person out of doors, with the y of their feet, for the town's sort.
+/// Each person out of doors, with the y of their feet, for the town's sort;
+/// out in the boat, the boat's waterline.
 pub fn standing(world: &World) -> Vec<(i32, usize)> {
     (world.town.folk.iter().enumerate())
         .filter(|(_, folk)| !folk.inside)
-        .map(|(index, folk)| (folk.feet.1, index))
+        .map(|(index, folk)| match folk.afloat() {
+            true => (boat_out(&world.town.map).y as i32, index),
+            false => (folk.feet.1, index),
+        })
         .collect()
 }
+
+/// Where the boat is out on the pond (D57), the middle of its waterline.
+pub fn boat_out(map: &Map) -> Vec2 {
+    let cell = (map.spawns_of("boat_out").next()).expect("town.map has a `boat_out`");
+    map.cell_rect(cell).center()
+}
+
+/// How far up of the boat's waterline someone sits in it.
+pub const BOAT_SIT_UP: f32 = 1.0;
 
 /// The shadows of the people out of doors, the logger's shadow under each.
 pub fn draw_shadows(world: &World, d: &mut DrawList) {
     for (index, folk) in world.town.folk.iter().enumerate() {
-        if folk.inside {
+        if !folk.about() {
             continue;
         }
         d.sprite("logger_shadow", vec2(folk.feet.0 as f32, folk.feet.1 as f32))
@@ -668,8 +930,16 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     let folk = &world.town.folk[index];
     let tuning = &world.tuning.player;
     let mut at = vec2(folk.feet.0 as f32, folk.feet.1 as f32);
-    if folk.sitting() {
-        at += vec2(SIT_RIGHT, -SIT_UP);
+    if folk.afloat() {
+        let boat = boat_out(&world.town.map);
+        d.sprite("rowboat", boat).tag(BOAT_TAG, 0);
+        d.sprite(folk.who.sprite(), boat - vec2(0.0, BOAT_SIT_UP))
+            .frame(SIT_FRAME)
+            .tag(FOLK_TAG, index as u32);
+        return;
+    }
+    if let (true, Some(right)) = (folk.sitting(), folk.goal.sits()) {
+        at += vec2(right, -SIT_UP);
     }
     d.sprite(folk.who.sprite(), at)
         .frame(folk.frame(2 * tuning.walk_frame_steps, tuning.idle_frame_steps))
@@ -711,7 +981,7 @@ pub fn draw_talk(world: &World, d: &mut DrawList) {
     d.rect_outline(BOX, TEXT_COLOR).tag(HUD_TAG, TALK_ID);
     let left = BOX.x + 6.0;
     d.text(vec2(left, BOX.y + 4.0), talk.title(), KEY_COLOR).tag(HUD_TAG, TALK_ID);
-    for (index, line) in wrap(talk.text(), BOX_COLUMNS).iter().enumerate() {
+    for (index, line) in wrap(talk.text(world), BOX_COLUMNS).iter().enumerate() {
         d.text(vec2(left, BOX.y + 16.0 + 10.0 * index as f32), line, TEXT_COLOR).tag(HUD_TAG, TALK_ID);
     }
 }
@@ -748,10 +1018,8 @@ pub fn check(world: &World) -> Result<(), String> {
         if !town::here(world) {
             return Err("the talk box is open with the logger at home".to_string());
         }
-        if let Listener::Folk(who) = talk.to
-            && (world.town.folk.iter()).any(|folk| folk.who == who && folk.inside)
-        {
-            return Err(format!("talking to {who:?}, who is at home"));
+        if (world.town.folk.iter()).any(|folk| folk.who == talk.who && folk.inside) {
+            return Err(format!("talking to {:?}, who is at home", talk.who));
         }
     }
     Ok(())

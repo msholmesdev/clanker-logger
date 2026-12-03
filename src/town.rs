@@ -21,8 +21,9 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::folk::{self, Folk, Talk};
-use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, player, trees, truck, water};
+use crate::folk::{self, Folk, Talk, Who};
+use crate::quests::{self, Quest};
+use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, clock, player, trees, truck, water};
 
 /// The town's map, in `assets/town.map`.
 pub const MAP: &str = "town";
@@ -68,6 +69,10 @@ pub const HOME_TAG: &str = "home";
 pub const HOME_SHADOW_TAG: &str = "home_shadow";
 pub const PROP_TAG: &str = "prop";
 pub const PROP_SHADOW_TAG: &str = "prop_shadow";
+/// The tags of what the asks done change in the town (D55), by their place
+/// in `changes`.
+pub const CHANGE_TAG: &str = "change";
+pub const CHANGE_SHADOW_TAG: &str = "change_shadow";
 
 /// The homes, by their spawns, `home_1` to `home_4`; each is a frame of the
 /// sprite `home`, 40 by 40 from its bottom-left.
@@ -145,6 +150,9 @@ pub enum Store {
     Garage,
     /// The general store, which buys goods (D53).
     Goods,
+    /// The notice board on the square, whose menu is the townsfolk's asks
+    /// (D55). Not a shopfront: it is read facing it, not at a door.
+    Board,
 }
 
 impl Store {
@@ -159,6 +167,7 @@ impl Store {
             Store::Hardware => "hardware",
             Store::Garage => "garage",
             Store::Goods => "goods",
+            Store::Board => crate::folk::BOARD,
         }
     }
 
@@ -170,6 +179,7 @@ impl Store {
             Store::Hardware => "HARDWARE",
             Store::Garage => "GARAGE",
             Store::Goods => "GOODS",
+            Store::Board => "NOTICES",
         }
     }
 
@@ -181,6 +191,7 @@ impl Store {
             Store::Hardware => "TOOLS",
             Store::Garage => "GARAGE",
             Store::Goods => "GOODS",
+            Store::Board => "read",
         }
     }
 
@@ -191,6 +202,7 @@ impl Store {
         match self {
             Store::Warehouse => &Tab::ALL,
             Store::Goods => &[Tab::Sell],
+            Store::Board => &[Tab::Asks],
             _ => &[Tab::Shop],
         }
     }
@@ -203,6 +215,7 @@ impl Store {
             Store::Hardware => "hardware",
             Store::Garage => "garage",
             Store::Goods => "goods",
+            Store::Board => "board",
         }
     }
 }
@@ -234,7 +247,8 @@ impl Town {
     pub fn new() -> Town {
         let map = Map::load::<World>(MAP);
         let pines = trees::from_map(&map, &mut Ids::new());
-        let folk = folk::settle(&map, 0);
+        // The townsfolk come in once the world is made, settled to its day.
+        let folk = Vec::new();
         Town {
             map,
             pines,
@@ -454,13 +468,29 @@ pub fn home_lit(world: &World, home: usize) -> bool {
     (world.town.folk.iter()).any(|folk| folk.inside && folk.who.home() == home)
 }
 
-/// A thing on the square (D54): its sprite, where its origin goes, and the
-/// offset of its shadow, if it casts one.
+/// A thing on the square (D54) or one an ask done has put in the town (D57):
+/// its sprite and frame, where its origin goes, the offset of its shadow, if
+/// it casts one, and the y it is sorted by among the figures: its origin's,
+/// or for what hangs on a home's wall, the home's foot.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Prop {
     pub sprite: &'static str,
+    pub frame: u32,
     pub at: Vec2,
     pub shadow: Option<Vec2>,
+    pub foot: f32,
+}
+
+impl Prop {
+    fn new(sprite: &'static str, at: Vec2, shadow: Option<Vec2>) -> Prop {
+        Prop { sprite, frame: 0, at, shadow, foot: at.y }
+    }
+}
+
+/// The bottom-left of `cell`, where a prop's origin goes.
+fn corner(map: &Map, cell: Cell) -> Vec2 {
+    let rect = map.cell_rect(cell);
+    vec2(rect.x, rect.bottom())
 }
 
 /// The square's things, each at a spawn of the town's map: the old tree, the
@@ -468,24 +498,215 @@ pub struct Prop {
 /// at the middle of their cell's foot.
 pub fn props(map: &Map) -> Vec<Prop> {
     let mut props = Vec::new();
-    let base = |cell: Cell| {
-        let rect = map.cell_rect(cell);
-        vec2(rect.x, rect.bottom())
-    };
     for (spawn, sprite, shadow) in [
         ("old_tree", "old_tree", Some(vec2(4.0, 3.0))),
         ("well", "well", Some(vec2(3.0, 2.0))),
         (folk::BOARD, "board", Some(vec2(3.0, 2.0))),
         ("bench", "bench", Some(vec2(2.0, 1.0))),
+        ("roses", "roses", None),
     ] {
         for cell in map.spawns_of(spawn) {
-            props.push(Prop { sprite, at: base(cell), shadow });
+            props.push(Prop::new(sprite, corner(map, cell), shadow));
         }
     }
     for cell in map.spawns_of("lamp") {
-        props.push(Prop { sprite: "lamp", at: base(cell) + vec2(4.0, 0.0), shadow: Some(vec2(2.0, 1.0)) });
+        props.push(Prop::new("lamp", corner(map, cell) + vec2(4.0, 0.0), Some(vec2(2.0, 1.0))));
     }
     props
+}
+
+/// Where a birdhouse hangs on a home's wall, from its bottom-left (D57): by
+/// the left window, and right of the door.
+pub const BIRDHOUSE_WINDOW: Vec2 = vec2(11.0, -14.0);
+pub const BIRDHOUSE_DOOR: Vec2 = vec2(23.0, -14.0);
+
+/// The cells each ask done makes solid, or walkable over water, by their
+/// spawn on the town's map (D57).
+pub fn reshaped(quest: Quest) -> &'static [&'static str] {
+    match quest {
+        Quest::Kneeler => &["kneeler"],
+        Quest::Garden => &["garden_bench"],
+        Quest::Porch => &["porch_chair"],
+        Quest::School => &["school_stool"],
+        Quest::PondStool => &["pond_stool"],
+        Quest::Jetty => &["jetty"],
+        Quest::Bench => &["square_bench"],
+        Quest::Clock => &["clock"],
+        Quest::Stalls => &["stall"],
+        _ => &[],
+    }
+}
+
+/// The kind a cell of what an ask puts in the town becomes: solid over grass
+/// (`prop`, the grass showing) and paving (`fixture`, paved alike), and a
+/// jetty's deck over water; none if it already is one of them.
+fn reshape_kind(kind: &str) -> Option<&'static str> {
+    match kind {
+        "grass" => Some("prop"),
+        "paving" => Some("fixture"),
+        "water" => Some("jetty"),
+        _ => None,
+    }
+}
+
+/// Makes the cells of every ask done what they become (D57), but those the
+/// logger or anyone out of doors stands on, which wait until they step off;
+/// and anyone whose way crosses a cell made solid finds another. Run each
+/// step, and on a load.
+pub fn reshape(world: &mut World) {
+    let logger = here(world).then(|| world.player.body.rect());
+    let bodies: Vec<Rect> = (world.town.folk.iter()).filter(|folk| !folk.inside).map(Folk::body).collect();
+    let map = &mut world.town.map;
+    let mut solid = false;
+    for &quest in &world.quests.done {
+        for &spawn in reshaped(quest) {
+            let cells: Vec<Cell> = map.spawns_of(spawn).collect();
+            for cell in cells {
+                let Some(kind) = map.kind(cell).and_then(reshape_kind) else { continue };
+                let rect = map.cell_rect(cell);
+                if logger.is_some_and(|me| me.overlaps(rect)) || bodies.iter().any(|body| body.overlaps(rect)) {
+                    continue;
+                }
+                map.set(cell, kind);
+                solid |= kind != "jetty";
+            }
+        }
+    }
+    if !solid {
+        return;
+    }
+    let map = &world.town.map;
+    for folk in &mut world.town.folk {
+        if folk.path.iter().any(|&cell| map.is_solid(cell))
+            && let Some(at) = map.cell_at(vec2(folk.feet.0 as f32, folk.feet.1 as f32 - 1.0))
+        {
+            folk.path = folk::route(map, at, folk::spot_cell(map, folk.who, folk.goal));
+        }
+    }
+}
+
+/// What the asks done have put in the town (D55, D57): Mabel's stool by the
+/// roses and their fence; Otto's bench behind them, the clock on the square
+/// and the porch's maple chairs; June's birdhouses on the walls, a bird on one
+/// some mornings, and the stools round the old tree; Hank's stool by the pond
+/// and his boat by the jetty, unless he is out in it; Rosa's fourth bench, and
+/// the stalls, dressed on market day.
+pub fn changes(world: &World) -> Vec<Prop> {
+    let map = &world.town.map;
+    let done = |quest| quests::done(world, quest);
+    let mut props = Vec::new();
+    let at_each = |spawn: &str, sprite: &'static str, shadow: Option<Vec2>, props: &mut Vec<Prop>| {
+        for cell in map.spawns_of(spawn) {
+            props.push(Prop::new(sprite, corner(map, cell), shadow));
+        }
+    };
+    if done(Quest::Kneeler) {
+        at_each("kneeler", "stool", Some(vec2(1.0, 1.0)), &mut props);
+    }
+    if done(Quest::Fence) {
+        for cell in map.spawns_of("roses") {
+            props.push(Prop::new("rose_fence", corner(map, cell) + vec2(0.0, 5.0), Some(vec2(1.0, 1.0))));
+        }
+    }
+    if done(Quest::Garden)
+        && let Some(cell) = map.spawns_of("garden_bench").next()
+    {
+        props.push(Prop::new("bench", corner(map, cell), Some(vec2(2.0, 1.0))));
+    }
+    if done(Quest::Porch) {
+        at_each("porch_chair", "chair", Some(vec2(2.0, 1.0)), &mut props);
+    }
+    if done(Quest::School) {
+        at_each("school_stool", "stool", Some(vec2(1.0, 1.0)), &mut props);
+    }
+    if done(Quest::PondStool) {
+        at_each("pond_stool", "stool", Some(vec2(1.0, 1.0)), &mut props);
+    }
+    if done(Quest::Bench)
+        && let Some(cell) = map.spawns_of("square_bench").next()
+    {
+        props.push(Prop::new("bench", corner(map, cell), Some(vec2(2.0, 1.0))));
+    }
+    if done(Quest::Clock)
+        && let Some(cell) = map.spawns_of("clock").next()
+    {
+        props.push(Prop::new("clock", corner(map, cell) + vec2(4.0, 0.0), Some(vec2(3.0, 1.0))));
+    }
+    if done(Quest::Stalls) {
+        let frame = u32::from(quests::market_day(world));
+        for cell in map.spawns_of("stall").step_by(STALL_CELLS) {
+            props.push(Prop { frame, ..Prop::new("stall", corner(map, cell), Some(vec2(3.0, 2.0))) });
+        }
+    }
+    let afloat = world.town.folk.iter().any(|folk| folk.afloat());
+    if done(Quest::Boat)
+        && !afloat
+        && let Some(cell) = map.spawns_of("mooring").next()
+    {
+        props.push(Prop::new("rowboat", map.cell_rect(cell).center(), None));
+    }
+    let mut birdhouses = Vec::new();
+    if done(Quest::Window) {
+        birdhouses.push((home_base(map, Who::June.home()), BIRDHOUSE_WINDOW));
+    }
+    if done(Quest::Doors) {
+        birdhouses.extend((0..HOMES).map(|home| (home_base(map, home), BIRDHOUSE_DOOR)));
+    }
+    let morning = world.clock.tick < BIRD_UNTIL;
+    for (index, &(home, on)) in birdhouses.iter().enumerate() {
+        props.push(Prop { foot: home.y, ..Prop::new("birdhouse", home + on, None) });
+        if morning && trees::hash(world.clock.day, index as u32 + 11).is_multiple_of(BIRD_ONE_IN) {
+            props.push(Prop { foot: home.y, ..Prop::new("bird", home + on + BIRD_ON_ROOF, None) });
+        }
+    }
+    props
+}
+
+/// The cells of a market stall, along a row.
+pub const STALL_CELLS: usize = 3;
+
+/// A bird sits on a birdhouse's roof (D57) one morning in `BIRD_ONE_IN`, until
+/// `BIRD_UNTIL` steps in, at `BIRD_ON_ROOF` from the birdhouse's origin.
+pub const BIRD_ONE_IN: u32 = 2;
+pub const BIRD_UNTIL: u32 = 240 * 60;
+pub const BIRD_ON_ROOF: Vec2 = vec2(2.0, -6.0);
+
+/// The middle of the clock's face from its origin, and its hands' lengths.
+pub const CLOCK_FACE: Vec2 = vec2(0.5, -25.5);
+const HOUR_HAND: f32 = 2.0;
+const MINUTE_HAND: f32 = 3.0;
+const HANDS_COLOR: Color = Color::hex(0x1a1c2c);
+/// The tag of the clock's hands.
+pub const HANDS_TAG: &str = "clock_hands";
+
+/// The twelve ways a hand points round the face, from twelve o'clock.
+const DIAL: [Vec2; 12] = [
+    vec2(0.0, -1.0),
+    vec2(0.5, -0.866),
+    vec2(0.866, -0.5),
+    vec2(1.0, 0.0),
+    vec2(0.866, 0.5),
+    vec2(0.5, 0.866),
+    vec2(0.0, 1.0),
+    vec2(-0.5, 0.866),
+    vec2(-0.866, 0.5),
+    vec2(-1.0, 0.0),
+    vec2(-0.866, -0.5),
+    vec2(-0.5, -0.866),
+];
+
+/// Which of the twelve ways the hour and the minute hands point at `hour`.
+pub fn hands(hour: f32) -> (usize, usize) {
+    let whole = hour.floor();
+    ((whole as usize) % 12, ((hour - whole) * 12.0).round() as usize % 12)
+}
+
+/// The clock's hands on its face, its origin at `at`, at the hour now.
+fn draw_hands(world: &World, at: Vec2, d: &mut DrawList) {
+    let (hour, minute) = hands(clock::hour(&world.tuning.clock, world.clock.tick));
+    let middle = at + CLOCK_FACE;
+    d.line(middle, middle + DIAL[minute] * MINUTE_HAND, HANDS_COLOR).tag(HANDS_TAG, 1);
+    d.line(middle, middle + DIAL[hour] * HOUR_HAND, HANDS_COLOR).tag(HANDS_TAG, 0);
 }
 
 /// Where each lamp's lantern is, lit from dusk to dawn.
@@ -500,6 +721,7 @@ enum Thing {
     Shop(usize),
     Home(usize),
     Prop(usize),
+    Change(usize),
     Pine(usize),
     Folk(usize),
     Player,
@@ -513,6 +735,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let map = &world.town.map;
     let view = camera::view(world.camera);
     let props = props(map);
+    let changes = changes(world);
     d.tiles(map).tag("map", MAP_ID);
     water::draw(world, map, view, d);
     for (index, store) in Store::TOWN.into_iter().enumerate() {
@@ -528,7 +751,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     for (index, prop) in props.iter().enumerate() {
         if let Some(offset) = prop.shadow {
-            d.sprite(prop.sprite, prop.at + offset).blend(Blend::Darker).tag(PROP_SHADOW_TAG, index as u32);
+            d.sprite(prop.sprite, prop.at + offset).frame(prop.frame).blend(Blend::Darker).tag(PROP_SHADOW_TAG, index as u32);
+        }
+    }
+    for (index, prop) in changes.iter().enumerate() {
+        if let Some(offset) = prop.shadow {
+            d.sprite(prop.sprite, prop.at + offset)
+                .frame(prop.frame)
+                .blend(Blend::Darker)
+                .tag(CHANGE_SHADOW_TAG, index as u32);
         }
     }
     trees::draw_shadows(&world.town.pines, &[], map, view, d);
@@ -543,6 +774,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     for (index, prop) in props.iter().enumerate() {
         things.push((prop.at.y as i32, Thing::Prop(index)));
+    }
+    for (index, prop) in changes.iter().enumerate() {
+        things.push((prop.foot as i32, Thing::Change(index)));
     }
     for (foot, index) in folk::standing(world) {
         things.push((foot, Thing::Folk(index)));
@@ -570,6 +804,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
             }
             Thing::Prop(index) => {
                 d.sprite(props[index].sprite, props[index].at).tag(PROP_TAG, index as u32);
+            }
+            Thing::Change(index) => {
+                let prop = changes[index];
+                d.sprite(prop.sprite, prop.at).frame(prop.frame).tag(CHANGE_TAG, index as u32);
+                if prop.sprite == "clock" {
+                    draw_hands(world, prop.at, d);
+                }
             }
             Thing::Folk(index) => folk::draw(world, index, d),
             Thing::Pine(index) => trees::draw(&world.town.pines[index], map, d),

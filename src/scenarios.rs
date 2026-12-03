@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 42] = [
+pub const STARTS: [&str; 45] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -53,6 +53,9 @@ pub const STARTS: [&str; 42] = [
     "selling",
     "square",
     "town_night",
+    "asks",
+    "delivering",
+    "market",
 ];
 
 /// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
@@ -408,6 +411,37 @@ pub fn build(world: &mut World, name: &str) {
             world.clock.tick = SQUARE_SECONDS * 60;
             let seat = (world.town.map.spawns_of("seat").next()).expect("the town has a seat");
             world.player = Player::on_cell(&world.town.map, Cell::new(seat.col, seat.row + 1));
+            world.player.facing = Facing::Up;
+        }
+        // `square`, before the notice board, facing it (D55): a press of `a`
+        // opens its asks.
+        "asks" => {
+            build(world, "square");
+            let front = (world.town.map.spawns_of(crate::folk::BOARD_FRONT).next()).expect("the board has a front");
+            world.player = Player::on_cell(&world.town.map, front);
+            world.player.facing = Facing::Up;
+        }
+        // `square` with the workshop owned, Mabel's first ask done, her
+        // second taken and its three fence posts in the pack: a press of `a`
+        // hands them over (D55, D57).
+        "delivering" => {
+            build(world, "square");
+            world.bought.push(Item::Workshop);
+            world.quests.done.push(crate::quests::Quest::Kneeler);
+            world.quests.taken.push(crate::quests::Quest::Fence);
+            world.goods.extend([Good::Posts; 3]);
+        }
+        // `square` with every ask done, maple known, and today market day
+        // (D57): the stalls dressed and the townsfolk out on the square; the
+        // logger on the street below the old tree, facing up.
+        "market" => {
+            build(world, "square");
+            world.bought.push(Item::Workshop);
+            world.known.push(Species::Maple);
+            world.quests.done = crate::quests::Quest::ALL.to_vec();
+            world.quests.market_from = world.clock.day;
+            let shade = (world.town.map.spawns_of("shade").next()).expect("the town has a shade");
+            world.player = Player::on_cell(&world.town.map, Cell::new(shade.col, shade.row + 3));
             world.player.facing = Facing::Up;
         }
         // On the town square at midnight (D54): the townsfolk at home, the

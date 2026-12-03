@@ -145,6 +145,20 @@ pub fn part(tuning: &ClockTuning, tick: u32) -> (Part, f32) {
     (part, (tick - from) as f32 / (to - from).max(1) as f32)
 }
 
+/// The hour on a clock's face at `tick` (D57), from 0 to 24: morning comes at
+/// six, the day runs to six in the evening, dusk to seven, the night to five
+/// and dawn to six again.
+pub fn hour(tuning: &ClockTuning, tick: u32) -> f32 {
+    let (part, through) = part(tuning, tick);
+    let (from, hours) = match part {
+        Part::Day => (6.0, 12.0),
+        Part::Dusk => (18.0, 1.0),
+        Part::Night => (19.0, 10.0),
+        Part::Dawn => (5.0, 1.0),
+    };
+    (from + hours * through) % 24.0
+}
+
 /// The part of the day now.
 pub fn now(world: &World) -> Part {
     part(&world.tuning.clock, world.clock.tick).0

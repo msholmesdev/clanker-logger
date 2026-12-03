@@ -98,6 +98,10 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::PackFull => note("pack full"),
             Offer::Nothing if open.tab == Tab::Stock => note("no wood in stock"),
             Offer::Nothing if open.tab == Tab::Sell => note("no goods"),
+            Offer::Nothing if open.tab == Tab::Asks => note("nothing posted"),
+            Offer::Take => key("Z", "take"),
+            Offer::Taken => note("taken"),
+            Offer::TooMany => note(&format!("{} taken", crate::quests::MAX_TAKEN)),
             Offer::Nothing => note("nothing here"),
         }];
         if menu::row_count(world, open.tab) > 1 {
@@ -118,7 +122,10 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(key("Z", store.sign()));
         } else {
             match crate::folk::ahead(world) {
-                Some(crate::folk::Listener::Folk(_)) => hints.push(key("Z", "talk")),
+                Some(crate::folk::Listener::Folk(who)) => {
+                    let give = crate::quests::due(world, who).is_some_and(|quest| crate::quests::ready(world, quest));
+                    hints.push(key("Z", if give { "give" } else { "talk" }));
+                }
                 Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
                 None => {}
             }

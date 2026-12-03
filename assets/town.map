@@ -19,6 +19,22 @@
 # (`lamp`), each spawn at its bottom-left. The townsfolk's spots: a `seat`
 # before each bench, the `shade` under the tree, the `well_side`, the
 # `board_front`, and the `pond_side` on the path into the pond.
+#
+# A bed of soil, solid (D55): Mabel's `roses`, three cells by two east of her
+# home, fenced once her ask is done.
+#
+# What the townsfolk's asks put in the town once done (D57), each on cells of
+# grass, paving or water that become solid then (`prop` on grass, `fixture` on
+# paving), or walkable (`jetty` over water): Mabel's `kneeler` stool by the
+# roses; Otto's `garden_bench` behind them with its `garden_seat`, and two
+# maple chairs, `porch_chair`, by the red home with their seats, `porch`;
+# June's `school_stool`s in a ring round the old tree with her spot, `school`;
+# Hank's `pond_stool` by the pond with its seat, `stool_side`, the `jetty`
+# out into the pond, its end Hank's spot, the boat's `mooring` beside it and
+# where he rows it out, `boat_out`; and Rosa's `square_bench` with its
+# `square_seat`, Otto's `clock` with the spot before it, `clock_side`, and the
+# market's two stalls, three cells of `stall` each, with a `stall_front`
+# before each.
 
 map town
 cell 8 8
@@ -51,26 +67,49 @@ legend h = paving + shade
 legend w = paving + well_side
 legend n = paving + board_front
 legend p = dirt + pond_side
+legend D = bed
+legend R = bed + roses
+legend q = grass + kneeler
+legend G = grass + garden_bench
+legend j = grass + garden_seat
+legend c = grass + porch_chair
+legend r = dirt + porch
+legend k = paving + school_stool
+legend K = paving + school
+legend Q = grass + pond_stool
+legend u = grass + stool_side
+legend J = water + jetty
+legend M = water + mooring
+legend o = water + boat_out
+legend V = paving + square_bench
+legend v = paving + square_seat
+legend C = paving + clock
+legend x = paving + clock_side
+legend m = paving + stall
+legend f = paving + stall_front
+# None at the start: the asks done make them (D57).
+legend % = prop
+legend = = jetty
 ................................................................................
 ..t.......t..........t........t......t.......t......t.......t......t.......t....
 .....t..............................t....t..............t..............t........
 t.........t......................t...............t.............t..............t.
 ................................................................................
 .............LPPPPPPPPPPPPL.....................................................
-.............PPPPPPPPPPPPPP.............t.......................................
-.............PPPPPPPPPPPPPP...............#######....#######....#######.#######.
-...#####.....PPPPPPOFPPPPPP....#####......#######....#######....#######.#######.
-...#####.....PPPBFPPPPPBFPP....#####......#######....#######....#######.#######.
-...5####.....PPPsPPPhPPsPPP....6####......1######....2######....3######.4######.
-.,,,,,,,,,,,,PPPPPPPPPPPPPP,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..
+.............PmmmPPPPPPmmmP.............t.......................................
+.........GG..PPfPPkPPkPPfPP...............#######....#######....#######.#######.
+...#####.j...PPPPkPOFPkPPPP....#####......#######....#######....#######.#######.
+...#####.DDD.PPPBFkKPkPBFPP....#####......#######....#######....#######.#######.
+.cc5####.RDDqPPPsPPPhPPsPPP....6####......1######....2######....3######.4######.
+.rr,,,,,,,,,,PPPPPPPPPPPPPP,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..
 .ggggggggggggPPPPPPPPPPPPPPggggggggggggggggggggggggggggggggggggggggggggggggggggE
 .ggggggggggggPPPPPPPPPPPPPPggggggggggggggggggggggggggggggggggggggggggggggggggAgE
-........,....PPPPPPPPPPPPPP....,..................,,............................
-........,....PPPPPPFFPPPPPP....,..................,p.......t....................
-...#####,....PPPPPPWFPPPPPP....,#####.....t......~,,~~..........................
-...#####,....PPPPPPPwPPPPPP....,#####...........~~~~~~~........t...........t....
-...7####,....PPNFPPPPPBFPPP....,8####...........~~~~~~~..t...........t..........
-....,,,,,....PPPnPPPPPsPPPP....,,,,,........t...~~~~~~~.......................t.
+........,....PPPPPPPPPPPPPP....,..................,,Q...........................
+........,....PPPVVPFFPPCPPP....,..................,pu......t....................
+...#####,....PPPvPPWFPPxPPP....,#####.....t......~,,~~..........................
+...#####,....PPPPPPPwPPPPPP....,#####...........~~~J~~~........t...........t....
+...7####,....PPNFPPPPPBFPPP....,8####...........~~~JM~~..t...........t..........
+....,,,,,....PPPnPPPPPsPPPP....,,,,,........t...~o~~~~~.......................t.
 .............LPPPPPPPPPPPPL......................~~~~~............t.............
 .t.........t...........t.........t.......t..................t...........t.......
 .....t.......................t................t.............................t...

@@ -546,3 +546,205 @@ oEEEo
 ..o..
 .ooo.
 ooooo
+
+# Mabel's rose bed by the red home (D55), 24 by 16 from the bottom-left of its
+# three by two cells of `bed`: roses in bloom on dark soil.
+sprite roses
+origin 0 16
+shade topleft
+outline ramp k
+llllllllllllllllllllllll
+lmmmmmmmmmmbbbmmmmmmmmml
+lmmmbbbmmbcccccbmmbbbmml
+lmbcccccbccvxcccbcccccbl
+lbccvxccbccuvccbccvxcccl
+lbccuvccbccccvxbccuvcccl
+lbccccvxcbcccuvbccccvxcl
+lmbcccuvbmmbvxmmbcccuvbl
+lmmmbbbbbbmmuvmbbbbbbmml
+lmmmmbcccccbmbcccccbmmml
+lmmmbccvxcccbccvxcccbmml
+lmmmbccuvcccbccuvcccbmml
+lmmmbccccvxcbccccvxcbmml
+lmmmmbcccuvbmbcccuvbmmml
+lmmmmmmbbbmmmmmbbbmmmmml
+llllllllllllllllllllllll
+
+# The picket fence round the rose bed, once Mabel's ask is done (D55): pickets
+# at the back and the front and a post down each side, framing the bed, its
+# origin a pixel left of the bed's bottom-left and five pixels below it.
+sprite rose_fence
+origin 1 21
+shade topleft
+wq..q..q..q..q..q..q..q..p
+ww..w..w..w..w..w..w..w..p
+wwqqwqqwqqwqqwqqwqqwqqwqqp
+ww..w..w..w..w..w..w..w..p
+wwqqwqqwqqwqqwqqwqqwqqwqqp
+ww..w..w..w..w..w..w..w..p
+w........................p
+w........................p
+w........................p
+w........................p
+w........................p
+w........................p
+w........................p
+w........................p
+w........................p
+wq..q..q..q..q..q..q..q..p
+ww..w..w..w..w..w..w..w..p
+wwqqwqqwqqwqqwqqwqqwqqwqqp
+ww..w..w..w..w..w..w..w..p
+ww..w..w..w..w..w..w..w..p
+wwqqwqqwqqwqqwqqwqqwqqwqqp
+ww..w..w..w..w..w..w..w..p
+
+# A birdhouse on a home's wall (D57), 5 by 7, its origin at the bottom-left:
+# June's by her window, and once her second ask is done one by every door.
+sprite birdhouse
+origin 0 7
+shade topleft
+outline ramp k
+.hhh.
+hhhhh
+.nnn.
+.nkn.
+.nnn.
+.nnn.
+..h..
+
+# A pine stool (D57), 8 by 6 from the bottom-left of its cell: Mabel's by the
+# roses, Hank's by the pond and June's ring of them under the old tree. Folk
+# sit on one from the cell below, as on a bench.
+sprite stool
+origin 0 6
+shade topleft
+outline ramp k
+.jjjjjj.
+.iiiiii.
+.h....h.
+.h....h.
+.h....h.
+.h....h.
+
+# A maple chair facing down (D57), 8 by 12 from the bottom-left of its cell:
+# the two by the red home where Mabel and Otto sit at dusk.
+sprite chair
+origin 0 12
+shade topleft
+outline ramp k
+.mnnnnm.
+.m.mm.m.
+.mnnnnm.
+.m.mm.m.
+.m.mm.m.
+.mnnnnm.
+nnnnnnnn
+mmmmmmmm
+.l....l.
+.l....l.
+.l....l.
+.l....l.
+
+# The square's clock on its five meter post (D57), 9 by 30, its origin at the
+# middle of the post's foot. The game draws its hands on the face, the middle
+# of which is 4.5 right and 25.5 up of the origin's corner.
+sprite clock
+origin 4 30
+shade topleft
+outline ramp k
+..qqqqq..
+.qwwwwwq.
+qwwwwwwwq
+qwwwwwwwq
+qwwwwwwwq
+qwwwwwwwq
+qwwwwwwwq
+.qwwwwwq.
+..qqqqq..
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....i....
+....j....
+...hih...
+..hhhhh..
+.........
+
+# Hank's maple rowboat (D57), 16 by 5, its origin at the middle of its
+# waterline: tied by the jetty, or out on the pond with Hank in it.
+sprite rowboat
+origin 8 3
+shade topleft
+outline ramp k
+...nnnnnnnnnn...
+.nnmmmmmmmmmmnn.
+nmmmlmmmmmmlmmmn
+.nnmmmmmmmmmmnn.
+...llllllllll...
+
+# A market stall (D57), 24 by 22 from the bottom-left of its three cells: its
+# bare pine frame, then dressed for market day under a striped awning, the
+# maple table laid with apples, loaves and jars.
+sprite stall
+origin 0 22
+shade topleft
+outline ramp k
+iiiiiiiiiiiiiiiiiiiiiiii
+hhhhhhhhhhhhhhhhhhhhhhhh
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+jjjjjjjjjjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiiiiiiiiiii
+.h....................h.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.h....................h.
+
+vvvvwwwwvvvvwwwwvvvvwwww
+vvvvwwwwvvvvwwwwvvvvwwww
+vvvvwwwwvvvvwwwwvvvvwwww
+.vv..ww..vv..ww..vv..ww.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i....................i.
+.i.xv.xv...EEF..tt.tt.i.
+.i.xvvxvvx.EEEEF.tqttqti
+.i.vuuvuuv.FFFFF.ssssssi
+nnnnnnnnnnnnnnnnnnnnnnnn
+mmmmmmmmmmmmmmmmmmmmmmmm
+.l....................l.
+.m....................m.
+.m....................m.
+.m....................m.
+.m....................m.
+.m....................m.
+.m....................m.
+.l....................l.

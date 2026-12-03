@@ -253,14 +253,24 @@ pub fn kinds(goods: &[Good]) -> Vec<(Good, u32)> {
         .collect()
 }
 
-/// Sells one `good` from the pack at the general store, for its pay. Returns
-/// whether there was one.
+/// What the general store pays for one `good`: its pay, and on market day
+/// half again (D57), rounded down.
+pub fn price(world: &World, good: Good) -> u32 {
+    let pay = good.recipe(&world.tuning.workshop).pay;
+    match crate::quests::market_day(world) {
+        true => pay * 3 / 2,
+        false => pay,
+    }
+}
+
+/// Sells one `good` from the pack at the general store, for its `price`.
+/// Returns whether there was one.
 pub fn sell(world: &mut World, good: Good, events: &mut Vec<Event>) -> bool {
     let Some(index) = world.goods.iter().rposition(|&had| had == good) else {
         return false;
     };
+    let pay = price(world, good);
     world.goods.remove(index);
-    let pay = good.recipe(&world.tuning.workshop).pay;
     world.money = world.money.saturating_add(pay);
     events.push(Event::GoodSold {
         good,

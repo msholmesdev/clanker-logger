@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, Store, World, clock, felling, orders, shop, warehouse, workshop};
+use crate::{Event, Store, World, clock, felling, orders, quests, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -42,6 +42,10 @@ pub const COLUMNS: usize = 34;
 pub const STATUS_COL: usize = 22;
 pub const BAR_GLYPHS: usize = 10;
 pub const BAR_H: f32 = 4.0;
+
+/// The column of an ask's status on the board: taken and how many of its
+/// goods are in the pack, or ready (D55).
+pub const ASK_STATUS_COL: usize = 28;
 
 /// The tops of the title, the tabs, the rule under them and the first row, and
 /// the height of a row.
@@ -74,6 +78,8 @@ pub enum Tab {
     Sleep,
     /// What the general store in town buys (D53).
     Sell,
+    /// The townsfolk's asks on the notice board (D55).
+    Asks,
 }
 
 impl Tab {
@@ -141,6 +147,12 @@ pub enum Offer {
     Make,
     /// The pack holds all it can.
     PackFull,
+    /// Take the ask picked from the board (D55).
+    Take,
+    /// The ask picked is taken: hand its goods to its giver.
+    Taken,
+    /// As many asks are taken as can be.
+    TooMany,
     /// The tab has no rows.
     Nothing,
 }
@@ -154,6 +166,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
         Tab::Sleep => 1,
         Tab::Make => workshop::on_offer(world).len() as u32,
         Tab::Sell => workshop::kinds(&world.goods).len() as u32,
+        Tab::Asks => quests::board(world).len() as u32,
     }
 }
 
@@ -192,7 +205,13 @@ pub fn offer(world: &World) -> Offer {
             None => Offer::Nothing,
         },
         Tab::Sell => match workshop::kinds(&world.goods).get(row) {
-            Some(&(good, _)) => Offer::Sell(good.recipe(&world.tuning.workshop).pay),
+            Some(&(good, _)) => Offer::Sell(workshop::price(world, good)),
+            None => Offer::Nothing,
+        },
+        Tab::Asks => match quests::board(world).get(row) {
+            Some(&quest) if quests::taken(world, quest) => Offer::Taken,
+            Some(_) if world.quests.taken.len() >= quests::MAX_TAKEN => Offer::TooMany,
+            Some(_) => Offer::Take,
             None => Offer::Nothing,
         },
     }
@@ -292,6 +311,11 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                     workshop::sell(world, good, events);
                 }
             }
+            Tab::Asks => {
+                if let Some(&quest) = quests::board(world).get(row) {
+                    quests::take(world, quest, events);
+                }
+            }
             Tab::Make => {}
         }
         menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
@@ -383,11 +407,28 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
             .collect(),
         Tab::Sell => (workshop::kinds(&world.goods).into_iter())
             .map(|(good, count)| {
-                let pay = good.recipe(&world.tuning.workshop).pay;
+                let pay = workshop::price(world, good);
                 vec![
                     part(2, format!("{count} {}", good.name()), TEXT_COLOR),
                     part(18, format!("${pay} each"), TEXT_COLOR),
                 ]
+            })
+            .collect(),
+        Tab::Asks => (quests::board(world).into_iter())
+            .map(|quest| {
+                let mut row = vec![
+                    part(2, quest.giver().name(), TEXT_COLOR),
+                    part(8, quests::wanted(quest), TEXT_COLOR),
+                    part(22, format!("${}", quest.pay()), TEXT_COLOR),
+                ];
+                // Taken, how many of its goods the pack holds, or ready.
+                if quests::ready(world, quest) && quests::taken(world, quest) {
+                    row.push(part(ASK_STATUS_COL, "ready", KEY_COLOR));
+                } else if quests::taken(world, quest) {
+                    let have = format!("{}/{}", quests::have(world, quest), quest.wants().1);
+                    row.push(part(ASK_STATUS_COL, have, DIM_COLOR));
+                }
+                row
             })
             .collect(),
     };
@@ -400,6 +441,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
         Tab::Shop => "Nothing for sale.",
         Tab::Sleep | Tab::Make => "",
         Tab::Sell => "No goods in your pack.",
+        Tab::Asks => "Nothing posted yet.",
     };
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
@@ -412,6 +454,12 @@ pub fn about(world: &World) -> Vec<String> {
     if let Some(good) = workshop::picked(world) {
         let pack = format!("Pack {}/{}, sold in town.", world.goods.len(), world.tuning.workshop.pack);
         return vec![format!("Takes {}.", good.takes()), pack];
+    }
+    if menu.tab == Tab::Asks {
+        let Some(&quest) = quests::board(world).get(menu.row as usize) else {
+            return Vec::new();
+        };
+        return wrap(quest.note(), COLUMNS);
     }
     if menu.tab != Tab::Shop {
         return Vec::new();
@@ -456,6 +504,10 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
     match store(world) {
         Store::Warehouse => {}
         Store::Goods => return vec![part(0, "We buy", KEY_COLOR)],
+        Store::Board => {
+            let taken = format!("Asks, {}/{} taken", world.quests.taken.len(), quests::MAX_TAKEN);
+            return vec![part(0, taken, KEY_COLOR)];
+        }
         _ => return vec![part(0, "For sale", KEY_COLOR)],
     }
     let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };

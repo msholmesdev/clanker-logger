@@ -20,6 +20,11 @@ kind gravel
 # well, the benches, the board, the lamps and the old tree: solid, paved alike.
 kind paving
 kind fixture solid
+# A bed of soil in a town garden (D55), solid: the roses' and the birdhouses'.
+kind bed solid
+# What an ask done puts on the town's grass (D57): solid, its tile nothing, so
+# the grass shows, as under a trunk. And a jetty's deck over water, walked.
+kind prop solid
 kind ballast
 kind rail
 kind water solid
@@ -39,6 +44,7 @@ kind trestle solid
 kind ford
 kind bridge
 kind bridge_gap solid
+kind jetty
 
 # Ground from the lowest up. Grass lies under the whole map, the trunks too.
 # Where two kinds meet, every kind ranked between them may show along the edge,
@@ -48,6 +54,7 @@ kind bridge_gap solid
 ground grass bc noise 9
 ground dirt mn streaks 12 2 1
 ground building mn streaks 12 2 1
+ground bed lm noise 3
 ground gravel mpq cells 2
 ground paving opq cells 7 edge 0 1
 ground fixture opq cells 7 edge 0 1
@@ -58,9 +65,11 @@ ground ford st noise 5 edge 2 8
 ground bridge_gap rs noise 12 edge 0 1
 ground trestle hij streaks 8 1 0 edge 0 1
 ground bridge hij streaks 8 1 0 edge 0 1
+ground jetty hij streaks 8 1 0 edge 0 1
 
 tile trunk .
 tile sapling .
+tile prop .
 
 scatter grass tuft 45 spacing 6 clump 20
 scatter grass flower 25 spacing 14 clump 40

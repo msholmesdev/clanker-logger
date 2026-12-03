@@ -74,6 +74,10 @@ fn every_event() -> Vec<Event> {
         Event::TripRefused { why: Burden::Carrying },
         Event::Talked { who: logger::folk::Who::Mabel, line: 0 },
         Event::ReadBoard,
+        Event::QuestTaken { quest: logger::quests::Quest::Fence },
+        Event::QuestRefused { quest: logger::quests::Quest::Fence },
+        Event::Reminded { who: logger::folk::Who::Mabel, quest: logger::quests::Quest::Fence },
+        Event::QuestDone { quest: logger::quests::Quest::Fence, pay: 160, money: 160 },
     ];
     // Every recording of every animal's call (D37).
     for voice in Voice::ALL {
@@ -119,6 +123,7 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "truck_full",
         "get_out_refused",
         "trip_refused",
+        "quest_refused",
     ];
     let events = every_event();
     for event in &events {

@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, folk, planting, town, workshop};
+use crate::{Facing, Item, Tool, animals, folk, planting, quests, town, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -122,8 +122,17 @@ pub enum Event {
     TripRefused { why: town::Burden },
     /// The logger talked to `who` in town, who said their line `line` (D54).
     Talked { who: folk::Who, line: u32 },
-    /// The logger read the notice board on the town square (D54).
+    /// The logger read the notice board on the town square (D54), which opens
+    /// its menu of asks (D55).
     ReadBoard,
+    /// The logger took `quest` from the board (D55).
+    QuestTaken { quest: quests::Quest },
+    /// `quest` stays on the board: as many asks are taken as can be.
+    QuestRefused { quest: quests::Quest },
+    /// `who` was talked to with `quest` taken and the pack short of its goods.
+    Reminded { who: folk::Who, quest: quests::Quest },
+    /// `quest`'s goods were handed over and paid `pay`; there is `money` now.
+    QuestDone { quest: quests::Quest, pay: u32, money: u32 },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
     /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:

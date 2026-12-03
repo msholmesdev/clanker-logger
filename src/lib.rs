@@ -51,6 +51,7 @@ pub mod sound;
 pub mod tools;
 pub mod town;
 pub mod folk;
+pub mod quests;
 pub mod trees;
 pub mod truck;
 pub mod warehouse;
@@ -174,6 +175,9 @@ pub struct World {
     /// (D53), in the order they were made.
     #[serde(default)]
     pub goods: Vec<Good>,
+    /// The townsfolk's asks taken and done (D55).
+    #[serde(default)]
+    pub quests: quests::Quests,
     /// The warehouse's menu, while it is open.
     pub menu: Option<Menu>,
     /// The map screen, while it is open (D52); the world stands still.
@@ -375,6 +379,7 @@ impl Game for World {
             money: 0,
             bought: Vec::new(),
             goods: Vec::new(),
+            quests: quests::Quests::default(),
             menu: None,
             overview: None,
             cow: None,
@@ -393,7 +398,8 @@ impl Game for World {
         truck::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), town::map(&world));
-        world.town.folk = folk::settle(&world.town.map, world.clock.tick);
+        town::reshape(&mut world);
+        world.town.folk = folk::settle(&world, world.clock.tick);
         world.town.day = world.clock.day;
         animals::populate(&mut world);
         world
@@ -488,6 +494,7 @@ impl Game for World {
         orders::check(self)?;
         shop::check(self)?;
         workshop::check(self)?;
+        quests::check(self)?;
         menu::check(self)?;
         overview::check(self)?;
         cow::check(self)?;

@@ -11,8 +11,7 @@ use common::{A, B, UP, draw_list, held, index_of, no_calls, press, world_at};
 use engine::prelude::*;
 use logger::clock::{HOME_WINDOW_TAG, STREET_LAMP_TAG};
 use logger::folk::{
-    self, BOARD_BLANK, BOX_COLUMNS, FOLK_TAG, Listener, SIT_FRAME, Spot, TALK_ID, Who, feet_in, goal_at, route,
-    spot_cell,
+    self, BOX_COLUMNS, FOLK_TAG, Listener, SIT_FRAME, Say, Spot, TALK_ID, Who, feet_in, goal_at, route, spot_cell,
 };
 use logger::hud::{HUD_TAG, hints, line};
 use logger::town::{self, HOME_TAG, HOMES, PROP_TAG};
@@ -60,28 +59,52 @@ fn the_town_is_two_screens_wide_with_its_square_four_homes_and_the_shops_east() 
     assert!(at.x >= logger::overview::PANEL.x, "the town's box at {at:?}");
 }
 
+/// The town as each kind of day finds it (D57): with no ask done; with every
+/// ask done, on an ordinary day, on one of Hank's boat days and on market day.
+fn every_kind_of_day() -> Vec<World> {
+    let mut market = world_at("market");
+    assert!(logger::quests::market_day(&market));
+    market.check_invariants().unwrap();
+    let mut done = market.clone();
+    done.clock.day += 1;
+    assert!(!logger::quests::market_day(&done));
+    let mut boat = done.clone();
+    while !folk::boat_day(&boat) || logger::quests::market_day(&boat) {
+        boat.clock.day += 1;
+    }
+    if folk::boat_day(&done) {
+        done.clock.day = boat.clock.day + 1;
+        while folk::boat_day(&done) || logger::quests::market_day(&done) {
+            done.clock.day += 1;
+        }
+    }
+    market.clock.tick = 0;
+    vec![world_at("town"), done, boat, market]
+}
+
 #[test]
 fn every_spot_of_each_day_is_on_a_way_from_their_door() {
-    let world = world_at("town");
-    let map = &world.town.map;
-    for who in Who::ALL {
-        let door = spot_cell(map, who, Spot::Home);
-        assert!(!map.is_solid(door), "{who:?}'s door {door:?}");
-        let day = who.day();
-        assert_eq!(day.first().map(|(at, spot)| (*at, *spot)), Some((0.0, Spot::Home)), "{who:?} wakes at home");
-        assert_eq!(day.last().map(|(_, spot)| *spot), Some(Spot::Home), "{who:?} ends the day at home");
-        let dusk = world.tuning.clock.day;
-        assert!(day.last().unwrap().0 >= dusk - 15.0, "{who:?} goes home at dusk");
-        for &(_, spot) in day {
-            let to = spot_cell(map, who, spot);
-            assert!(!map.is_solid(to), "{who:?}'s {spot:?} at {to:?}");
-            let way = route(map, door, to);
-            assert_eq!(way.first(), Some(&door));
-            assert_eq!(way.last(), Some(&to), "no way from {who:?}'s door to {spot:?}");
-            for pair in way.windows(2) {
-                let (a, b) = (pair[0], pair[1]);
-                assert_eq!(a.col.abs_diff(b.col) + a.row.abs_diff(b.row), 1);
-                assert!(!map.is_solid(b));
+    for world in every_kind_of_day() {
+        let map = &world.town.map;
+        for who in Who::ALL {
+            let door = spot_cell(map, who, Spot::Home);
+            assert!(!map.is_solid(door), "{who:?}'s door {door:?}");
+            let day = folk::day(&world, who);
+            assert_eq!(day.first().map(|(at, spot)| (*at, *spot)), Some((0.0, Spot::Home)), "{who:?} wakes at home");
+            assert_eq!(day.last().map(|(_, spot)| *spot), Some(Spot::Home), "{who:?} ends the day at home");
+            let dusk = world.tuning.clock.day;
+            assert!(day.last().unwrap().0 >= dusk - 15.0, "{who:?} goes home at dusk");
+            for &(_, spot) in &day {
+                let to = spot_cell(map, who, spot);
+                assert!(!map.is_solid(to), "{who:?}'s {spot:?} at {to:?}");
+                let way = route(map, door, to);
+                assert_eq!(way.first(), Some(&door));
+                assert_eq!(way.last(), Some(&to), "no way from {who:?}'s door to {spot:?}");
+                for pair in way.windows(2) {
+                    let (a, b) = (pair[0], pair[1]);
+                    assert_eq!(a.col.abs_diff(b.col) + a.row.abs_diff(b.row), 1);
+                    assert!(!map.is_solid(b));
+                }
             }
         }
     }
@@ -89,15 +112,16 @@ fn every_spot_of_each_day_is_on_a_way_from_their_door() {
 
 #[test]
 fn no_two_are_bound_for_one_spot_at_once_but_home() {
-    let world = world_at("town");
-    for tick in (0..world.tuning.clock.length()).step_by(60) {
-        let goals: Vec<(Who, Cell)> = (Who::ALL.into_iter())
-            .filter(|&who| goal_at(who, tick) != Spot::Home)
-            .map(|who| (who, spot_cell(&world.town.map, who, goal_at(who, tick))))
-            .collect();
-        for (index, (who, cell)) in goals.iter().enumerate() {
-            for (other, theirs) in &goals[index + 1..] {
-                assert_ne!(cell, theirs, "{who:?} and {other:?} at {tick}");
+    for world in every_kind_of_day() {
+        for tick in (0..world.tuning.clock.length()).step_by(60) {
+            let goals: Vec<(Who, Cell)> = (Who::ALL.into_iter())
+                .filter(|&who| goal_at(&world, who, tick) != Spot::Home)
+                .map(|who| (who, spot_cell(&world.town.map, who, goal_at(&world, who, tick))))
+                .collect();
+            for (index, (who, cell)) in goals.iter().enumerate() {
+                for (other, theirs) in &goals[index + 1..] {
+                    assert_ne!(cell, theirs, "{who:?} and {other:?} at {tick}");
+                }
             }
         }
     }
@@ -112,7 +136,7 @@ fn at_morning_all_are_home_and_by_mid_morning_each_is_at_their_first_spot() {
     // Out of their doors in turn, and at their spots by 90 s.
     held(&mut world, Input::NONE, steps(90.0));
     for folk in &world.town.folk {
-        let goal = goal_at(folk.who, world.clock.tick);
+        let goal = goal_at(&world, folk.who, world.clock.tick);
         assert_ne!(goal, Spot::Home);
         assert!(!folk.inside, "{:?} is out", folk.who);
         assert_eq!(folk.goal, goal);
@@ -195,9 +219,10 @@ fn a_facing_someone_talks_a_line_at_a_time_and_a_or_b_closes_it() {
     assert_eq!(bar(&world), "Z talk");
     let events = no_calls(press(&mut world, A));
     let first = world.town.talk.expect("the talk box is open");
-    assert_eq!(events, [Event::Talked { who: Who::Mabel, line: first.line }]);
+    let Say::Line(line) = first.say else { panic!("{first:?} is not a line") };
+    assert_eq!(events, [Event::Talked { who: Who::Mabel, line }]);
     assert_eq!(first.title(), "Mabel");
-    assert_eq!(first.text(), Who::Mabel.lines()[first.line as usize]);
+    assert_eq!(first.text(&world), folk::lines(&world, Who::Mabel)[line as usize]);
     assert_eq!(bar(&world), "Z ok");
     // The box over the hint bar, with her name and the line.
     let list = draw_list(&world);
@@ -209,7 +234,7 @@ fn a_facing_someone_talks_a_line_at_a_time_and_a_or_b_closes_it() {
         })
         .collect();
     assert_eq!(texts[0], "Mabel");
-    assert_eq!(texts[1..].join(" "), first.text());
+    assert_eq!(texts[1..].join(" "), first.text(&world));
     // While it is open the logger stands, whatever is held.
     let feet = world.player.feet();
     held(&mut world, UP, 20);
@@ -220,8 +245,9 @@ fn a_facing_someone_talks_a_line_at_a_time_and_a_or_b_closes_it() {
     assert!(world.town.talk.is_none());
     let events = no_calls(press(&mut world, A));
     let second = world.town.talk.expect("open again");
-    assert_eq!(second.line, (first.line + 1) % Who::Mabel.lines().len() as u32);
-    assert_eq!(events, [Event::Talked { who: Who::Mabel, line: second.line }]);
+    let next = (line + 1) % folk::lines(&world, Who::Mabel).len() as u32;
+    assert_eq!(second.say, Say::Line(next));
+    assert_eq!(events, [Event::Talked { who: Who::Mabel, line: next }]);
     // And `b` closes it too.
     press(&mut world, B);
     assert!(world.town.talk.is_none());
@@ -247,7 +273,7 @@ fn someone_talked_to_stops_and_faces_the_logger_then_turns_back() {
 }
 
 #[test]
-fn the_notice_board_reads_blank_for_now() {
+fn facing_the_notice_board_a_opens_its_asks() {
     let mut world = world_at("square");
     let front = (world.town.map.spawns_of(folk::BOARD_FRONT).next()).expect("the board has a front");
     world.player = Player::on_cell(&world.town.map, front);
@@ -256,9 +282,11 @@ fn the_notice_board_reads_blank_for_now() {
     assert_eq!(folk::ahead(&world), Some(Listener::Board));
     assert_eq!(bar(&world), "Z read");
     assert_eq!(no_calls(press(&mut world, A)), [Event::ReadBoard]);
-    assert_eq!(world.town.talk.map(|talk| talk.text()), Some(BOARD_BLANK));
+    assert_eq!(world.menu.map(|menu| menu.store), Some(logger::Store::Board));
+    assert!(world.town.talk.is_none());
     // Facing away, it is not read.
-    press(&mut world, A);
+    press(&mut world, B);
+    assert!(world.menu.is_none());
     world.player.facing = Facing::Down;
     assert_eq!(folk::ahead(&world), None);
 }
@@ -266,12 +294,17 @@ fn the_notice_board_reads_blank_for_now() {
 #[test]
 fn every_line_fits_the_talk_box() {
     for who in Who::ALL {
-        for text in who.lines() {
+        for text in who.lines().iter().map(|(text, _)| *text).chain([who.market_line()]) {
             let lines = folk::wrap(text, BOX_COLUMNS);
             assert!(lines.len() <= 2 && lines.iter().all(|l| l.len() <= BOX_COLUMNS), "{who:?}: {text}");
         }
     }
-    assert!(folk::wrap(BOARD_BLANK, BOX_COLUMNS).len() <= 2);
+    for quest in logger::quests::Quest::ALL {
+        for text in [quest.waiting(), quest.thanks(), quest.remembered()] {
+            let lines = folk::wrap(text, BOX_COLUMNS);
+            assert!(lines.len() <= 2 && lines.iter().all(|l| l.len() <= BOX_COLUMNS), "{quest:?}: {text}");
+        }
+    }
 }
 
 #[test]
@@ -282,7 +315,7 @@ fn the_square_is_drawn_its_homes_things_and_folk_sorted_by_their_feet() {
         index_of(&list, HOME_TAG, home);
     }
     assert_eq!(list.tagged(PROP_TAG).count(), town::props(&world.town.map).len());
-    assert_eq!(town::props(&world.town.map).len(), 10);
+    assert_eq!(town::props(&world.town.map).len(), 11);
     // Everyone is out mid-morning, each drawn once, after every shadow.
     assert_eq!(list.tagged(FOLK_TAG).count(), Who::ALL.len());
     let last_shadow = (list.commands().iter())
@@ -291,9 +324,7 @@ fn the_square_is_drawn_its_homes_things_and_folk_sorted_by_their_feet() {
     let mabel = index_of(&list, FOLK_TAG, 0);
     assert!(last_shadow < mabel);
     // Mabel sits on her bench, drawn over it; the logger, below her, after her.
-    let bench = (town::props(&world.town.map).iter())
-        .position(|prop| prop.sprite == "bench")
-        .unwrap();
+    let bench = (town::props(&world.town.map).iter()).position(|prop| prop.sprite == "bench").unwrap();
     assert!(index_of(&list, PROP_TAG, bench as u32) < mabel);
     assert!(mabel < index_of(&list, logger::PLAYER_TAG, 0));
 }

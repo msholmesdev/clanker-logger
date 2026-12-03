@@ -11,6 +11,11 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The notice board on the square posts the townsfolk's asks: take up to three, and hand what they want to the one who asked for pay and thanks.
+- Each of the five has a chain of asks, some for workshop goods and some for logs from your stock, and each done leaves its mark on the town.
+- Finish Rosa's asks and the market comes back to the square every seventh day, when the general store pays more for goods.
+- The townsfolk say new things, and remember what you've done for them.
+
 ## Interface
 
 ## Fixes
