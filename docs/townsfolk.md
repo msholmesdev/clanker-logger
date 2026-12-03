@@ -63,7 +63,7 @@ The game can ask for three kinds of thing today:
 | Step | Asks | Size | Pays about | Could leave |
 |---|---|---|---|---|
 | 1. On the quiet, for Mabel | 1 bench | small | $90 | A bench before the red home, by the roses; Mabel sits there on her way home |
-| 2. A clock for the square | 1 pine piece of 5 m, from stock, and $200 for its face | medium | $75, less the $200 | A clock on a post on the square showing the game's hour; Otto checks it against the train |
+| 2. A clock for the square | 1 pine piece of 5 m, brought, and $200 for its face | medium | $75, less the $200 | A clock on a post on the square showing the game's hour; Otto checks it against the train |
 | 3. Chairs for the porch (maple) | 2 chairs | medium | $210 | Two maple chairs before the red home, where Mabel and Otto sit at dusk |
 
 The clock's post is 5 m, longer than any order asks for (4 m), so it asks the logger to buck for it.
@@ -123,8 +123,8 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 | Step | Asks | Size | Pays about | Could leave |
 |---|---|---|---|---|
 | 1. Somewhere dry to sit | 1 stool | small | $45 | A stool on the bank by the pond's path |
-| 2. A jetty | 4 pine pieces of 3 m, from stock | medium | $180 | A short jetty into the pond; Hank fishes from its end |
-| 3. A boat (maple) | 2 maple pieces of 4 m, from stock | large | $240 | A rowboat tied at the jetty; some mornings Hank is out in it |
+| 2. A jetty | 4 pine pieces of 3 m, brought | medium | $180 | A short jetty into the pond; Hank fishes from its end |
+| 3. A boat (maple) | 2 maple pieces of 4 m, brought | large | $240 | A rowboat tied at the jetty; some mornings Hank is out in it |
 
 **Lines.**
 
@@ -152,7 +152,7 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 | Step | Asks | Size | Pays about | Could leave |
 |---|---|---|---|---|
 | 1. Another bench for the square | 1 bench | small | $90 | A fourth bench on the square, and a seat for someone's day |
-| 2. Stalls' frames | 6 pine pieces of 2 m, from stock | medium | $180 | The frames of two market stalls on the square |
+| 2. Stalls' frames | 6 pine pieces of 2 m, brought | medium | $180 | The frames of two market stalls on the square |
 | 3. The market's tables (maple) | 2 tables | large | $450 | Market day: the stalls dressed once a week, everyone out on the square, the general store paying a little more for goods that day |
 
 **Lines.**

@@ -100,8 +100,18 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Sleep => key("Z", "sleep"),
             Offer::NotTired => note("not till dusk"),
             Offer::Make => key("Z", "make (hold)"),
-            Offer::PackFull => note("pack full"),
-            Offer::Nothing if open.tab == Tab::Stock => note("no wood in stock"),
+            Offer::ShelfFull => note("shelf full"),
+            Offer::TakeOut => key("Z", "take out"),
+            Offer::LoadBed => key("Z", "load truck"),
+            Offer::TooHeavy(_) => note("too heavy to lift"),
+            Offer::BedFull => note("truck full"),
+            Offer::Seated => note("get out to unload"),
+            Offer::Deliver => key("Z", "unload here"),
+            Offer::Drive => key("Z", "drive there"),
+            Offer::Here => note("here"),
+            Offer::Nothing if open.tab == Tab::Stock => note("nothing in stock"),
+            Offer::Nothing if open.tab == Tab::Scrap => note("no wood in stock"),
+            Offer::Nothing if open.tab == Tab::Bed => note("bed empty"),
             Offer::Nothing if open.tab == Tab::Sell => note("no goods"),
             Offer::Nothing if open.tab == Tab::Asks => note("nothing posted"),
             Offer::Take => key("Z", "take"),
@@ -115,12 +125,18 @@ fn keys(world: &World) -> Vec<Hint> {
         if menu::open_tabs(world).len() > 1 {
             hints.push(key("<>", "tab"));
         }
-        hints.push(key("X", "close"));
+        let seated = open.store == crate::Store::Truck && truck::driving(world);
+        hints.push(key("X", if seated { "get out" } else { "close" }));
         return hints;
     }
     if town::here(world) {
         if crate::folk::talking(world) {
             return vec![key("Z", "ok")];
+        }
+        if let Some(errand) = crate::errand::errand(world)
+            && let Some(dest) = errand.to
+        {
+            return vec![note(&format!("to {}", dest.name()))];
         }
         let mut hints = Vec::new();
         if let Some(store) = town::door(world) {
@@ -132,11 +148,23 @@ fn keys(world: &World) -> Vec<Hint> {
                     hints.push(key("Z", if give { "give" } else { "talk" }));
                 }
                 Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
+                None if crate::errand::at_hand(world) && haul::hands_full(world) => {
+                    hints.push(if truck::full(world) { note("truck full") } else { key("Z", "load truck") });
+                }
+                None if crate::errand::at_hand(world) => hints.push(key("Z", "truck")),
                 None => {}
             }
         }
+        if let Some(what) = holding(world)
+            && hints.is_empty()
+        {
+            hints.push(note(&what));
+        }
         if town::near_exit(world) {
-            hints.push(key(">", "home"));
+            match town::burden(world) {
+                Some(why) => hints.push(note(why.hint())),
+                None => hints.push(key(">", "home")),
+            }
         }
         return hints;
     }
@@ -152,16 +180,16 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(truck) = truck::driven(world) {
         let mut hints = Vec::new();
-        if warehouse::in_zone(world) && !truck.load.is_empty() {
-            hints.push(unload(world, truck.load.len()));
+        if warehouse::in_zone(world) && !truck.empty() {
+            hints.push(unload(world, truck.load.len() + truck.goods.len()));
         }
         if truck::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
-        if !truck.load.is_empty() && !warehouse::in_zone(world) {
-            hints.push(note(&format!("load {}/{}", truck.load.len(), world.tuning.truck.capacity)));
+        if !truck.empty() && !warehouse::in_zone(world) {
+            hints.push(note(&format!("load {}/{}", truck::loads(truck), world.tuning.truck.capacity)));
         }
         road(world, &mut hints);
         return hints;
@@ -179,12 +207,30 @@ fn keys(world: &World) -> Vec<Hint> {
         road(world, &mut hints);
         return hints;
     }
+    if let Some(arms) = world.arms {
+        let mut hints = Vec::new();
+        if warehouse::in_zone(world) {
+            let (shelf, room) = (world.goods.len(), world.tuning.workshop.shelf);
+            hints.push(if shelf as u32 >= room {
+                note(&format!("shelf full {shelf}/{room}"))
+            } else {
+                key("Z", &format!("put back {shelf}/{room}"))
+            });
+        } else if truck::can_load(world) {
+            hints.push(load_truck(world));
+        }
+        road(world, &mut hints);
+        if hints.is_empty() {
+            hints.push(note(&format!("carrying {}", arms.good.count_name(arms.count))));
+        }
+        return hints;
+    }
     if let Some(piece) = &world.carry {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
             hints.push(deliver(world));
         } else if truck::can_load(world) {
-            let (load, capacity) = (world.truck.as_ref().map_or(0, |truck| truck.load.len()), world.tuning.truck.capacity);
+            let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
             hints.push(if truck::full(world) {
                 note(&format!("truck full {load}/{capacity}"))
             } else {
@@ -272,6 +318,27 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     road(world, &mut hints);
     hints
+}
+
+/// What the logger holds, in words, if anything: "carrying 3 m", "carrying 2
+/// Stools".
+fn holding(world: &World) -> Option<String> {
+    if let Some(arms) = world.arms {
+        return Some(format!("carrying {}", arms.good.count_name(arms.count)));
+    }
+    let piece = world.carry.as_ref()?;
+    Some(format!("carrying {} m", crate::bucking::meters_text(piece.half_meters)))
+}
+
+/// The hint for `a` at the truck with full hands: the bed's loads, or that it
+/// is full.
+fn load_truck(world: &World) -> Hint {
+    let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
+    if truck::full(world) {
+        note(&format!("truck full {load}/{capacity}"))
+    } else {
+        key("Z", &format!("load truck {load}/{capacity}"))
+    }
 }
 
 /// Near the west road's end on foot, the way to town, or what to leave first

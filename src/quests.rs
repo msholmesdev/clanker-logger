@@ -1,19 +1,22 @@
 //! Quests (D55, D57): the townsfolk's asks, posted on the notice board on the
 //! square. Reading the board (`a` facing it) opens its menu, a row an ask: who
 //! asks, what and how many, and the pay; `a` takes one, up to `MAX_TAKEN` at
-//! once. Talking to the one who asked, wherever their day has them, with what
-//! they want hands it over: they pay, more than the general store or an order
-//! would, thank the logger, and from then on remember it in a line of their
-//! own talk, where it takes the place of the line that hinted at it. Short of
-//! it, they say what they are still hoping for.
+//! once. Talking to the one who asked, wherever their day has them, with some
+//! of what they want in the arms hands it over (D59): a log, or an armful of
+//! goods, as much as they still want of it, `given` counting it up; or it is
+//! unloaded from the truck's bed at their door (`errand`). With the last of
+//! it they pay, more than the general store or an order would, thank the
+//! logger, and from then on remember it in a line of their own talk, where it
+//! takes the place of the line that hinted at it. Short of it, they say what
+//! they are still hoping for.
 //!
 //! Each person has a short chain of asks (D57), from `docs/townsfolk.md`: each
 //! is posted once the one before it is done (`after`), and one for maple once
 //! maple has reached stock (D47). Most ask for the workshop's goods (D53),
-//! made at home and carried to town in the pack; some ask for logs of a
-//! species and length, which can't be carried to town (D46): they are taken
-//! from the warehouse's stock, as an order is, and the town fetches them.
-//! Otto's clock asks for money too, toward its face (`fee`).
+//! made at home and taken to town in the arms or on the truck (D59); some ask
+//! for logs of a species and length, brought the same way, those too heavy to
+//! lift on the truck alone. Otto's clock asks for money too, toward its face
+//! (`fee`), handed over with the last of it.
 //!
 //! Every ask done leaves its mark on the town (`town::changes`): a stool by the
 //! roses, a fence, a bench, a clock, birdhouses, a jetty and a boat, stalls,
@@ -72,9 +75,9 @@ pub enum Quest {
 /// What an ask wants, of which it asks a count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
-    /// Goods of the workshop, from the pack.
+    /// Goods of the workshop.
     Goods(Good),
-    /// Logs of a species, a length in half meters, from the warehouse's stock.
+    /// Logs of a species and a length in half meters.
     Logs(Species, u32),
 }
 
@@ -198,7 +201,7 @@ impl Quest {
             Quest::Doors => "Four birdhouses, one by every door on the square! - June",
             Quest::School => "Six stools, for lessons under the old tree! - June",
             Quest::PondStool => "Stool. For the pond. Bank's wet. - Hank",
-            Quest::Jetty => "Four 3 m pine logs for a jetty. I'll fetch them. - Hank",
+            Quest::Jetty => "Four 3 m pine logs for a jetty. Bring them by. - Hank",
             Quest::Boat => "Two 4 m maple logs, for a boat. Had one once. - Hank",
             Quest::Bench => "A fourth bench for the square. Three is too few. - Rosa",
             Quest::Stalls => "Six 2 m pine logs, for the frames of two stalls. - Rosa",
@@ -218,7 +221,7 @@ impl Quest {
             Quest::Doors => "Four birdhouses, one for every door! Are they coming along?",
             Quest::School => "Six stools for my pupils! They're so tired of the floor.",
             Quest::PondStool => "That stool. Bank's no drier, mind. Just saying.",
-            Quest::Jetty => "Four logs, pine, three meters. Leave them in stock. I'll fetch.",
+            Quest::Jetty => "Four logs, pine, three meters. Leave them by my door.",
             Quest::Boat => "Two maple logs, four meters. No hurry. Some hurry.",
             Quest::Bench => "A bench, child, when you can. The square's waited this long.",
             Quest::Stalls => "Six logs of pine, child, two meters each. For the frames.",
@@ -297,13 +300,17 @@ fn meters(half_meters: u32) -> String {
     }
 }
 
-/// The asks taken and done, in the order they were, and the first market day
-/// once Rosa's tables are in.
+/// The asks taken and done, in the order they were, how much of each ask
+/// taken has been handed over, and the first market day once Rosa's tables
+/// are in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Quests {
     pub taken: Vec<Quest>,
     pub done: Vec<Quest>,
+    /// How many of what each ask taken wants are handed over already (D59),
+    /// for those with any.
+    pub given: Vec<(Quest, u32)>,
     /// The day of the first market, the morning after the tables are handed
     /// over; 0 before.
     pub market_from: u32,
@@ -334,22 +341,54 @@ pub fn board(world: &World) -> Vec<Quest> {
     (Quest::ALL.into_iter()).filter(|&quest| posted(world, quest) || taken(world, quest)).collect()
 }
 
-/// How many of what `quest` asks for the logger has, at most the count: goods
-/// in the pack, or logs in stock.
-pub fn have(world: &World, quest: Quest) -> u32 {
-    let (want, count) = quest.wants();
-    let had = match want {
-        Want::Goods(good) => world.goods.iter().filter(|&&held| held == good).count(),
-        Want::Logs(species, half_meters) => (world.stock.iter())
-            .filter(|piece| piece.species == species && piece.half_meters == half_meters)
-            .count(),
-    };
-    (had as u32).min(count)
+/// How many of what `quest` asks for are handed over already.
+pub fn given(world: &World, quest: Quest) -> u32 {
+    (world.quests.given.iter()).find(|(held, _)| *held == quest).map_or(0, |&(_, count)| count)
 }
 
-/// Whether the logger has all `quest` asks for, its fee among it.
+/// How many more of what `quest` asks for it still wants.
+pub fn still(world: &World, quest: Quest) -> u32 {
+    quest.wants().1.saturating_sub(given(world, quest))
+}
+
+/// Whether `want` is a log `piece`.
+fn wants_piece(want: Want, piece: &crate::Piece) -> bool {
+    want == Want::Logs(piece.species, piece.half_meters)
+}
+
+/// How many of what `quest` still wants the logger has in their arms: an
+/// armful of its goods, or its log, at most what it still wants.
+pub fn in_arms(world: &World, quest: Quest) -> u32 {
+    let (want, _) = quest.wants();
+    let held = match want {
+        Want::Goods(good) => world.arms.filter(|arms| arms.good == good).map_or(0, |arms| arms.count),
+        Want::Logs(..) => u32::from(world.carry.as_ref().is_some_and(|piece| wants_piece(want, piece))),
+    };
+    held.min(still(world, quest))
+}
+
+/// How many of what `quest` still wants is on the truck's bed, at most what it
+/// still wants.
+pub fn on_bed(world: &World, quest: Quest) -> u32 {
+    let (want, _) = quest.wants();
+    let Some(truck) = &world.truck else { return 0 };
+    let held = match want {
+        Want::Goods(good) => (truck.goods.iter()).filter(|load| load.good == good).map(|load| load.count).sum::<u32>(),
+        Want::Logs(..) => truck.load.iter().filter(|piece| wants_piece(want, piece)).count() as u32,
+    };
+    held.min(still(world, quest))
+}
+
+/// Whether handing over `count` more of `quest` would be taken: some, and if it
+/// is the last of it, the money for its fee.
+pub fn takes(world: &World, quest: Quest, count: u32) -> bool {
+    count > 0 && (count < still(world, quest) || world.money >= quest.fee())
+}
+
+/// Whether the logger can hand over some of what `quest` wants from their
+/// arms now.
 pub fn ready(world: &World, quest: Quest) -> bool {
-    have(world, quest) == quest.wants().1 && world.money >= quest.fee()
+    taken(world, quest) && takes(world, quest, in_arms(world, quest))
 }
 
 /// The first ask of `who` taken and not done, if any.
@@ -385,27 +424,64 @@ pub fn take(world: &mut World, quest: Quest, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// Hands over what `quest` asks for, which the logger must have: the goods
-/// leave the pack or the logs the stock, the fee leaves the money and the pay
-/// is added to it, and the ask is done, its mark made on the town.
-pub fn deliver(world: &mut World, quest: Quest, events: &mut Vec<Event>) {
-    let (want, count) = quest.wants();
-    for _ in 0..count {
-        match want {
-            Want::Goods(good) => {
-                if let Some(index) = world.goods.iter().position(|&held| held == good) {
-                    world.goods.remove(index);
-                }
-            }
-            Want::Logs(species, half_meters) => {
-                if let Some(index) = (world.stock.iter())
-                    .position(|piece| piece.species == species && piece.half_meters == half_meters)
-                {
-                    world.stock.remove(index);
-                }
-            }
-        }
+/// Hands over what of `quest` the logger has in their arms, as much as it
+/// still wants, which must be taken (`ready`). Returns whether that was the
+/// last of it, and the ask is done.
+pub fn give(world: &mut World, quest: Quest, events: &mut Vec<Event>) -> bool {
+    let count = in_arms(world, quest);
+    match quest.wants().0 {
+        Want::Goods(_) => crate::haul::drop_from_arms(world, count),
+        Want::Logs(..) => world.carry = None,
     }
+    hand_over(world, quest, count, events)
+}
+
+/// Unloads what of `quest` is on the truck's bed at its giver's door, as much
+/// as it still wants, which must be taken. Returns whether that was the last
+/// of it, and the ask is done.
+pub fn give_from_bed(world: &mut World, quest: Quest, events: &mut Vec<Event>) -> bool {
+    let mut count = on_bed(world, quest);
+    let want = quest.wants().0;
+    let Some(truck) = world.truck.as_mut() else { return false };
+    let given = count;
+    match want {
+        Want::Goods(good) => {
+            for load in truck.goods.iter_mut().rev().filter(|load| load.good == good) {
+                let off = load.count.min(count);
+                load.count -= off;
+                count -= off;
+            }
+            truck.goods.retain(|load| load.count > 0);
+        }
+        Want::Logs(..) => truck.load.retain(|piece| {
+            let off = count > 0 && wants_piece(want, piece);
+            count -= u32::from(off);
+            !off
+        }),
+    }
+    hand_over(world, quest, given, events)
+}
+
+/// Counts `count` more of `quest` handed over, and with the last of it, done.
+fn hand_over(world: &mut World, quest: Quest, count: u32, events: &mut Vec<Event>) -> bool {
+    let so_far = given(world, quest) + count;
+    world.quests.given.retain(|(held, _)| *held != quest);
+    if so_far < quest.wants().1 {
+        world.quests.given.push((quest, so_far));
+        events.push(Event::Given {
+            quest,
+            count,
+            given: so_far,
+        });
+        return false;
+    }
+    finish(world, quest, events);
+    true
+}
+
+/// The ask done: the fee leaves the money and the pay is added to it, and its
+/// mark is made on the town.
+fn finish(world: &mut World, quest: Quest, events: &mut Vec<Event>) {
     world.money = world.money.saturating_sub(quest.fee()).saturating_add(quest.pay());
     world.quests.taken.retain(|&held| held != quest);
     world.quests.done.push(quest);
@@ -418,6 +494,13 @@ pub fn deliver(world: &mut World, quest: Quest, events: &mut Vec<Event>) {
         money: world.money,
     });
     crate::town::reshape(world);
+}
+
+/// Hands over everything `quest` asks for at once, as if brought: for a test
+/// or a start that has the ask done.
+pub fn deliver(world: &mut World, quest: Quest, events: &mut Vec<Event>) {
+    world.quests.given.retain(|(held, _)| *held != quest);
+    finish(world, quest, events);
 }
 
 /// No ask both taken and done, nor twice in either; no more than `MAX_TAKEN`
@@ -443,6 +526,11 @@ pub fn check(world: &World) -> Result<(), String> {
             && !quests.done.contains(&before)
         {
             return Err(format!("{quest:?} is under way before {before:?} is done"));
+        }
+    }
+    for &(quest, count) in &quests.given {
+        if !quests.taken.contains(&quest) || count == 0 || count >= quest.wants().1 {
+            return Err(format!("{count} of {quest:?} handed over, taken {}", quests.taken.contains(&quest)));
         }
     }
     if quests.done.contains(&Quest::Market) != (quests.market_from > 0) {

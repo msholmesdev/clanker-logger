@@ -3,9 +3,10 @@
 //! the day, the money, the stock, the board, what was bought, the saplings in
 //! hand, the woods as they were left (the map's pines felled, the pines grown
 //! from saplings, the stumps, the saplings growing, and the trunks and pieces
-//! lying on the ground), the log on the cow's sled, the pieces on the truck's
-//! bed, the species the board knows (D47), the goods in the pack (D53), the
-//! townsfolk's asks taken and done (D55), and where ids go on. The bridge's
+//! lying on the ground), the log on the cow's sled, the pieces and goods on
+//! the truck's bed, the species the board knows (D47), the goods on the
+//! warehouse's shelf (D53, D59), the townsfolk's asks taken and done and how
+//! much of each is handed over (D55, D59), and where ids go on. The bridge's
 //! repair is among what was bought, and a load lays its deck again; so is the
 //! barn (D56), which a load raises built, the tractor on its apron.
 //!
@@ -69,9 +70,12 @@ pub struct Kept {
     pub sled: Option<Piece>,
     /// The pieces on the truck's bed (D39).
     pub truck: Vec<Piece>,
+    /// The goods on the truck's bed (D59).
+    pub truck_goods: Vec<crate::Armful>,
     /// The species that have reached stock, which orders may ask for (D47).
     pub known: Vec<Species>,
-    /// The goods the workshop made, in the pack (D53).
+    /// The goods the workshop made, on the warehouse's shelf (D53, D59); a save
+    /// made before had them in the logger's pack, and they load onto the shelf.
     pub goods: Vec<Good>,
     /// The townsfolk's asks taken and done (D55).
     pub quests: Quests,
@@ -97,6 +101,7 @@ impl Default for Kept {
             trunks: Vec::new(),
             sled: None,
             truck: Vec::new(),
+            truck_goods: Vec::new(),
             known: Vec::new(),
             goods: Vec::new(),
             quests: Quests::default(),
@@ -152,6 +157,7 @@ pub fn kept(world: &World) -> Kept {
         trunks: world.trunks.clone(),
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
+        truck_goods: world.truck.as_ref().map(|truck| truck.goods.clone()).unwrap_or_default(),
         known: world.known.clone(),
         goods: world.goods.clone(),
         quests: world.quests.clone(),
@@ -238,6 +244,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     truck::arrive(&mut world);
     if let Some(truck) = &mut world.truck {
         truck.load = kept.truck;
+        truck.goods = kept.truck_goods;
     }
     world.tractor = None;
     crate::tractor::arrive(&mut world);

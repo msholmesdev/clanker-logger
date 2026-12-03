@@ -1,6 +1,6 @@
 //! The workshop (D53): bought at the warehouse, its Make tab, a good worked by
-//! holding `a` with the best cutting tool, made from the stock into the pack,
-//! refused short or full, the maple goods once maple is known, the pack taken
+//! holding `a` with the best cutting tool, made from the stock onto the shelf,
+//! refused short or full, the maple goods once maple is known, an armful taken
 //! to town and sold at the general store, kept in a save, and the lean-to drawn.
 
 mod common;
@@ -9,7 +9,7 @@ use common::{A, B, LEFT, RIGHT, UP, at_door, draw_list, held, index_of, no_calls
 use engine::prelude::*;
 use logger::hud::{hints, line};
 use logger::menu::{self, Offer, lines, offer, open_tabs};
-use logger::scenarios::{SELLING_PACK, WORKSHOP_STOCK};
+use logger::scenarios::{SELLING_ARMFUL, WORKSHOP_STOCK};
 use logger::workshop::{self, Good, LEAN_TO_SHADOW_TAG, LEAN_TO_TAG, Refusal};
 use logger::{Event, Item, Piece, Species, Store, Tab, Tool, World, town, warehouse};
 
@@ -23,8 +23,9 @@ fn bar(world: &World) -> String {
 fn at_make(start: &str) -> World {
     let mut world = World::new(1, priced(start));
     press(&mut world, A);
-    press(&mut world, RIGHT);
-    press(&mut world, RIGHT);
+    for _ in 0..3 {
+        press(&mut world, RIGHT);
+    }
     assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Make));
     world
 }
@@ -49,10 +50,11 @@ fn the_workshop_is_bought_at_the_warehouse_and_adds_a_make_tab() {
     let mut world = World::new(1, priced("at_warehouse"));
     world.money = 500;
     press(&mut world, A);
-    // No Make tab before it is owned: right from the stock is the shop.
-    assert_eq!(open_tabs(&world), [Tab::Orders, Tab::Stock, Tab::Shop, Tab::Sleep]);
-    press(&mut world, RIGHT);
-    press(&mut world, RIGHT);
+    // No Make tab before it is owned: right from the scrap is the shop.
+    assert_eq!(open_tabs(&world), [Tab::Orders, Tab::Stock, Tab::Scrap, Tab::Shop, Tab::Sleep]);
+    for _ in 0..3 {
+        press(&mut world, RIGHT);
+    }
     assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Shop));
     // It is the shop's third row, after the bigger warehouse and saplings.
     press(&mut world, common::DOWN);
@@ -61,11 +63,11 @@ fn the_workshop_is_bought_at_the_warehouse_and_adds_a_make_tab() {
     let events = press(&mut world, A);
     assert_eq!(no_calls(events), [Event::Bought { item: Item::Workshop, price: 500, money: 0 }]);
     assert!(workshop::owned(&world));
-    // Now Make sits between the stock and the shop.
+    // Now Make sits between the scrap and the shop.
     assert_eq!(open_tabs(&world), Tab::ALL);
     assert_eq!(
         lines(&world)[1],
-        format!("{:<7}{:<12}{:<5}{:<5}{}", "Orders", "Stock 4/12", "Make", "Shop", "Sleep")
+        format!("{:<7}{:<6}{:<6}{:<5}{:<5}{}", "Orders", "Stock", "Scrap", "Make", "Shop", "Sleep")
     );
     press(&mut world, LEFT);
     assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Make));
@@ -88,7 +90,7 @@ fn the_make_tab_lists_each_good_its_pay_and_whether_the_stock_has_it() {
             row("", "Fence posts", "$40", "ready"),
             row("", "Bench", "$60", "ready"),
             "Takes 1 pine 0.5 m.".to_string(),
-            "Pack 0/6, sold in town.".to_string(),
+            "Shelf 0/12, sold in town.".to_string(),
         ]
     );
     assert_eq!(offer(&world), Offer::Make);
@@ -116,15 +118,15 @@ fn holding_a_works_a_birdhouse_a_stroke_at_a_time_and_makes_it_from_stock() {
     assert!((share - (steps - 1) as f32 / steps as f32).abs() < 1e-6);
     // The last step makes it: the 0.5 m piece leaves the stock for the pack.
     let events = worked(held(&mut world, A, 1));
-    assert!(events.contains(&Event::Made { good: Good::Birdhouse, pack: 1 }), "{events:?}");
-    assert_eq!(World::sound(&Event::Made { good: Good::Birdhouse, pack: 1 }), Some("stack"));
+    assert!(events.contains(&Event::Made { good: Good::Birdhouse, shelf: 1 }), "{events:?}");
+    assert_eq!(World::sound(&Event::Made { good: Good::Birdhouse, shelf: 1 }), Some("stack"));
     assert_eq!(world.goods, [Good::Birdhouse]);
     assert_eq!(world.stock.len(), WORKSHOP_STOCK.len() - 1);
     assert_eq!(workshop::progress(&world), None);
     // Held on, it makes another from the second half meter, and then, with
     // none left, nothing more, and no refusal without a fresh press.
     let events = worked(held(&mut world, A, steps));
-    assert!(events.contains(&Event::Made { good: Good::Birdhouse, pack: 2 }), "{events:?}");
+    assert!(events.contains(&Event::Made { good: Good::Birdhouse, shelf: 2 }), "{events:?}");
     assert!(world.stock.iter().all(|piece| piece.half_meters != 1));
     assert!(worked(held(&mut world, A, steps)).is_empty());
     assert_eq!(offer(&world), Offer::Short(1));
@@ -165,7 +167,7 @@ fn every_pine_good_is_made_from_the_offcuts_and_each_takes_its_pieces() {
         let before = world.stock.clone();
         let steps = workshop::work_steps(&world, good);
         let events = worked(held(&mut world, A, steps));
-        assert!(events.contains(&Event::Made { good, pack: row as u32 + 1 }), "{good:?}: {events:?}");
+        assert!(events.contains(&Event::Made { good, shelf: row as u32 + 1 }), "{good:?}: {events:?}");
         held(&mut world, Input::NONE, 1);
         let taken: Vec<u32> = (before.iter())
             .filter(|piece| !world.stock.contains(piece))
@@ -185,7 +187,7 @@ fn every_pine_good_is_made_from_the_offcuts_and_each_takes_its_pieces() {
 }
 
 #[test]
-fn a_fresh_press_short_of_wood_or_with_the_pack_full_is_refused() {
+fn a_fresh_press_short_of_wood_or_with_the_shelf_full_is_refused() {
     let mut world = at_make("workshop");
     world.stock.clear();
     let events = worked(press(&mut world, A));
@@ -194,13 +196,13 @@ fn a_fresh_press_short_of_wood_or_with_the_pack_full_is_refused() {
     assert_eq!(World::sound(&refused), Some("refused"));
     assert_eq!(lines(&world)[2], format!("{:<2}{:<13}{:<7}{}", ">", "Birdhouse", "$15", "need 1"));
     assert_eq!(bar(&world), "need 1 more  ^v pick  <> tab  X close");
-    // A full pack refuses whatever the stock holds.
+    // A full shelf refuses whatever the stock holds.
     world.stock = vec![piece(&mut world, Species::Pine, 1)];
-    world.goods = vec![Good::Bench; 6];
+    world.goods = vec![Good::Bench; 12];
     let events = worked(press(&mut world, A));
-    assert_eq!(events, [Event::MakeRefused { good: Good::Birdhouse, why: Refusal::PackFull }]);
-    assert_eq!(offer(&world), Offer::PackFull);
-    assert_eq!(bar(&world), "pack full  ^v pick  <> tab  X close");
+    assert_eq!(events, [Event::MakeRefused { good: Good::Birdhouse, why: Refusal::ShelfFull }]);
+    assert_eq!(offer(&world), Offer::ShelfFull);
+    assert_eq!(bar(&world), "shelf full  ^v pick  <> tab  X close");
     assert_eq!(world.stock.len(), 1);
 }
 
@@ -244,7 +246,7 @@ fn the_maple_goods_are_listed_once_maple_has_reached_stock() {
     assert_eq!(pine, 2);
     let steps = workshop::work_steps(&world, Good::Table);
     let events = worked(held(&mut world, A, steps));
-    assert!(events.contains(&Event::Made { good: Good::Table, pack: 1 }), "{events:?}");
+    assert!(events.contains(&Event::Made { good: Good::Table, shelf: 1 }), "{events:?}");
     assert!(world.stock.is_empty());
     // Every row of six fits above the foot.
     let bottom = menu::ROWS_Y + menu::ROW_H * 5.0 + 8.0;
@@ -275,9 +277,9 @@ fn the_work_is_a_bar_on_its_row_in_the_panel() {
 }
 
 #[test]
-fn the_general_store_buys_the_goods_in_the_pack() {
+fn the_general_store_buys_the_goods_in_the_arms() {
     let mut world = at_door(priced("selling"), Store::Goods);
-    assert_eq!(world.goods, SELLING_PACK);
+    assert_eq!(world.arms, Some(SELLING_ARMFUL));
     assert_eq!(bar(&world), "Z GOODS");
     press(&mut world, A);
     let menu = world.menu.expect("the general store's menu is open");
@@ -288,39 +290,38 @@ fn the_general_store_buys_the_goods_in_the_pack() {
         [
             format!("{:<11}{:<21}{}", "GOODS", "Day 1", "$0"),
             "We buy".to_string(),
-            format!("{:<2}{:<16}{}", ">", "2 Birdhouse", "$15 each"),
-            format!("{:<2}{:<16}{}", "", "1 Bench", "$60 each"),
+            format!("{:<2}{:<16}{}", ">", "3 Birdhouse", "$15 each"),
         ]
     );
-    assert_eq!(bar(&world), "Z sell $15  ^v pick  X close");
+    assert_eq!(bar(&world), "Z sell $15  X close");
     let events = no_calls(press(&mut world, A));
     let sold = Event::GoodSold { good: Good::Birdhouse, pay: 15, money: 15 };
     assert_eq!(events, std::slice::from_ref(&sold));
     assert_eq!(World::sound(&sold), Some("coin"));
-    press(&mut world, common::DOWN);
+    assert_eq!(world.arms.map(|arms| arms.count), Some(2));
     press(&mut world, A);
-    press(&mut world, UP);
     press(&mut world, A);
-    assert_eq!((world.money, world.goods.len()), (90, 0));
-    assert_eq!(lines(&world)[2], "  No goods in your pack.");
+    assert_eq!((world.money, world.arms), (45, None));
+    assert_eq!(lines(&world)[2], "  Bring goods to sell.");
     assert_eq!(bar(&world), "no goods  X close");
     assert!(no_calls(press(&mut world, A)).is_empty());
 }
 
 #[test]
-fn the_pack_goes_to_town_with_the_logger() {
+fn an_armful_goes_to_town_with_the_logger() {
     let mut world = World::new(1, priced("west_road"));
     world.bought.push(Item::Workshop);
-    world.goods = vec![Good::Stool, Good::Posts];
+    let stools = logger::Armful { good: Good::Stool, count: 2 };
+    world.arms = Some(stools);
     assert_eq!(town::burden(&world), None);
     let steps = 12 + 2 * world.tuning.town.fade_steps();
     held(&mut world, LEFT, steps);
     assert!(town::here(&world));
-    assert_eq!(world.goods, [Good::Stool, Good::Posts]);
+    assert_eq!(world.arms, Some(stools));
 }
 
 #[test]
-fn the_pack_is_kept_in_a_save() {
+fn the_shelf_is_kept_in_a_save() {
     let mut world = World::new(1, priced("workshop"));
     world.goods = vec![Good::Bench, Good::Birdhouse];
     let save = world.save().expect("the game saves");

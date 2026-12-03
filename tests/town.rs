@@ -100,21 +100,18 @@ fn walking_into_the_west_edge_fades_to_town_and_into_its_east_edge_home() {
 }
 
 #[test]
-fn the_edge_refuses_a_piece_carried_or_the_cow_led_once_a_push() {
+fn a_piece_carried_goes_to_town_but_the_cow_led_is_refused_once_a_push() {
+    // A piece in the arms goes along (D59): it is handed over in town.
     let mut world = World::new(1, priced("west_road"));
     let piece = Piece { id: 9000, tree: 9000, species: Species::Pine, half_meters: 4, crown: false };
-    world.carry = Some(piece);
-    let events = held(&mut world, LEFT, 40);
-    assert_eq!(common::no_calls(events), [Event::TripRefused { why: Burden::Carrying }]);
-    assert!(!town::here(&world) && !town::traveling(&world));
-    assert!(town::at_exit(&world));
-    assert!(bar(&world).contains("put the wood down first"), "{}", bar(&world));
-    // Let go and pushed again, it is refused again.
-    held(&mut world, Input::NONE, 1);
-    let events = held(&mut world, LEFT, 10);
-    assert_eq!(common::no_calls(events), [Event::TripRefused { why: Burden::Carrying }]);
-    // Leading the cow bought in town, from the road's end, likewise.
-    world.carry = None;
+    world.carry = Some(piece.clone());
+    assert_eq!(town::burden(&world), None);
+    let steps = 12 + 2 * world.tuning.town.fade_steps();
+    held(&mut world, LEFT, steps);
+    assert!(town::here(&world));
+    assert_eq!(world.carry, Some(piece));
+    // Leading the cow bought in town, from the road's end, is refused.
+    let mut world = World::new(1, priced("west_road"));
     world.bought.push(Item::Cow);
     cow::arrive_at(&mut world, COW_ROAD);
     walk_to(&mut world, Cell::new(5, 47), &mut |_| {});

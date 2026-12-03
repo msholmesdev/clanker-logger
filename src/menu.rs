@@ -1,19 +1,31 @@
 //! The warehouse's menu (D5, D26), worked with the buttons alone. In the drop
 //! zone with empty hands and nothing at hand, `a` opens it and the logger stands
-//! still. It has four tabs, which left and right turn through: the orders
-//! board, the stock by kind, the shop, and sleep (D29). Up and down pick a row,
-//! and `a` acts on it: fills the order, sells one piece of that kind as scrap,
-//! buys the item, or sleeps till morning. `b` closes it. What `a` would do is `offer`, which the hint bar names.
+//! still. It has five tabs, which left and right turn through: the orders
+//! board, the stock by kind, scrap, the shop, and sleep (D29). Up and down
+//! pick a row, and `a` acts on it: fills the order, takes a piece or goods out
+//! of stock (D59), sells one piece of that kind as scrap, buys the item, or
+//! sleeps till morning. `b` closes it. What `a` would do is `offer`, which the
+//! hint bar names.
+//!
+//! The Stock tab lists the wood by kind and the workshop's goods on the shelf
+//! (D59). `a` on a row takes one piece, or an armful of the goods, into the
+//! logger's arms and shuts the menu; with the truck at the door it puts it on
+//! the bed instead, and the menu stays open for more.
 //!
 //! A shopfront in town (D46) opens the same menu at its door, `town::press`,
 //! with one tab, its shop, of what it sells, and its name for a title. The
-//! general store's one tab (D53) is what it buys: the goods in the pack, `a`
-//! selling one.
+//! general store's one tab (D53) is what it buys: the goods in the arms, and
+//! on the bed of the truck at its door (D59), `a` selling one.
+//!
+//! The truck in town has a menu of its own (D59, `errand`): the Bed tab, a
+//! row a load, `a` taking it into the arms or unloading it to the one who
+//! asked for it; and the Drive tab, the town's stops and home, `a` driving
+//! there.
 //!
 //! Once the workshop is owned (D53) the warehouse's menu has a Make tab between
 //! the stock and the shop, a row for each good: holding `a` on one works it
 //! (`workshop::work`), its progress a bar on its row, and its foot says what it
-//! takes and how full the pack is.
+//! takes and how full the shelf is.
 //!
 //! On the shop's tab, the item picked is described at the panel's foot, under
 //! a rule, in a line or two (`about`, D48), so the player knows what it does
@@ -27,7 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, Item, Store, World, clock, felling, orders, quests, shop, warehouse, workshop};
+use crate::{Event, Item, Store, World, clock, errand, felling, orders, quests, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -71,7 +83,10 @@ pub const SHORT_COLOR: Color = Color::hex(0xd4594a);
 #[serde(rename_all = "snake_case")]
 pub enum Tab {
     Orders,
+    /// What is kept, wood and goods, to take out (D59).
     Stock,
+    /// The wood, to sell as scrap.
+    Scrap,
     /// The workshop's goods (D53), once it is owned.
     Make,
     Shop,
@@ -80,12 +95,16 @@ pub enum Tab {
     Sell,
     /// The townsfolk's asks on the notice board (D55).
     Asks,
+    /// The truck's bed in town (D59).
+    Bed,
+    /// The truck's stops in town, and home (D59).
+    Drive,
 }
 
 impl Tab {
     /// The warehouse's tabs from left to right, Make among them once the
     /// workshop is owned.
-    pub const ALL: [Tab; 5] = [Tab::Orders, Tab::Stock, Tab::Make, Tab::Shop, Tab::Sleep];
+    pub const ALL: [Tab; 6] = [Tab::Orders, Tab::Stock, Tab::Scrap, Tab::Make, Tab::Shop, Tab::Sleep];
 
     /// The tab `way` to the right of this one among `tabs`, round the ends.
     pub fn turned(self, tabs: &[Tab], way: i32) -> Tab {
@@ -149,8 +168,24 @@ pub enum Offer {
     NotTired,
     /// Hold to make the good picked (D53).
     Make,
-    /// The pack holds all it can.
-    PackFull,
+    /// The shelf holds all it can.
+    ShelfFull,
+    /// Take what is kept on the row into the arms (D59).
+    TakeOut,
+    /// Put what is kept on the row on the truck's bed at the door (D59).
+    LoadBed,
+    /// The piece weighs this much, too heavy to lift (D59).
+    TooHeavy(u32),
+    /// The truck's bed is full (D59).
+    BedFull,
+    /// In the driver's seat: the bed is unloaded once out (D59).
+    Seated,
+    /// Unload the load picked to the one who asked for it (D59).
+    Deliver,
+    /// Drive to the stop picked (D59).
+    Drive,
+    /// The truck is at the stop picked (D59).
+    Here,
     /// Take the ask picked from the board (D55).
     Take,
     /// The ask picked is taken: hand its goods to its giver.
@@ -165,12 +200,15 @@ pub enum Offer {
 pub fn row_count(world: &World, tab: Tab) -> u32 {
     match tab {
         Tab::Orders => world.orders.len() as u32,
-        Tab::Stock => orders::kinds(&world.stock).len() as u32,
+        Tab::Stock => warehouse::stored(world).len() as u32,
+        Tab::Scrap => orders::kinds(&world.stock).len() as u32,
         Tab::Shop => shop::for_sale(world, store(world)).len() as u32,
         Tab::Sleep => 1,
         Tab::Make => workshop::on_offer(world).len() as u32,
-        Tab::Sell => workshop::kinds(&world.goods).len() as u32,
+        Tab::Sell => workshop::kinds(&workshop::sellable(world)).len() as u32,
         Tab::Asks => quests::board(world).len() as u32,
+        Tab::Bed => errand::loads(world).len() as u32,
+        Tab::Drive => errand::Dest::all().len() as u32,
     }
 }
 
@@ -186,7 +224,16 @@ pub fn offer(world: &World) -> Offer {
             },
             None => Offer::Nothing,
         },
-        Tab::Stock => match orders::kinds(&world.stock).get(row) {
+        Tab::Stock => match warehouse::stored(world).get(row) {
+            Some(&(what, _)) => match warehouse::take_refusal(world, what) {
+                Some(warehouse::TakeRefusal::TooHeavy(kg)) => Offer::TooHeavy(kg),
+                Some(warehouse::TakeRefusal::BedFull) => Offer::BedFull,
+                None if warehouse::truck_at_door(world) => Offer::LoadBed,
+                None => Offer::TakeOut,
+            },
+            None => Offer::Nothing,
+        },
+        Tab::Scrap => match orders::kinds(&world.stock).get(row) {
             Some(&(species, half_meters, _)) => Offer::Sell(world.tuning.orders.scrap(species, half_meters)),
             None => Offer::Nothing,
         },
@@ -205,12 +252,12 @@ pub fn offer(world: &World) -> Offer {
         Tab::Make => match workshop::on_offer(world).get(row) {
             Some(&good) => match workshop::refusal(world, good) {
                 None => Offer::Make,
-                Some(workshop::Refusal::PackFull) => Offer::PackFull,
+                Some(workshop::Refusal::ShelfFull) => Offer::ShelfFull,
                 Some(workshop::Refusal::Short(short)) => Offer::Short(short),
             },
             None => Offer::Nothing,
         },
-        Tab::Sell => match workshop::kinds(&world.goods).get(row) {
+        Tab::Sell => match workshop::kinds(&workshop::sellable(world)).get(row) {
             Some(&(good, _)) => Offer::Sell(workshop::price(world, good)),
             None => Offer::Nothing,
         },
@@ -218,6 +265,18 @@ pub fn offer(world: &World) -> Offer {
             Some(&quest) if quests::taken(world, quest) => Offer::Taken,
             Some(_) if world.quests.taken.len() >= quests::MAX_TAKEN => Offer::TooMany,
             Some(_) => Offer::Take,
+            None => Offer::Nothing,
+        },
+        Tab::Bed => match errand::bed_offer(world, row) {
+            Some(errand::BedOffer::Deliver(_)) => Offer::Deliver,
+            Some(errand::BedOffer::Take) => Offer::TakeOut,
+            Some(errand::BedOffer::TooHeavy(kg)) => Offer::TooHeavy(kg),
+            Some(errand::BedOffer::Seated) => Offer::Seated,
+            None => Offer::Nothing,
+        },
+        Tab::Drive => match errand::drive_offer(world, row) {
+            Some(errand::DriveOffer::Go) => Offer::Drive,
+            Some(errand::DriveOffer::Here) => Offer::Here,
             None => Offer::Nothing,
         },
     }
@@ -229,7 +288,7 @@ pub fn offer(world: &World) -> Offer {
 pub fn can_open(world: &World) -> bool {
     world.menu.is_none()
         && !crate::town::here(world)
-        && world.carry.is_none()
+        && !crate::haul::hands_full(world)
         && world.cut.is_none()
         && world.press.is_none()
         && world.player.chop.is_none()
@@ -270,6 +329,14 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     world.player.idle = world.player.idle.saturating_add(1);
     if pressed.b {
         world.menu = None;
+        // At the wheel in town, closing the truck's menu gets out where it
+        // stands (D59).
+        if menu.store == Store::Truck && crate::truck::driving(world) {
+            errand::get_out(world, events);
+            if crate::truck::driving(world) {
+                world.menu = Some(menu);
+            }
+        }
         return;
     }
     let (tab, row) = (menu.tab, menu.row);
@@ -298,6 +365,14 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                 orders::fill(world, row, events);
             }
             Tab::Stock => {
+                if let Some(&(what, _)) = warehouse::stored(world).get(row)
+                    && warehouse::take(world, what, events)
+                {
+                    world.menu = None;
+                    return;
+                }
+            }
+            Tab::Scrap => {
                 if let Some(&(species, half_meters, _)) = orders::kinds(&world.stock).get(row) {
                     orders::sell_scrap(world, species, half_meters, events);
                 }
@@ -314,8 +389,19 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                 }
             }
             Tab::Sell => {
-                if let Some(&(good, _)) = workshop::kinds(&world.goods).get(row) {
+                if let Some(&(good, _)) = workshop::kinds(&workshop::sellable(world)).get(row) {
                     workshop::sell(world, good, events);
+                }
+            }
+            Tab::Bed => {
+                if errand::bed_act(world, row, events) {
+                    return;
+                }
+            }
+            Tab::Drive => {
+                errand::drive_to(world, row, events);
+                if world.menu.is_none() {
+                    return;
                 }
             }
             Tab::Asks => {
@@ -367,7 +453,24 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 ]
             })
             .collect(),
-        Tab::Stock => (orders::kinds(&world.stock).into_iter())
+        Tab::Stock => (warehouse::stored(world).into_iter())
+            .map(|(what, count)| match what {
+                warehouse::Stored::Wood(species, half_meters) => {
+                    let wood = format!("{count} {} {} m", species.name(), meters_text(half_meters));
+                    let kg = world.tuning.haul.kg(species, half_meters);
+                    let mut row = vec![part(2, wood, TEXT_COLOR), part(16, format!("{kg} kg"), DIM_COLOR)];
+                    if orders::wanted(&world.orders, species, half_meters) {
+                        row.push(part(26, "wanted", KEY_COLOR));
+                    }
+                    row
+                }
+                warehouse::Stored::Goods(good) => {
+                    let armful = format!("{} at a time", good.armful());
+                    vec![part(2, format!("{count} {}", good.name()), TEXT_COLOR), part(16, armful, DIM_COLOR)]
+                }
+            })
+            .collect(),
+        Tab::Scrap => (orders::kinds(&world.stock).into_iter())
             .map(|(species, half_meters, count)| {
                 let wood = format!("{count} {} {} m", species.name(), meters_text(half_meters));
                 let scrap = world.tuning.orders.scrap(species, half_meters);
@@ -406,13 +509,13 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                     row.push(match workshop::refusal(world, good) {
                         None => part(STATUS_COL, "ready", KEY_COLOR),
                         Some(workshop::Refusal::Short(short)) => part(STATUS_COL, format!("need {short}"), DIM_COLOR),
-                        Some(workshop::Refusal::PackFull) => part(STATUS_COL, "pack full", DIM_COLOR),
+                        Some(workshop::Refusal::ShelfFull) => part(STATUS_COL, "shelf full", DIM_COLOR),
                     });
                 }
                 row
             })
             .collect(),
-        Tab::Sell => (workshop::kinds(&world.goods).into_iter())
+        Tab::Sell => (workshop::kinds(&workshop::sellable(world)).into_iter())
             .map(|(good, count)| {
                 let pay = workshop::price(world, good);
                 vec![
@@ -428,14 +531,32 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                     part(8, quests::wanted(quest), TEXT_COLOR),
                     part(22, format!("${}", quest.pay()), TEXT_COLOR),
                 ];
-                // Taken, how many of its goods the pack holds, or ready.
-                if quests::ready(world, quest) && quests::taken(world, quest) {
+                // Taken, how much of it is handed over, or ready in the arms.
+                if quests::ready(world, quest) {
                     row.push(part(ASK_STATUS_COL, "ready", KEY_COLOR));
                 } else if quests::taken(world, quest) {
-                    let have = format!("{}/{}", quests::have(world, quest), quest.wants().1);
-                    row.push(part(ASK_STATUS_COL, have, DIM_COLOR));
+                    let given = format!("{}/{}", quests::given(world, quest), quest.wants().1);
+                    row.push(part(ASK_STATUS_COL, given, DIM_COLOR));
                 }
                 row
+            })
+            .collect(),
+        Tab::Bed => (errand::loads(world).into_iter())
+            .map(|load| {
+                let mut row = vec![part(2, errand::load_name(world, load), TEXT_COLOR)];
+                if let Some(quest) = errand::delivers(world, load) {
+                    row.push(part(20, format!("for {}", quest.giver().name()), KEY_COLOR));
+                }
+                row
+            })
+            .collect(),
+        Tab::Drive => (errand::Dest::all().into_iter().enumerate())
+            .map(|(row, dest)| {
+                let mut parts = vec![part(2, dest.name(), TEXT_COLOR)];
+                if errand::drive_offer(world, row) == Some(errand::DriveOffer::Here) {
+                    parts.push(part(20, "here", DIM_COLOR));
+                }
+                parts
             })
             .collect(),
     };
@@ -444,23 +565,35 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
     }
     let empty = match tab {
         Tab::Orders => "No orders.",
-        Tab::Stock => "No wood in stock.",
+        Tab::Stock => "Nothing in stock.",
+        Tab::Scrap => "No wood in stock.",
         Tab::Shop => "Nothing for sale.",
-        Tab::Sleep | Tab::Make => "",
-        Tab::Sell => "No goods in your pack.",
+        Tab::Sleep | Tab::Make | Tab::Drive => "",
+        Tab::Sell => "Bring goods to sell.",
         Tab::Asks => "Nothing posted yet.",
+        Tab::Bed => "Nothing on the bed.",
     };
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
 
 /// The description of the item picked on the shop's tab, wrapped to the
 /// panel's columns; on the Make tab, what the good picked takes and how full
-/// the pack is (D53); none on another tab or with the menu shut.
+/// the shelf is (D53); on the Stock tab, how full the stock and the shelf are
+/// (D59); none on another tab or with the menu shut.
 pub fn about(world: &World) -> Vec<String> {
     let Some(menu) = world.menu else { return Vec::new() };
     if let Some(good) = workshop::picked(world) {
-        let pack = format!("Pack {}/{}, sold in town.", world.goods.len(), world.tuning.workshop.pack);
-        return vec![format!("Takes {}.", good.takes()), pack];
+        let shelf = format!("Shelf {}/{}, sold in town.", world.goods.len(), world.tuning.workshop.shelf);
+        return vec![format!("Takes {}.", good.takes()), shelf];
+    }
+    if menu.tab == Tab::Stock {
+        let wood = format!("Wood {}/{}", world.stock.len(), warehouse::capacity(world));
+        let mut about = wood;
+        if workshop::owned(world) {
+            about = format!("{about}, goods {}/{}", world.goods.len(), world.tuning.workshop.shelf);
+        }
+        let to = if warehouse::truck_at_door(world) { "Onto the truck at the door." } else { "Taken out in your arms." };
+        return vec![format!("{about}."), to.to_string()];
     }
     if menu.tab == Tab::Asks {
         let Some(&quest) = quests::board(world).get(menu.row as usize) else {
@@ -515,14 +648,20 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
             let taken = format!("Asks, {}/{} taken", world.quests.taken.len(), quests::MAX_TAKEN);
             return vec![part(0, taken, KEY_COLOR)];
         }
+        Store::Truck => {
+            let loads = world.truck.as_ref().map_or(0, crate::truck::loads);
+            let bed = format!("Bed {loads}/{}", world.tuning.truck.capacity);
+            let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
+            return vec![part(0, bed, color(Tab::Bed)), part(10, "Drive", color(Tab::Drive))];
+        }
         _ => return vec![part(0, "For sale", KEY_COLOR)],
     }
     let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
-    let stock = format!("Stock {}/{}", world.stock.len(), warehouse::capacity(world));
     if workshop::owned(world) {
         return vec![
             part(0, "Orders", color(Tab::Orders)),
-            part(7, stock, color(Tab::Stock)),
+            part(7, "Stock", color(Tab::Stock)),
+            part(13, "Scrap", color(Tab::Scrap)),
             part(19, "Make", color(Tab::Make)),
             part(24, "Shop", color(Tab::Shop)),
             part(29, "Sleep", color(Tab::Sleep)),
@@ -530,9 +669,10 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
     }
     vec![
         part(0, "Orders", color(Tab::Orders)),
-        part(8, stock, color(Tab::Stock)),
-        part(21, "Shop", color(Tab::Shop)),
-        part(27, "Sleep", color(Tab::Sleep)),
+        part(8, "Stock", color(Tab::Stock)),
+        part(15, "Scrap", color(Tab::Scrap)),
+        part(22, "Shop", color(Tab::Shop)),
+        part(28, "Sleep", color(Tab::Sleep)),
     ]
 }
 
@@ -609,7 +749,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// under way, and its row is one its tab has.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(menu) = world.menu else { return Ok(()) };
-    if world.carry.is_some() || world.cut.is_some() || world.press.is_some() {
+    let carrying = menu.store == Store::Warehouse && crate::haul::hands_full(world);
+    if carrying || world.cut.is_some() || world.press.is_some() {
         return Err("the menu is open while carrying, cutting or pressing at a piece".to_string());
     }
     if world.player.chop.is_some() {

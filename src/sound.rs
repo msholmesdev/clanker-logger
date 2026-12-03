@@ -78,19 +78,23 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Made { .. } => "stack",
         Event::TreeFelled { .. } => "fell",
         Event::Bucked { .. } => "split",
-        Event::Lifted { .. } => "lift",
+        Event::Lifted { .. } | Event::TookOut { .. } => "lift",
         Event::PutDown { .. } | Event::Loaded { .. } => "thud",
-        Event::Delivered { .. } | Event::Unloaded { .. } => "stack",
+        Event::Delivered { .. } | Event::Unloaded { .. } | Event::GoodsUnloaded { .. } | Event::Shelved { .. } => "stack",
         Event::Boarded => "truck_start",
         Event::TractorStarted => "tractor_start",
         Event::Gripped { .. } => "head",
         Event::GotOut => "door",
-        Event::TruckLoaded { .. } => "bed",
+        Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } => "bed",
         Event::FellRefused { .. }
         | Event::LiftRefused { .. }
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }
         | Event::TruckFull { .. }
+        | Event::BedFull { .. }
+        | Event::ShelfFull { .. }
+        | Event::TakeRefused { .. }
+        | Event::SetDownRefused { .. }
         | Event::GetOutRefused
         | Event::OrderRefused { .. }
         | Event::PurchaseRefused { .. }
@@ -108,7 +112,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Slept { .. } => "sleep",
         Event::Talked { .. } => "talk",
         Event::ReadBoard | Event::QuestTaken { .. } => "paper",
-        Event::Reminded { .. } => "talk",
+        Event::Reminded { .. } | Event::Given { .. } => "talk",
         Event::QuestDone { .. } => "bought",
         Event::QuestRefused { .. } => "refused",
         Event::Morning { .. } => "morning",
@@ -123,6 +127,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::TreeGrown { .. }
         | Event::BarnBuilt
         | Event::Startled { .. }
-        | Event::Traveled { .. } => return None,
+        | Event::Traveled { .. }
+        | Event::Parked { .. } => return None,
     })
 }

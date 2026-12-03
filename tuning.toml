@@ -70,7 +70,7 @@ barn_half_meters = 8    #   each 4 m long
 tractor_price = 3000    # the tractor (D56), at the garage once the barn stands
 
 [workshop]
-pack = 6                # goods the logger's pack holds, sold at the general store in town
+shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time
 # Each good's pay at the general store and its work, in strokes of the best
 # cutting tool (0.4 s with the axe, half that with the bow saw, a quarter with
 # the chainsaw). Its pieces are in src/workshop.rs.

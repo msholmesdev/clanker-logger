@@ -13,7 +13,7 @@ use logger::{Event, Facing, Item, Piece, Species, Tuning, World, clock, cow, fel
 
 /// `evening`'s script that opens the menu, turns to its Sleep tab and sleeps,
 /// then waits through the fade.
-const SLEEP: &str = "a wait right wait right wait right wait a wait:150";
+const SLEEP: &str = "a wait right wait right wait right wait right wait a wait:150";
 
 /// A world with something of everything a save keeps: `grove` a morning on, its
 /// oldest sapling grown into a pine, a map pine felled north into a stump and a
@@ -157,7 +157,7 @@ fn a_save_newer_than_the_game_is_refused() {
 fn sleeping_in_the_world_held_saves_nothing_until_morning() {
     let mut world = World::new(1, priced("evening"));
     common::press(&mut world, common::A);
-    for _ in 0..3 {
+    for _ in 0..4 {
         common::press(&mut world, common::RIGHT);
     }
     let events = held(&mut world, common::A, 1);

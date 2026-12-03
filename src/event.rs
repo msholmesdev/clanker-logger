@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, folk, planting, quests, town, workshop};
+use crate::{Facing, Item, Tool, animals, errand, folk, planting, quests, town, warehouse, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -65,7 +65,7 @@ pub enum Event {
     Worked { good: workshop::Good, strokes: u32, tool: Tool },
     /// `good` was made from stock and went into the pack, which now holds
     /// `pack` goods.
-    Made { good: workshop::Good, pack: u32 },
+    Made { good: workshop::Good, shelf: u32 },
     /// `good` was not made, `why`.
     MakeRefused { good: workshop::Good, why: workshop::Refusal },
     /// `good` was sold from the pack at the general store in town for `pay`;
@@ -97,6 +97,30 @@ pub enum Event {
     LotBlocked { item: Item, by: crate::barn::Blocker },
     /// Piece `piece` went onto the truck's bed, which now holds `load`.
     TruckLoaded { piece: u32, load: u32 },
+    /// An armful of goods went onto the truck's bed as one load; `load` is the
+    /// bed's loads now (D59).
+    GoodsLoaded { good: workshop::Good, count: u32, load: u32 },
+    /// The truck's bed had no room for the goods (D59).
+    BedFull { good: workshop::Good },
+    /// The goods on the truck's bed went onto the warehouse's shelf (D59).
+    GoodsUnloaded { goods: u32, shelf: u32 },
+    /// A piece or goods came out of the warehouse's stock, or off the truck's
+    /// bed in town, into the arms or onto the bed (D59).
+    TookOut {
+        piece: Option<u32>,
+        good: Option<workshop::Good>,
+        count: u32,
+    },
+    /// Taking a piece out was refused (D59).
+    TakeRefused { why: warehouse::TakeRefusal },
+    /// An armful went back on the warehouse's shelf (D59).
+    Shelved { good: workshop::Good, count: u32, shelf: u32 },
+    /// The shelf had no room for the goods (D59).
+    ShelfFull { good: workshop::Good },
+    /// `b` with goods in the arms, which are not set down on the ground (D59).
+    SetDownRefused { good: workshop::Good },
+    /// The truck parked at a stop in town (D59).
+    Parked { stop: errand::Stop },
     /// The truck's bed is full, and piece `piece` stays carried.
     TruckFull { piece: u32 },
     /// `pieces` went from the truck's bed into stock, which now holds `stock`.
@@ -144,6 +168,9 @@ pub enum Event {
     Reminded { who: folk::Who, quest: quests::Quest },
     /// `quest`'s goods were handed over and paid `pay`; there is `money` now.
     QuestDone { quest: quests::Quest, pay: u32, money: u32 },
+    /// Some of what an ask wants was handed over, not yet all (D59): `given`
+    /// of it so far.
+    Given { quest: quests::Quest, count: u32, given: u32 },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
     /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:

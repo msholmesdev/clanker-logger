@@ -10,6 +10,12 @@ v0.3, dated today, and commits nothing. -->
 # Next
 
 ## Gameplay
+- Drive the truck out the west road into town: pick a shop or a home and it drives itself there and parks, and you get out to deliver or sell.
+- At someone's home, unload what they asked for straight off the truck's bed; the general store buys off the bed too.
+- The pack is gone: goods you make go on a shelf in the warehouse, twelve at most, and you carry them by hand, three birdhouses or fence posts, two stools, or one bench, chair or table at a time.
+- Take logs and goods out of the warehouse from its Stock tab, into your arms or straight onto the truck parked at the door. Selling wood as scrap has moved to its own Scrap tab.
+- Asks take what you bring a part at a time, with thanks for each, and logs are now brought to the one who asked instead of taken from stock. The longest ones need the truck.
+- You can walk to town carrying a log or an armful. The tractor and the cow stay home.
 
 ## Interface
 

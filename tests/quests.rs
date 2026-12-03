@@ -123,27 +123,42 @@ fn talked_to_with_the_goods_the_one_who_asked_takes_them_pays_and_thanks() {
 }
 
 #[test]
-fn short_of_the_goods_they_say_what_they_still_hope_for() {
+fn short_of_the_goods_they_take_what_is_brought_and_hope_for_the_rest() {
     let mut world = world_at("delivering");
-    world.goods.pop();
-    assert_eq!(bar(&world), "Z talk");
+    let posts = |count| Some(logger::Armful { good: Good::Posts, count });
+    world.arms = posts(2);
+    assert_eq!(bar(&world), "Z give");
     let money = world.money;
+    let events = no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Given { quest: Quest::Fence, count: 2, given: 2 }]);
+    let talk = world.town.talk.expect("she says something");
+    assert_eq!(talk.say, Say::Given(Quest::Fence));
+    assert_eq!(talk.text(&world), "Thank you! That's 2 of 3. The rest when you can.");
+    assert_eq!((world.money, world.arms), (money, None));
+    press(&mut world, A);
+    // With none in the arms, she says what she still hopes for.
+    assert_eq!(bar(&world), "Z talk");
     let events = no_calls(press(&mut world, A));
     assert_eq!(events, [Event::Reminded { who: Who::Mabel, quest: Quest::Fence }]);
     let talk = world.town.talk.expect("she says something");
     assert_eq!(talk.say, Say::Waiting(Quest::Fence));
     assert_eq!(talk.text(&world), Quest::Fence.waiting());
-    assert_eq!((world.money, world.goods.len()), (money, 2));
     assert_eq!(world.quests.taken, [Quest::Fence]);
+    press(&mut world, A);
+    // The last post finishes it.
+    world.arms = posts(1);
+    let events = no_calls(press(&mut world, A));
+    assert!(matches!(events[..], [Event::QuestDone { quest: Quest::Fence, .. }]), "{events:?}");
+    assert!(quests::done(&world, Quest::Fence));
 }
 
 #[test]
-fn someone_else_with_the_goods_in_the_pack_just_talks() {
+fn someone_else_with_the_goods_in_the_arms_just_talks() {
     let mut world = world_at("delivering");
     world.quests.taken.clear();
     let events = no_calls(press(&mut world, A));
     assert!(matches!(events[..], [Event::Talked { who: Who::Mabel, .. }]), "{events:?}");
-    assert_eq!(world.goods.len(), 3);
+    assert_eq!(world.arms.map(|arms| arms.count), Some(3));
 }
 
 #[test]
@@ -177,7 +192,7 @@ fn each_person_has_a_chain_of_asks_posted_one_after_another_and_maple_once_known
 }
 
 #[test]
-fn an_ask_for_logs_takes_them_from_stock_where_the_town_fetches_them() {
+fn an_ask_for_logs_takes_them_a_piece_at_a_time_and_thanks_for_each() {
     let mut world = with_done(world_at("square"), &[Quest::PondStool]);
     world.quests.taken.push(Quest::Jetty);
     assert_eq!(quests::wanted(Quest::Jetty), "4 pine 3m");
@@ -187,43 +202,56 @@ fn an_ask_for_logs_takes_them_from_stock_where_the_town_fetches_them() {
     assert!(world.town.folk[Who::Hank as usize].sitting());
     stand(&mut world, Cell::new(hank.col - 1, hank.row), Facing::Right);
     assert_eq!(folk::ahead(&world), Some(folk::Listener::Folk(Who::Hank)));
-    // Three of 3 m and one of 3.5 m are short of four.
-    for half_meters in [6, 6, 6, 7] {
-        let log = piece(&mut world, Species::Pine, half_meters);
-        world.stock.push(log);
-    }
-    assert_eq!(quests::have(&world, Quest::Jetty), 3);
+    // A piece of 3.5 m is not what he asked for.
+    world.carry = Some(piece(&mut world, Species::Pine, 7));
     assert_eq!(bar(&world), "Z talk");
     assert_eq!(no_calls(press(&mut world, A)), [Event::Reminded { who: Who::Hank, quest: Quest::Jetty }]);
     press(&mut world, A);
-    // A fourth in stock, he takes the four from it.
-    let log = piece(&mut world, Species::Pine, 6);
-    world.stock.push(log);
+    // One of 3 m he takes, and waits for the rest.
+    world.carry = Some(piece(&mut world, Species::Pine, 6));
     assert_eq!(bar(&world), "Z give");
+    assert_eq!(
+        no_calls(press(&mut world, A)),
+        [Event::Given { quest: Quest::Jetty, count: 1, given: 1 }]
+    );
+    assert_eq!(world.carry, None);
+    assert_eq!(quests::still(&world, Quest::Jetty), 3);
+    assert!(world.town.talk.as_ref().unwrap().text(&world).contains("That's 1 of 4."));
+    press(&mut world, A);
+    for given in 2..=3 {
+        world.carry = Some(piece(&mut world, Species::Pine, 6));
+        assert_eq!(
+            no_calls(press(&mut world, A)),
+            [Event::Given { quest: Quest::Jetty, count: 1, given }]
+        );
+        press(&mut world, A);
+    }
+    // The fourth finishes it.
+    world.carry = Some(piece(&mut world, Species::Pine, 6));
     let money = world.money;
     assert_eq!(
         no_calls(press(&mut world, A)),
         [Event::QuestDone { quest: Quest::Jetty, pay: 180, money: money + 180 }]
     );
-    assert_eq!(world.stock.len(), 1);
-    assert_eq!(world.stock[0].half_meters, 7);
+    assert!(quests::done(&world, Quest::Jetty));
+    assert!(world.quests.given.is_empty());
 }
 
 #[test]
-fn otto_s_clock_takes_its_post_from_stock_and_money_toward_its_face() {
+fn otto_s_clock_takes_its_post_and_money_toward_its_face() {
     let mut world = with_done(world_at("square"), &[Quest::Garden]);
     world.quests.taken.push(Quest::Clock);
     assert_eq!(quests::wanted(Quest::Clock), "pine 5m +$200");
     let post = piece(&mut world, Species::Pine, 10);
-    world.stock.push(post);
+    world.carry = Some(post);
     world.money = 199;
     assert!(!quests::ready(&world, Quest::Clock), "short of the face's money");
     world.money = 250;
     assert!(quests::ready(&world, Quest::Clock));
     let mut events = Vec::new();
-    quests::deliver(&mut world, Quest::Clock, &mut events);
+    assert!(quests::give(&mut world, Quest::Clock, &mut events));
     assert_eq!(world.money, 250 - 200 + 75);
-    assert!(world.stock.is_empty());
+    assert_eq!(world.carry, None);
     // The clock stands on the square, its cell solid, its hands at the hour.
     let clock = world.town.map.spawns_of("clock").next().unwrap();
     assert!(world.town.map.is_solid(clock));
