@@ -193,7 +193,12 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
 /// What keeps the station off its site: anyone or anything on the depot's
 /// or the car's cells.
 pub fn blocker(world: &World) -> Option<Blocker> {
-    let cells = solid(&world.map);
+    blocker_on(world, &solid(&world.map))
+}
+
+/// What keeps a building off `cells`: anyone or anything on them. The
+/// station's and the mill's (D77).
+pub fn blocker_on(world: &World, cells: &[Cell]) -> Option<Blocker> {
     let boxes: Vec<Rect> = cells.iter().map(|&cell| world.map.cell_rect(cell)).collect();
     let on = |rect: Rect| boxes.iter().any(|cell| cell.overlaps(rect));
     if on(world.player.body.rect()) {

@@ -1,7 +1,7 @@
 //! The water's glints (D51): they show on the river and the pond and keep off
-//! the banks, come and go in under a second, drift east on the river and stay
-//! put on the pond, run on with the clock from day to day, are drawn flat under
-//! every shadow, and show on the town's pond too. The river's swells ride east
+//! the banks, come and go in under a second, drift west on the river (D77) and
+//! stay put on the pond, run on with the clock from day to day, are drawn flat
+//! under every shadow, and show on the town's pond too. The river's swells ride west
 //! and rise and fall with the wave, and splashes break where it meets the ford,
 //! the bridge and the trestle; the pond has neither (D65).
 
@@ -89,7 +89,7 @@ fn a_glint_comes_and_goes_in_under_a_second_widening_and_narrowing() {
 }
 
 #[test]
-fn a_glint_on_the_river_drifts_east_and_one_on_the_pond_stays_put() {
+fn a_glint_on_the_river_drifts_west_and_one_on_the_pond_stays_put() {
     let world = world_at("river");
     let mut drifts = Vec::new();
     for (map, view, river) in [(&world.map, view(world.camera), true), (&world.map, pond(), false)] {
@@ -114,13 +114,13 @@ fn a_glint_on_the_river_drifts_east_and_one_on_the_pond_stays_put() {
             for pair in path.windows(2) {
                 let step = pair[1] - pair[0];
                 if river {
-                    assert!((0..=1).contains(&step), "glint {id} on the river: {path:?}");
+                    assert!((-1..=0).contains(&step), "glint {id} on the river: {path:?}");
                 } else {
                     assert_eq!(step, 0, "glint {id} on the pond moves: {path:?}");
                 }
             }
             if river {
-                drifts.push(path[path.len() - 1] - path[0]);
+                drifts.push(path[0] - path[path.len() - 1]);
             }
         }
     }
@@ -190,7 +190,7 @@ fn swell_shows(map: &Map, view: Rect, steps: u64) -> Vec<Vec<Swell>> {
 }
 
 #[test]
-fn swells_ride_east_on_the_river_s_open_water_and_never_on_the_pond() {
+fn swells_ride_west_on_the_river_s_open_water_and_never_on_the_pond() {
     let world = world_at("river");
     let map = &world.map;
     let frames: Vec<Vec<Swell>> = (0..600).map(|t| swells(map, view(world.camera), t)).collect();
@@ -205,7 +205,7 @@ fn swells_ride_east_on_the_river_s_open_water_and_never_on_the_pond() {
         }
     }
     assert!((0..600).all(|t| swells(map, pond(), t).is_empty()), "a swell on the pond");
-    // Each one seen whole builds and settles, and its middle only goes east.
+    // Each one seen whole builds and settles, and its middle only goes west.
     let shows = swell_shows(map, view(world.camera), 900);
     let whole: Vec<&Vec<Swell>> =
         shows.iter().filter(|show| show.len() as u64 == SWELL_BEAT * SWELL_LENGTHS.len() as u64).collect();
@@ -214,8 +214,8 @@ fn swells_ride_east_on_the_river_s_open_water_and_never_on_the_pond() {
         let beats: Vec<u32> = show.chunks(SWELL_BEAT as usize).map(|beat| beat[0].length).collect();
         assert_eq!(beats, SWELL_LENGTHS, "a swell builds and settles");
         let middles: Vec<i32> = show.iter().map(|swell| swell.x + swell.length as i32 / 2).collect();
-        assert!(middles.windows(2).all(|pair| (0..=2).contains(&(pair[1] - pair[0]))), "{middles:?}");
-        assert!(middles[middles.len() - 1] - middles[0] >= 20, "it rides east: {middles:?}");
+        assert!(middles.windows(2).all(|pair| (0..=2).contains(&(pair[0] - pair[1]))), "{middles:?}");
+        assert!(middles[0] - middles[middles.len() - 1] >= 20, "it rides west: {middles:?}");
     }
 }
 
@@ -236,11 +236,12 @@ fn the_wave_lifts_each_swell_a_pixel_and_lets_it_down_again() {
         }
     }
     assert!(rose_and_fell > 10, "{rose_and_fell} swells seen to rise and fall");
-    // The lift runs down the river: half the period up, and later further east.
+    // The lift runs down the river: half the period up, and later further west.
     let ups = (0..LIFT_PERIOD).filter(|&t| lifted(100, t)).count() as u64;
     assert_eq!(ups, LIFT_PERIOD / 2);
     let first_up = |x: i32| (0..LIFT_PERIOD * 2).find(|&t| !lifted(x, t) && lifted(x, t + 1)).unwrap();
     assert!(first_up(112) != first_up(100), "the wave is not one beat for the whole river");
+    assert!(first_up(100) > first_up(112), "the wave runs west, downstream (D77)");
 }
 
 #[test]
@@ -254,9 +255,10 @@ fn splashes_break_where_the_river_meets_the_ford_the_bridge_and_the_trestle() {
         for splash in splashes(map, whole, t) {
             let cell = Cell::new(splash.id % map.width(), splash.id / map.width());
             assert_eq!(map.kind(cell), Some("water"));
-            let east = map.kind(Cell::new(cell.col + 1, cell.row)).unwrap();
-            assert!(CROSSINGS.contains(&east), "a splash at {cell} before {east}");
-            kinds.insert(east);
+            // The river runs west (D77): it breaks on the east face.
+            let west = map.kind(Cell::new(cell.col - 1, cell.row)).unwrap();
+            assert!(CROSSINGS.contains(&west), "a splash at {cell} after {west}");
+            kinds.insert(west);
             ids.insert(splash.id);
             let rect = map.cell_rect(cell);
             for &(x, y, _) in &splash.drops {

@@ -143,6 +143,27 @@ vary = 1.0
 preset = "drag"
 energy = -25
 
+# A log slides down the mill's chute into the river (D77): a low plunge of
+# water and the wash after it, no wood in it.
+[splash]
+energy = -27
+vary = 1.0
+
+[[splash.layer]]
+kind = "thump"
+hz = [140, 70]
+decay = 0.06
+level = 0.5
+
+[[splash.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+q = 0.6
+attack = 0.01
+decay = 0.18
+seconds = 0.5
+
 # A piece goes down on the ground or onto the sled.
 [thud]
 preset = "thud"

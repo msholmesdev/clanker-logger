@@ -225,6 +225,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
         // The logs the night's train took from the station lie on the log
         // deck at morning (D66, D74).
         crate::station::arrive(world, events);
+        // The mill's logs on the river land at the boom (D77).
+        crate::mill::morning(world, events);
         world.rail.train = None;
         world.rail.puffs.clear();
         world.rail.until = world.tuning.rail.first_due();

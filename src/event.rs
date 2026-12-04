@@ -172,6 +172,17 @@ pub enum Event {
     CarLoaded { piece: u32, load: u32 },
     /// The station's flatcar is full, and log `piece` stays where it was.
     CarFull { piece: u32 },
+    /// Logs went into the mill's chute, `piece` the first of them; the river
+    /// has `river` of the mill's logs on it and in the chute now (D77).
+    MillLoaded { piece: u32, river: u32 },
+    /// The river and the boom's landing have no room, and log `piece` stays
+    /// where it was.
+    MillFull { piece: u32 },
+    /// Log `piece` slid down the mill's chute into the river.
+    Launched { piece: u32 },
+    /// `pieces` logs were hauled out at the boom onto its landing, which holds
+    /// `landing` now.
+    Landed { pieces: u32, landing: u32 },
     /// A northbound train stopped at the station for the logs on its car,
     /// its nose at `x`, `y`, and whistled.
     TrainCalled { x: f32, y: f32 },

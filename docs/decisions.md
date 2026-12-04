@@ -920,3 +920,17 @@ Turned down: refusing a long log without a vehicle at the door, which the design
 - **Ghosts for all.** A ghost shows where each will lie before the press.
 
 Turned down: rolling them end to end along the trailer's way, which would need a long clear run and leave them far from the logger; a hold to roll one at a time, which the designer asked to be rid of.
+
+
+## D77. The river runs west, and the mill sends logs down it
+
+**Decided** (2026-12-04) by the designer, at "can we also add near the far east of the river a \"lazy river\" dropoff? make the river flow from east to west and you can add logs at a \"mill\" or something and they go down to another pickup point like the train station but at the river below the barn." The agent chose the rest, for the designer to judge in play.
+
+- **The river runs west.** Its glints drift west, its swells ride west, the wave that lifts them runs west, and its splashes break on the east faces of the ford, the bridge and the trestle. Nothing of it is kept, so saves are untouched.
+- **The mill, at the far east.** On the north bank below the hill road's southern landing, which the truck and the tractor reach by road, so no crossing is needed. Paid for at a sign in its yard, as the station and the bridge are, $3,000: less than the station, since it is slower and holds no load of its own. Its site is found from that landing, as the log deck's is from the crossing's signal, so the map is not edited. Buying it clears its yard to dirt and stands the mill, a loading zone and a chute.
+- **Every way in, as at the station.** The piece carried, the sled's log, the trailer's logs, the grapple's log and the truck's pieces, any length, the same keys and presses as the station's car. No car to fill: each slides into the river in turn.
+- **Floating, seen.** Each log floats west along the river's middle, found from the map's cells and smoothed, at `drift` (12 px/s, about 160 s from the mill to the boom), hidden under the trestle's and the bridge's decks, rising and falling with the wave. Logs never overlap: one waits in the chute until the last afloat is clear of its mouth, and each keeps `GAP` behind the one ahead.
+- **The boom below the barn.** A landing on the north bank south of the barn, 24 by 12 cells from the warehouse's spawn, with a skid road 4 cells wide from the yard through the woods, cleared when the mill is bought as the log deck is (D74): trees taken out as felled, ids kept, no save version. Logs lie east and west there, along the water, from the boom's end.
+- **32, and waiting rather than scrap.** The landing holds `landing` (32) logs, every log on it counted, and the mill takes no more than the river and the landing have room for. Unlike the train's deck, a log with no room is never sold: it waits at the boom, the rest queued behind it, and lands as soon as there is room. Sleep lands them all that fit; a save keeps the rest waiting at the boom.
+
+Turned down: an edit to the map for the mill's site and the landing, which would renumber the trees and need a new save version; a landing on the ballast by the trestle, which only the walk along the track reaches; selling a log with no room as scrap, which the slow river makes needless.

@@ -1,5 +1,5 @@
 //! The water's light (D51): glints that come and go on open water, the pond's
-//! and the river's, and drift east with the river's current. Nothing of them is
+//! and the river's, and drift west with the river's current (D77). Nothing of them is
 //! kept: each glint is a cell's, its place, its beat and its turn from a hash of
 //! the cell and the time from the clock, so a frame draws the same every time it
 //! is drawn, and a save holds nothing new.
@@ -8,17 +8,17 @@
 //! a few seconds, the glint comes up as two pixels of light, widens to a crest
 //! of six with a bright middle and a dark trough under it, and narrows away, in under a second. On the
 //! river, which is water that runs on along its row past `RIVER_RUN` cells, it
-//! drifts east as it shows and comes up a little further along each turn; on a
+//! drifts west as it shows and comes up a little further along each turn; on a
 //! pond it stays where it came up. A glint keeps off the banks: it shows only
 //! where the cells under both its ends are open water, water with water on all
 //! four sides, so it never lies over the muddy edge the ground draws.
 //!
 //! The river moves besides (D65). Swells, long low crests, come up on its open
-//! water now and then, ride east with the current a few cells, and rise and
+//! water now and then, ride west with the current a few cells, and rise and
 //! fall a pixel as the wave that runs down the river passes under them; and
 //! where the current meets what stands in it, the ford's stones, the bridge's
 //! deck and piles and the trestle, small splashes break against the upstream
-//! face and fall back. The pond has neither: it lies still but for its glints.
+//! face, the east one since the river runs west (D77), and fall back. The pond has neither: it lies still but for its glints.
 //!
 //! The glints, swells and splashes are flat rects of the palette, drawn right
 //! after the tiles and under every shadow, so a tree's shadow over the water
@@ -47,7 +47,7 @@ pub const TURN_SPREAD: u64 = 180;
 pub const BEAT: u64 = 8;
 pub const WIDTHS: [u32; 6] = [2, 4, 6, 6, 4, 2];
 
-/// The steps a glint on the river takes to drift a pixel east, and the pixels
+/// The steps a glint on the river takes to drift a pixel west, and the pixels
 /// further along its cell it comes up each turn.
 pub const DRIFT: u64 = 4;
 pub const ALONG: u64 = 3;
@@ -69,14 +69,14 @@ pub const SWELL_TURN: u64 = 180;
 pub const SWELL_SPREAD: u64 = 240;
 
 /// The steps each of a swell's lengths lasts, and its lengths as it builds and
-/// settles: it shows for `SWELL_BEAT` × 8 steps, 2 s of its turn, drifting east
+/// settles: it shows for `SWELL_BEAT` × 8 steps, 2 s of its turn, drifting west
 /// a pixel every `DRIFT` steps as the glints do, 30 pixels.
 pub const SWELL_BEAT: u64 = 15;
 pub const SWELL_LENGTHS: [u32; 8] = [4, 8, 10, 12, 12, 10, 8, 4];
 
 /// The wave that lifts the swells: a swell is up a pixel for half of each
 /// `LIFT_PERIOD` steps and down for the other half, a turn later the further
-/// east it is, `LIFT_WAVE` pixels a whole wave, so the lift runs down the river.
+/// west it is, `LIFT_WAVE` pixels a whole wave, so the lift runs down the river.
 pub const LIFT_PERIOD: u64 = 72;
 pub const LIFT_WAVE: u64 = 48;
 
@@ -89,16 +89,16 @@ pub const SPLASH_TURN: u64 = 45;
 pub const SPLASH_SPREAD: u64 = 75;
 
 /// The steps each frame of a splash lasts, and its frames: the drops of each,
-/// from the face of what it breaks on, thrown west and up and falling back,
+/// from the face of what it breaks on, thrown east and up and falling back,
 /// light or bright.
 pub const SPLASH_BEAT: u64 = 5;
 pub const SPLASH: [&[(i32, i32, bool)]; 6] = [
     &[(0, 0, true), (0, 1, false)],
-    &[(0, -1, true), (-1, 0, true), (0, 0, false), (-1, 1, false)],
-    &[(-1, -2, true), (-2, -1, true), (0, -2, false), (-1, 0, false), (-3, 0, false)],
-    &[(-2, -3, false), (-3, -2, true), (-1, -1, false), (-4, -1, false)],
-    &[(-3, -2, false), (-4, 0, false), (-2, 0, false)],
-    &[(-4, 1, false)],
+    &[(0, -1, true), (1, 0, true), (0, 0, false), (1, 1, false)],
+    &[(1, -2, true), (2, -1, true), (0, -2, false), (1, 0, false), (3, 0, false)],
+    &[(2, -3, false), (3, -2, true), (1, -1, false), (4, -1, false)],
+    &[(3, -2, false), (4, 0, false), (2, 0, false)],
+    &[(4, 1, false)],
 ];
 
 /// The glint's crest, its bright middle as it first reaches its widest, and the
@@ -211,7 +211,8 @@ pub fn glints(map: &Map, view: Rect, time: u64) -> Vec<Glint> {
             let round = (time + u64::from(h >> 12)) / turn;
             middle = (middle + round * ALONG) % 8 + at / DRIFT;
         }
-        let middle = rect.x as i32 + middle as i32;
+        // On the river it comes up at the east of its cell and drifts west.
+        let middle = if river { rect.x as i32 + 7 - middle as i32 } else { rect.x as i32 + middle as i32 };
         let y = rect.y as i32 + 2 + ((h >> 24) % 4) as i32;
         let left = middle - (width / 2) as i32;
         let ends = [left, left + width as i32 - 1];
@@ -238,19 +239,20 @@ fn open_at(map: &Map, x: i32, y: i32) -> bool {
 }
 
 /// Whether the wave has the pixel column `x` lifted at `time`: up for half of
-/// each period, the turn later the further east.
+/// each period, the turn later the further west, downstream (D77).
 pub fn lifted(x: i32, time: u64) -> bool {
-    let east = u64::from(x.max(0).unsigned_abs()) % LIFT_WAVE * LIFT_PERIOD / LIFT_WAVE;
-    (time + LIFT_PERIOD - east) % LIFT_PERIOD < LIFT_PERIOD / 2
+    let along = u64::from(x.max(0).unsigned_abs()) % LIFT_WAVE;
+    let west = (LIFT_WAVE - along) % LIFT_WAVE * LIFT_PERIOD / LIFT_WAVE;
+    (time + LIFT_PERIOD - west) % LIFT_PERIOD < LIFT_PERIOD / 2
 }
 
 /// The swells showing in `view` of `map` at `time`: on the river's open water
 /// only, its crest and the trough under it, wherever they are, over open water.
 pub fn swells(map: &Map, view: Rect, time: u64) -> Vec<Swell> {
     let mut found = Vec::new();
-    // A swell rides east out of its cell: look a little west of the view too.
+    // A swell rides west out of its cell: look a little east of the view too.
     let reach = (SWELL_BEAT * SWELL_LENGTHS.len() as u64 / DRIFT) as f32 + 8.0;
-    let wider = Rect::new(view.x - reach, view.y, view.w + reach, view.h);
+    let wider = Rect::new(view.x, view.y, view.w + reach, view.h);
     for (cell, kind) in map.cells_in(wider) {
         if kind != WATER_KIND {
             continue;
@@ -268,7 +270,7 @@ pub fn swells(map: &Map, view: Rect, time: u64) -> Vec<Swell> {
             continue;
         }
         let rect = map.cell_rect(cell);
-        let middle = rect.x as i32 + (h >> 20) as i32 % 8 + (at / DRIFT) as i32;
+        let middle = rect.x as i32 + 7 - (h >> 20) as i32 % 8 - (at / DRIFT) as i32;
         let x = middle - (length / 2) as i32;
         let lifted = lifted(middle, time);
         let y = rect.y as i32 + 2 + ((h >> 24) % 4) as i32 - i32::from(lifted);
@@ -281,7 +283,8 @@ pub fn swells(map: &Map, view: Rect, time: u64) -> Vec<Swell> {
 }
 
 /// The splashes breaking in `view` of `map` at `time`: in each cell of the
-/// river's water with something standing in the river east of it and water or
+/// river's water with something standing in the river west of it, the
+/// current coming from the east (D77), and water or
 /// the same crossing above and below, so never at a bank.
 pub fn splashes(map: &Map, view: Rect, time: u64) -> Vec<Splash> {
     let crossing = |col: u32, row: u32| map.kind(Cell::new(col, row)).filter(|kind| CROSSINGS.contains(kind));
@@ -290,7 +293,7 @@ pub fn splashes(map: &Map, view: Rect, time: u64) -> Vec<Splash> {
     };
     let mut found = Vec::new();
     for (cell, kind) in map.cells_in(view) {
-        if kind != WATER_KIND || cell.row == 0 || crossing(cell.col + 1, cell.row).is_none() {
+        if kind != WATER_KIND || cell.row == 0 || cell.col == 0 || crossing(cell.col - 1, cell.row).is_none() {
             continue;
         }
         if !wet(cell.col, cell.row - 1) || !wet(cell.col, cell.row + 1) || !on_river(map, cell) {
@@ -303,7 +306,7 @@ pub fn splashes(map: &Map, view: Rect, time: u64) -> Vec<Splash> {
             continue;
         };
         let rect = map.cell_rect(cell);
-        let (x, y) = (rect.x as i32 + 7, rect.y as i32 + 3 + ((h >> 20) % 4) as i32);
+        let (x, y) = (rect.x as i32, rect.y as i32 + 3 + ((h >> 20) % 4) as i32);
         found.push(Splash {
             id: cell.row * map.width() + cell.col,
             drops: drops.iter().map(|&(dx, dy, bright)| (x + dx, y + dy, bright)).collect(),

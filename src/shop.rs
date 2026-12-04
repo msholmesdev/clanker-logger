@@ -75,6 +75,9 @@ pub enum Item {
     Planter,
     /// A crate of `sapling_crate` saplings (D73), bought again and again.
     SaplingCrate,
+    /// The mill (D77), paid at the sign in its yard, not in a menu, which
+    /// sends logs down the river to the boom below the barn.
+    Mill,
 }
 
 impl Item {
@@ -127,6 +130,7 @@ impl Item {
             Item::Rack => tuning.rack_price,
             Item::Planter => tuning.planter_price,
             Item::SaplingCrate => tuning.sapling_crate_price,
+            Item::Mill => tuning.mill_price,
         }
     }
 
@@ -155,6 +159,7 @@ impl Item {
             Item::Rack => "Offcut rack".to_string(),
             Item::Planter => "Seed planter".to_string(),
             Item::SaplingCrate => format!("{} pine saplings", tuning.sapling_crate),
+            Item::Mill => "Mill".to_string(),
         }
     }
 
@@ -203,6 +208,7 @@ impl Item {
                 "Load {} logs on its flatcar. The train north takes them home.",
                 tuning.station.capacity
             ),
+            Item::Mill => "Logs put in float down the river to the boom below the barn.".to_string(),
             Item::Rack => format!(
                 "Holds {} pieces of {} m or less, besides the woodpile.",
                 tuning.workshop.rack,
@@ -232,7 +238,7 @@ impl Item {
             | Item::Processor
             | Item::TractorGrinder => Some(Store::Garage),
             Item::Rack => Some(Store::Workshop),
-            Item::Bridge | Item::Station => None,
+            Item::Bridge | Item::Station | Item::Mill => None,
         }
     }
 
@@ -297,6 +303,8 @@ pub struct ShopTuning {
     pub tractor_grinder_price: u32,
     /// The price of the rail station, paid at its sign (D66).
     pub station_price: u32,
+    /// The price of the mill, paid at its sign (D77).
+    pub mill_price: u32,
     /// The price of the truck's small trailer, on sale once the truck is owned
     /// (D67).
     pub truck_trailer_price: u32,
@@ -374,6 +382,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         events.push(Event::LotBlocked { item, by });
         return false;
     }
+    if item == Item::Mill
+        && let Some(by) = crate::mill::blocker(world)
+    {
+        events.push(Event::LotBlocked { item, by });
+        return false;
+    }
     if item == Item::Workshop
         && let Some(by) = crate::workshop::blocker(world)
     {
@@ -391,6 +405,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
         Item::Bridge => crate::river::repair(world),
         Item::Station => crate::station::build(world),
+        Item::Mill => crate::mill::build(world),
         Item::Barn => crate::barn::start(world),
         Item::Workshop => crate::workshop::raise(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),

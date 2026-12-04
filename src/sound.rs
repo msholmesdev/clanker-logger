@@ -100,12 +100,16 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } | Event::CarLoaded { .. } => "bed",
         Event::Shipped { .. } => "thud",
         Event::ShipmentIn { .. } => "stack",
+        Event::MillLoaded { .. } => "bed",
+        Event::Launched { .. } => "splash",
+        Event::Landed { .. } => "stack",
         Event::FellRefused { .. }
         | Event::LiftRefused { .. }
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }
         | Event::TruckFull { .. }
         | Event::CarFull { .. }
+        | Event::MillFull { .. }
         | Event::TrailerFull { .. }
         | Event::SwapRefused { .. }
         | Event::HitchRefused { .. }

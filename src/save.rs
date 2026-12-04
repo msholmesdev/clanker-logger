@@ -12,6 +12,7 @@
 //! attachments it carried on each end (D60, D64), the trailer behind it if it
 //! was on, with its logs (D58), and the grapple's log in its jaws; the rail
 //! station (D66), which a load stands on its site with the logs on its car;
+//! the mill (D77), which a load stands with its logs waiting at the boom;
 //! and the goods set down on the homestead (D70), standing where they were.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
@@ -100,6 +101,10 @@ pub struct Kept {
     /// The logs on the rail station's flatcar (D66); the station itself is
     /// among what was bought.
     pub station: Vec<Piece>,
+    /// The mill's logs in its chute and on the river (D77), in the order they
+    /// would land; a load has them waiting at the boom. The mill itself is
+    /// among what was bought.
+    pub mill: Vec<Piece>,
     /// The goods set down on the homestead (D70).
     pub decor: Vec<crate::decor::Decor>,
     /// The next id to give out, past every id above.
@@ -135,6 +140,7 @@ impl Default for Kept {
             goods: Vec::new(),
             quests: Quests::default(),
             station: Vec::new(),
+            mill: Vec::new(),
             decor: Vec::new(),
             next_id: 0,
         }
@@ -212,6 +218,7 @@ pub fn kept(world: &World) -> Kept {
         goods: world.goods.clone(),
         quests: world.quests.clone(),
         station: world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default(),
+        mill: crate::mill::all(world),
         decor: world.yard.placed.clone(),
         next_id: world.ids.count(),
     }
@@ -295,6 +302,12 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
             station.car = kept.station;
         }
     }
+    // The mill stands, the boom's landing laid, and its logs wait at the boom
+    // (D77).
+    if crate::mill::owned(&world) {
+        crate::mill::build(&mut world);
+        crate::mill::queue(&mut world, kept.mill);
+    }
     // The workshop's lean-to, on its cells (D69).
     crate::workshop::raise(&mut world);
     // A save is made at a morning, so a barn bought stands built (D56).
@@ -374,6 +387,7 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     kept.trailer.iter_mut().flatten().for_each(piece);
     kept.jaws.iter_mut().for_each(piece);
     kept.station.iter_mut().for_each(piece);
+    kept.mill.iter_mut().for_each(piece);
     for order in &mut kept.orders {
         order.id = id(order.id);
     }

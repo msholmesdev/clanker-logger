@@ -64,13 +64,21 @@ pub fn laid(world: &World) -> bool {
 /// down) stays, and the logs lie round it.
 pub fn lay(world: &mut World) {
     let cells = cells(&world.map);
+    clear(world, &cells);
+}
+
+/// Clears `cells` for a deck or a yard, as `lay` does: their trees and stumps
+/// taken away, a sapling there back in hand, their grass made dirt, and an
+/// animal moved off. The mill's yard and the boom's landing and road (D77)
+/// are cleared so too.
+pub fn clear(world: &mut World, cells: &[Cell]) {
     let on: BTreeSet<Cell> = cells.iter().copied().collect();
     world.trees.retain(|tree| !on.contains(&tree.trunk));
     world.stumps.retain(|stump| !on.contains(&stump.cell));
     let before = world.planted.len();
     world.planted.retain(|young| !on.contains(&young.cell));
     world.saplings += (before - world.planted.len()) as u32;
-    for &cell in &cells {
+    for &cell in cells {
         let cleared = [GRASS_KIND, crate::trees::TRUNK_KIND, crate::planting::SAPLING_KIND];
         if world.map.kind(cell).is_some_and(|kind| cleared.contains(&kind)) {
             world.map.set(cell, DECK_KIND);

@@ -80,6 +80,7 @@ grapple_price = 1500    # the grapple (D60), at the garage once the tractor is o
 processor_price = 2000  # the processor (D60), likewise
 tractor_grinder_price = 1500  # the tractor's stump grinder (D64), likewise
 station_price = 4000    # the rail station (D66), paid at the sign on its site
+mill_price = 3000       # the mill on the river's far east (D77), paid at the sign in its yard
 truck_trailer_price = 800 # the truck's small trailer (D67), at the garage once the truck is owned
 
 [workshop]
@@ -199,6 +200,10 @@ folk_speed = 30.0       # the townsfolk's stroll in whole pixels a second (D54):
 capacity = 6            # logs the station's flatcar takes, of any length (D66)
 wait = 3.0              # seconds a northbound train waits at the station to take them, and at the log deck to lay them
 deck = 32               # logs the log deck by the crossing holds; a train takes no more from the car than fit (D74)
+
+[mill]
+landing = 32            # logs the boom's landing below the barn holds; the mill takes no more than the river and it have room for (D77)
+drift = 12.0            # pixels a second a log floats down the river, west, from the mill to the boom
 
 [wind]
 one_in = 2              # one day in this many is breezy, by a hash of its count, the first always (D71)

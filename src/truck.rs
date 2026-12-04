@@ -456,6 +456,13 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         if let Some(truck) = world.truck.as_mut() {
             truck.load = load;
         }
+    } else if pressed.a && crate::mill::in_zone(world) && world.truck.as_ref().is_some_and(|truck| !truck.load.is_empty()) {
+        // Its pieces into the mill's chute (D77); goods do not float home.
+        let mut load = world.truck.as_mut().map(|truck| std::mem::take(&mut truck.load)).unwrap_or_default();
+        crate::mill::take(world, &mut load, events);
+        if let Some(truck) = world.truck.as_mut() {
+            truck.load = load;
+        }
     }
     let Some(truck) = world.truck.clone() else { return };
     let mut moved = truck.clone();

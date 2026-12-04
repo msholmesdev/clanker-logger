@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 70] = [
+pub const STARTS: [&str; 73] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -58,6 +58,9 @@ pub const STARTS: [&str; 70] = [
     "station_built",
     "station_loaded",
     "log_deck",
+    "mill",
+    "mill_built",
+    "afloat",
     "workshop",
     "decorating",
     "yard",
@@ -164,6 +167,9 @@ pub const BRIDGE_SIGN_BESIDE: (i32, i32) = (12, 2);
 
 /// How far below the station's sign's foot the logger stands to buy it (D66).
 pub const STATION_SIGN_BELOW: i32 = 8;
+
+/// How far east of the boom the first log of the start `afloat` floats.
+pub const AFLOAT_OUT: f32 = 96.0;
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
 /// 3 m, which its stock fills, 2 of 2 m, of which it holds one, and 2 of 4 m.
@@ -856,6 +862,40 @@ pub fn build(world: &mut World, name: &str) {
             let deck = crate::log_deck::rect(&world.map);
             world.player = Player::standing_at((deck.center().x as i32, deck.bottom() as i32 + 6));
             world.player.facing = Facing::Up;
+        }
+        // Below the mill's sign in its yard, facing up at it, with its price
+        // (D77).
+        "mill" => {
+            let foot = crate::mill::sign(&world.map).expect("the map has the mill's site");
+            world.player = Player::standing_at((foot.x as i32, foot.y as i32 + STATION_SIGN_BELOW));
+            world.player.facing = Facing::Up;
+            world.money = Item::Mill.price(&world.tuning.shop);
+        }
+        // `carrying`'s 3 m piece in the mill's loading zone, the mill bought,
+        // facing down the chute.
+        "mill_built" => {
+            build(world, "carrying");
+            world.bought.push(Item::Mill);
+            crate::mill::build(world);
+            let zone = crate::mill::zone(&world.map).center();
+            world.player = Player::standing_at((zone.x as i32, zone.y as i32));
+            world.player.facing = Facing::Down;
+        }
+        // The mill bought and the four pieces of `pieces` afloat, in a line
+        // coming down to the boom, the first `AFLOAT_OUT` pixels from it, the
+        // logger on the landing below the barn facing the river.
+        "afloat" => {
+            build(world, "pieces");
+            world.bought.push(Item::Mill);
+            crate::mill::build(world);
+            let pieces: Vec<Piece> = world.trunks.drain(..).map(|trunk| Piece::of(&trunk)).collect();
+            crate::mill::queue(world, pieces);
+            if let Some(mill) = world.mill.as_mut() {
+                mill.afloat.iter_mut().for_each(|float| float.x += AFLOAT_OUT);
+            }
+            let landing = crate::boom::rect(world);
+            world.player = Player::standing_at((landing.center().x as i32, landing.bottom() as i32 - 28));
+            world.player.facing = Facing::Down;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

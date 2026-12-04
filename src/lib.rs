@@ -21,14 +21,16 @@
 //! goods go to town in the logger's arms, one piece or an armful at a time, or
 //! on the truck's bed, which drives there along the town's street to the stop
 //! picked (D59, `errand`). A rail station on its site far south on the line
-//! (D66) ships the logs loaded on its flatcar home on the northbound train.
+//! (D66) ships the logs loaded on its flatcar home on the northbound train,
+//! and a mill on the river's far east (D77) sends them down the river, which
+//! runs west, to the boom below the barn.
 //! The workshop's goods, and its decorations, a lamp post, a planter, a
 //! picnic table, a signpost and a mailbox, are set down on the homestead to
 //! stand there (D70, `decor`).
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `decor`, `cow`, `warehouse`, `orders`,
-//! `truck`, `truck_trailer` (its small trailer, D67), `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `station`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `truck_trailer` (its small trailer, D67), `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `station`, `log_deck`, `mill`, `boom`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -37,6 +39,7 @@
 
 pub mod animals;
 pub mod barn;
+pub mod boom;
 pub mod bucking;
 pub mod camera;
 pub mod clock;
@@ -49,6 +52,7 @@ pub mod felling;
 pub mod grinding;
 pub mod haul;
 pub mod log_deck;
+pub mod mill;
 pub mod hud;
 pub mod menu;
 pub mod orders;
@@ -98,6 +102,7 @@ pub use overview::Overview;
 pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
 pub use station::{Station, StationTuning};
+pub use mill::{Mill, MillTuning};
 pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
@@ -147,6 +152,7 @@ pub struct Tuning {
     pub town: TownTuning,
     pub workshop: WorkshopTuning,
     pub station: StationTuning,
+    pub mill: MillTuning,
     pub wind: wind::WindTuning,
 }
 
@@ -245,6 +251,9 @@ pub struct World {
     /// The rail station, once bought, and the logs on its car (D66).
     #[serde(default)]
     pub station: Option<Station>,
+    /// The mill, once bought, and the logs it sends down the river (D77).
+    #[serde(default)]
+    pub mill: Option<Mill>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -458,6 +467,7 @@ impl Game for World {
             tractor: None,
             trailer: None,
             station: None,
+            mill: None,
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -533,6 +543,7 @@ impl Game for World {
                 || cow::press(self, input, events)
                 || river::press(self, input, events)
                 || station::press(self, input, events)
+                || mill::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
@@ -561,6 +572,7 @@ impl Game for World {
         if !asleep {
             decor::step(self, events);
             rail::step(self, events);
+            mill::step(self, events);
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
         }
@@ -606,6 +618,8 @@ impl Game for World {
         river::check(self)?;
         station::check(self)?;
         log_deck::check(self)?;
+        mill::check(self)?;
+        boom::check(self)?;
         clock::check(self)?;
         animals::check(self)?;
         camera::check(self.camera, town::map(self))
