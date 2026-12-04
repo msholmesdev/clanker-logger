@@ -19,9 +19,11 @@
 //! `winch_steps`, the tractor standing still, up to `capacity` logs, whole or
 //! bucked. In the drop zone, the trailer's box or the tractor's middle in it,
 //! a fresh Shift puts them into stock, as the truck unloads. On foot, facing the trailer with empty
-//! hands and the cow not led, `b` rolls the last log off beside it: from the
-//! cell under the logger's feet, along the trailer's way, toward its back,
-//! where a ghost shows it will lie, refused where a put-down would be.
+//! hands and the cow not led, `b` rolls every log off beside it at once, the
+//! last loaded first: from the cell under the logger's feet, along the
+//! trailer's way, toward its back, and each next one a row further from the
+//! trailer, side by side (D76), passing over a row blocked as a put-down
+//! would be, where ghosts show they will lie; refused with no row clear.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -532,19 +534,65 @@ pub fn roll_spot(world: &World) -> Option<Trunk> {
     Some(piece.lying(Cell::new(col as u32, row as u32), toward))
 }
 
-/// Rolls the last log off the trailer at `roll_spot`, or refuses where it is
-/// blocked as a piece put down would be.
+/// How many rows past the logs' own a roll looks for clear ones (D76).
+pub const ROLL_SKIP: usize = 3;
+
+/// Where every log on the trailer would lie, rolled off now (D76), the last
+/// loaded first: the first in `roll_spot`'s row, or the next clear one, each
+/// next one in a row further from the trailer, a row blocked as a put-down
+/// would be passed over, looking `ROLL_SKIP` rows past the logs' count. As
+/// many as find a clear row, which may be none.
+pub fn roll_spots(world: &World) -> Vec<Trunk> {
+    let (Some(first), Some(trailer)) = (roll_spot(world), world.trailer.as_ref()) else { return Vec::new() };
+    let from = world.map.cell_rect(first.base).center();
+    let middle = trailer.middle();
+    let away = if first.toward.is_across() {
+        if from.y < middle.y { Facing::Up } else { Facing::Down }
+    } else if from.x < middle.x {
+        Facing::Left
+    } else {
+        Facing::Right
+    };
+    let (dx, dy) = away.delta();
+    let (cols, rows) = (world.map.width() as i32, world.map.height() as i32);
+    let mut logs = trailer.load.iter().rev();
+    let mut spots = Vec::new();
+    let Some(mut piece) = logs.next() else { return spots };
+    for row in 0..(trailer.load.len() + ROLL_SKIP) as i32 {
+        let (col, line) = (first.base.col as i32 + dx * row, first.base.row as i32 + dy * row);
+        if col < 0 || line < 0 || col >= cols || line >= rows {
+            break;
+        }
+        let lying = piece.lying(Cell::new(col as u32, line as u32), first.toward);
+        if haul::put_blocker(world, &lying).is_some() {
+            continue;
+        }
+        spots.push(lying);
+        match logs.next() {
+            Some(next) => piece = next,
+            None => break,
+        }
+    }
+    spots
+}
+
+/// Rolls every log off the trailer that `roll_spots` finds a row for, the
+/// last loaded first, or refuses the last loaded with no row clear.
 pub fn roll(world: &mut World, events: &mut Vec<Event>) {
-    let Some(trunk) = roll_spot(world) else { return };
-    if haul::put_blocker(world, &trunk).is_some() {
-        events.push(Event::PutDownRefused { trunk: trunk.id });
+    let spots = roll_spots(world);
+    if spots.is_empty() {
+        if let Some(trunk) = roll_spot(world) {
+            events.push(Event::PutDownRefused { trunk: trunk.id });
+        }
         return;
     }
-    if let Some(trailer) = world.trailer.as_mut() {
-        trailer.load.pop();
+    for trunk in spots {
+        if let Some(trailer) = world.trailer.as_mut() {
+            trailer.load.pop();
+        }
+        events.push(Event::RolledOff { trunk: trunk.id });
+        world.trunks.push(trunk);
     }
-    events.push(Event::RolledOff { trunk: trunk.id });
-    world.trunks.push(trunk);
 }
 
 /// The trailer's part of a step on foot with empty hands: a fresh `b` at it
@@ -613,7 +661,7 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
     let side = if way.x.abs() >= way.y.abs() { vec2(0.0, 1.0) } else { vec2(1.0, 0.0) };
     d.line(from - side, to - side, POLE_LIGHT).tag(POLE_TAG, 0);
     d.line(from, to, DRAWBAR_COLOR).tag(POLE_TAG, 0);
-    if let Some(trunk) = roll_spot(world) {
+    for trunk in ghosts(world) {
         d.rect(trunk.rect(&world.map), Color::WHITE)
             .blend(Blend::Lighter)
             .tag(ROLL_TAG, trunk.id);
@@ -672,9 +720,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// The ghost's outline, cream, or barn red where it is blocked: over the
 /// figures.
 pub fn draw_over(world: &World, d: &mut DrawList) {
-    let Some(trunk) = roll_spot(world) else { return };
-    let color = if haul::put_blocker(world, &trunk).is_some() { BLOCKED_COLOR } else { CLEAR_COLOR };
-    d.rect_outline(trunk.rect(&world.map), color).tag(ROLL_TAG, trunk.id);
+    for trunk in ghosts(world) {
+        let color = if haul::put_blocker(world, &trunk).is_some() { BLOCKED_COLOR } else { CLEAR_COLOR };
+        d.rect_outline(trunk.rect(&world.map), color).tag(ROLL_TAG, trunk.id);
+    }
+}
+
+/// The ghosts of a roll: where each log would lie, or, with no row clear, the
+/// last loaded's in its blocked row.
+fn ghosts(world: &World) -> Vec<Trunk> {
+    let spots = roll_spots(world);
+    if spots.is_empty() { roll_spot(world).into_iter().collect() } else { spots }
 }
 
 /// The parts and the winch's reach, in the debug layer.

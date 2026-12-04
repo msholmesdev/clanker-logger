@@ -885,3 +885,38 @@ Turned down: a sound of wind, which the designer did not ask for and the sounds 
 - **Kept.** A save keeps which of the two is hitched and the saplings kept in the warehouse; the row under way is not kept.
 
 Turned down: the swap at the barn's apron, which the cow would wait for until the barn is built; refunds for saplings, which would make buying and selling them a loop with nothing in it; steering while planting, which the designer turned down for a straight row.
+
+
+## D74. The train's logs come home to a log deck
+
+**Decided** (2026-12-04) by the designer, at "lets have all the train logs drop off in a pile or something by the train station stop near the barn. instead of straight into the warehouse. so you haul them over with tractor or cow ect." Asked where, the designer chose logs lying on the ground over a rail-side shed with its own stock, and "lets make it like 32 logs. if there is more then that, it wont pick them from down below." The agent chose the rest.
+
+- **Where.** West of the track and just north of the homestead's crossing, 16 by 14 cells from the crossing's northern signal (`log_deck::AREA`): beside the ballast, its bottom row along the road from the yard, the nearest open side of the line to the warehouse and the barn.
+- **Laid when the station is bought**, since it is the station's other end; before that the woods stand there as they always have. The map is left as it is: laying the deck takes the pines on it out of the world, as felled, keeping every other tree's id, so saves need no new version; their stumps go too, a sapling planted there comes back into the hands, and its grass and trunk cells turn to dirt. A load lays it again.
+- **Logs on the ground, not a store.** They lie as any log does, so every way of moving a log already works on them: lifted, sledded, winched, gripped, loaded on the truck, bucked where they lie. They lie north and south, a cell wide, in lanes from the rails west and from the road up, packed with no gap, since the logger and the vehicles cross lying logs.
+- **The train stops for it.** A northbound train with logs stops past the crossing, its last car beside the deck, the track open behind it, waits the station's `wait` (3 s) and lays them.
+- **32 at most, counted on the ground.** Every log with a cell on the deck counts, the logger's own put down there too. The train takes from the car only the logs, the first loaded first, that fit the deck as it is when the train reaches the station, and passes it by while none fit; the rest wait on the car. A log that no longer fits when it comes, the deck filled meanwhile, sells as scrap, as the stock's overflow did.
+
+Turned down: a shed at the deck with its own stock and menu, which the designer passed over for the pile; the logs going on into stock once the deck is full, which would leave the deck pointless; a deck before the station is bought.
+
+
+## D75. Long logs out of stock
+
+**Decided** (2026-12-04) by the designer, at "we need a way with the logs in the warehouse to remove them. over 4m cant get removed from the warehouse." Of the agent's choices, the designer took "onto what's at the door, else the ground".
+
+- **The order at the door.** The truck at the door, as since D59, takes anything; then, for a log too heavy to lift alone, the tractor's grapple with its jaws empty reaching within a cell of the drop zone, the trailer with room and a part within a cell of it, and the sled of the cow led. A piece light enough still comes into the arms.
+- **Else the ground.** The log is set out lying south from the row below the drop zone, its first cell a row clear of the zone so a press there still opens the menu and not a lift, in the clear column nearest the zone's middle, six either side at most, where a put-down would be allowed. The menu stays open for the next, as it does loading the truck. With no column clear it is refused, "no room outside".
+- **No ghost.** The menu covers where the log will lie, so the hint bar says what `a` does instead: "Z to grapple", "Z load trailer", "Z load sled", "Z set outside".
+
+Turned down: refusing a long log without a vehicle at the door, which the designer did not pick.
+
+
+## D76. The trailer rolls every log off at once
+
+**Decided** (2026-12-04) by the designer, at "can we also the trailer roll off all 4 in line isntead of unloading 1, then moving tractor, unloading a second ect". The agent chose the rest.
+
+- **All at once, side by side.** `b` on foot at the trailer rolls every log off in one press, the last loaded first. The first lies where one log did (D58): from the cell under the logger's feet, or the one behind them if that touches the trailer, toward the trailer's back. Each next one lies a row further from the trailer, parallel to it, so four logs make one tidy row of logs beside where the trailer stood.
+- **A blocked row passed over.** A row where a put-down would be refused (another log, a tree, the rails) is skipped, looking `ROLL_SKIP` (3) rows past the logs' count; logs that find no row stay on. With no row clear, it is refused as before.
+- **Ghosts for all.** A ghost shows where each will lie before the press.
+
+Turned down: rolling them end to end along the trailer's way, which would need a long clear run and leave them far from the logger; a hold to roll one at a time, which the designer asked to be rid of.

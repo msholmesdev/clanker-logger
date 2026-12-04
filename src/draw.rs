@@ -120,6 +120,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     wood::draw(&world.trunks, &world.map, view, d);
     warehouse::draw_pile(world, d);
     station::draw_ground(world, d);
+    crate::log_deck::draw_ground(world, d);
     cow::draw_ground(world, d);
     trailer::draw_ground(world, d);
     truck_trailer::draw_ground(world, d);

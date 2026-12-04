@@ -197,7 +197,8 @@ folk_speed = 30.0       # the townsfolk's stroll in whole pixels a second (D54):
 
 [station]
 capacity = 6            # logs the station's flatcar takes, of any length (D66)
-wait = 3.0              # seconds a northbound train waits at the station to take them
+wait = 3.0              # seconds a northbound train waits at the station to take them, and at the log deck to lay them
+deck = 32               # logs the log deck by the crossing holds; a train takes no more from the car than fit (D74)
 
 [wind]
 one_in = 2              # one day in this many is breezy, by a hash of its count, the first always (D71)

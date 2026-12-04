@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 69] = [
+pub const STARTS: [&str; 70] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -57,6 +57,7 @@ pub const STARTS: [&str; 69] = [
     "station",
     "station_built",
     "station_loaded",
+    "log_deck",
     "workshop",
     "decorating",
     "yard",
@@ -836,6 +837,25 @@ pub fn build(world: &mut World, name: &str) {
             world.player.facing = Facing::Left;
             world.rail.until = TRAIN_DUE_IN;
             world.rail.next = Facing::Up;
+        }
+        // The station bought and a few trains' loads on the log deck by the
+        // crossing (D74): the four pieces of `pieces`, two 11 m pine trunks and
+        // a 14 m maple, the logger on the road below it facing up.
+        "log_deck" => {
+            build(world, "pieces");
+            world.bought.push(Item::Station);
+            station::build(world);
+            let mut pieces: Vec<Piece> = world.trunks.drain(..).map(|trunk| Piece::of(&trunk)).collect();
+            let like = pieces[0].clone();
+            for (species, half_meters) in [(Species::Pine, 22), (Species::Pine, 22), (Species::Maple, 28)] {
+                let id = world.ids.next_id();
+                pieces.push(Piece { id, species, half_meters, crown: true, ..like.clone() });
+            }
+            let spots = crate::log_deck::spots(world, &pieces);
+            world.trunks.extend(spots);
+            let deck = crate::log_deck::rect(&world.map);
+            world.player = Player::standing_at((deck.center().x as i32, deck.bottom() as i32 + 6));
+            world.player.facing = Facing::Up;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

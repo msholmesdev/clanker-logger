@@ -186,6 +186,17 @@ pub enum Offer {
     PutBack,
     /// Put what is kept on the row on the truck's bed at the door (D59).
     LoadBed,
+    /// Put the log picked, too heavy to lift, in the jaws of the tractor's
+    /// grapple at the door (D75).
+    LoadGrapple,
+    /// Put it on the trailer at the door (D75).
+    LoadTrailer,
+    /// Put it on the sled of the cow led (D75).
+    LoadSled,
+    /// Set it out on the ground outside the door (D75).
+    SetOut,
+    /// It is too heavy to lift and there is no room outside for it (D75).
+    NoRoom,
     /// The piece weighs this much, too heavy to lift (D59).
     TooHeavy(u32),
     /// The truck's bed is full (D59).
@@ -242,11 +253,16 @@ pub fn offer(world: &World) -> Offer {
         Tab::Stock => match warehouse::stored(world).get(row) {
             Some(&(warehouse::Stored::SaplingsInHand, _)) => Offer::PutBack,
             Some(&(warehouse::Stored::SaplingsKept, _)) => Offer::TakeOut,
-            Some(&(what, _)) => match warehouse::take_refusal(world, what) {
-                Some(warehouse::TakeRefusal::TooHeavy(kg)) => Offer::TooHeavy(kg),
-                Some(warehouse::TakeRefusal::BedFull) => Offer::BedFull,
-                None if warehouse::truck_at_door(world) => Offer::LoadBed,
-                None => Offer::TakeOut,
+            Some(&(what, _)) => match warehouse::out_to(world, what) {
+                Ok(warehouse::Out::Arms) => Offer::TakeOut,
+                Ok(warehouse::Out::Truck) => Offer::LoadBed,
+                Ok(warehouse::Out::Grapple) => Offer::LoadGrapple,
+                Ok(warehouse::Out::Trailer) => Offer::LoadTrailer,
+                Ok(warehouse::Out::Sled) => Offer::LoadSled,
+                Ok(warehouse::Out::Ground(_)) => Offer::SetOut,
+                Err(warehouse::TakeRefusal::TooHeavy(kg)) => Offer::TooHeavy(kg),
+                Err(warehouse::TakeRefusal::BedFull) => Offer::BedFull,
+                Err(warehouse::TakeRefusal::NoRoom) => Offer::NoRoom,
             },
             None => Offer::Nothing,
         },

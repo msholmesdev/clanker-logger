@@ -2,16 +2,17 @@
 //! standing at once; its flatcar loaded in its zone by hand, from the sled,
 //! the trailer, the grapple and the truck, up to its capacity; every
 //! northbound train stopping for the car's logs and taking them on its last
-//! car, and bringing them into stock as its tail passes the homestead's
-//! crossing, the rest sold as scrap; a bare car passed by; sleep bringing the
-//! night's load home; and the car kept in a save.
+//! car, and laying them on the log deck by the homestead's crossing (D74), as
+//! many as it has room for, the rest left on the car, and a log that no
+//! longer fits sold as scrap; a bare car passed by; sleep bringing the night's
+//! load home; the deck laid where the woods were; and the car kept in a save.
 
 mod common;
 
 use common::{A, SHIFT, held, press, world_at};
 use engine::prelude::*;
 use logger::hud::{hints, line};
-use logger::{Event, Facing, Item, Piece, RailTuning, World, rail, save, station, warehouse};
+use logger::{Event, Facing, Item, Piece, RailTuning, World, log_deck, rail, save, station, warehouse};
 
 /// The hint bar as one line.
 fn bar(world: &World) -> String {
@@ -221,24 +222,42 @@ fn a_northbound_train_stops_for_the_cars_logs_and_brings_them_home() {
     assert_eq!(cargo, loaded);
     assert_eq!(station::load(&world), 0);
     assert!(drawn(&world, station::LOAD_TAG));
-    // They come into stock as its tail passes the crossing, and it runs on.
-    let events = until(&mut world, 1200, |event| matches!(event, Event::ShipmentIn { .. }));
+    // It stops again past the crossing, its last car beside the log deck,
+    // the track open behind it, and lays them there, not into stock (D74).
+    until(&mut world, 1500, |event| matches!(event, Event::TrainCalled { .. }));
+    let train = world.rail.train.clone().unwrap();
+    let parts = rail::parts(&train, &world.map, &world.tuning.rail);
+    let (last, _) = parts.last().unwrap();
+    assert_eq!(last.center().y, log_deck::rect(&world.map).center().y);
+    assert!(!world.rail.closed(), "the track is open behind it");
+    let events = until(&mut world, wait + 2, |event| matches!(event, Event::ShipmentIn { .. }));
     assert_eq!(
         events.last(),
         Some(&Event::ShipmentIn {
             pieces: 4,
-            stock: 4,
+            deck: 4,
             scrapped: 0,
             pay: 0,
             money: 0
         })
     );
-    let crossing = rail::crossing(&world.map).y;
-    let train = world.rail.train.clone().unwrap();
-    assert!((train.nose + world.tuning.rail.length()) as f32 + rail::CLEAR <= crossing + 2.0);
-    let stock: Vec<u32> = world.stock.iter().map(|piece| piece.id).collect();
-    assert_eq!(stock, loaded);
-    assert!(train.cargo.is_empty());
+    assert!(world.stock.is_empty());
+    let deck: Vec<u32> = world.trunks.iter().map(|trunk| trunk.id).collect();
+    assert_eq!(deck, loaded);
+    assert_eq!(log_deck::logs(&world), 4);
+    // Each lies north and south, all on the deck's dirt, none on another.
+    let area = log_deck::cells(&world.map);
+    let mut seen = Vec::new();
+    for trunk in &world.trunks {
+        assert_eq!(trunk.toward, Facing::Down);
+        for cell in trunk.cells(&world.map) {
+            assert!(area.contains(&cell), "{cell:?} off the deck");
+            assert!(!seen.contains(&cell), "{cell:?} under two logs");
+            seen.push(cell);
+        }
+    }
+    assert!(world.rail.train.as_ref().unwrap().cargo.is_empty());
+    world.check_invariants().unwrap();
     until(&mut world, 600, |event| matches!(event, Event::TrainPassed { .. }));
 }
 
@@ -266,28 +285,103 @@ fn a_bare_car_is_passed_by_and_a_train_south_never_stops() {
     assert_eq!(station::load(&world), 4);
 }
 
+/// `count` logs like `like` lying on the deck, each a whole lane, from the
+/// rails west.
+fn fill_deck(world: &mut World, like: &Piece, count: u32) {
+    let pieces: Vec<Piece> = (0..count).map(|id| Piece { id: 90_000 + id, half_meters: 4, ..like.clone() }).collect();
+    let spots = log_deck::spots(world, &pieces);
+    assert_eq!(spots.len() as u32, count);
+    world.trunks.extend(spots);
+}
+
 #[test]
-fn what_the_stock_has_no_room_for_sells_as_scrap() {
+fn the_deck_holds_its_capacity_and_the_train_takes_no_more() {
     let mut world = world_at("station_loaded");
-    let capacity = warehouse::capacity(&world) as usize;
-    let filler = world.station.as_ref().unwrap().car[0].clone();
-    world.stock = (0..capacity as u32 - 1).map(|id| Piece { id: 90_000 + id, ..filler.clone() }).collect();
     let car = world.station.as_ref().unwrap().car.clone();
+    let capacity = log_deck::capacity(&world);
+    assert_eq!(capacity, 32);
+    // With room for one log, the train takes the first loaded and leaves the
+    // rest on the car.
+    fill_deck(&mut world, &car[0], capacity - 1);
+    assert_eq!(station::shippable(&world), 1);
+    let events = until(&mut world, 900, |event| matches!(event, Event::Shipped { .. }));
+    assert!(events.contains(&Event::Shipped { pieces: 1 }), "{events:?}");
+    assert_eq!(station::load(&world), 3);
+    let events = until(&mut world, 2000, |event| matches!(event, Event::ShipmentIn { .. }));
+    assert!(
+        events.contains(&Event::ShipmentIn { pieces: 1, deck: capacity, scrapped: 0, pay: 0, money: 0 }),
+        "{events:?}"
+    );
+    assert!(world.trunks.iter().any(|trunk| trunk.id == car[0].id));
+    world.check_invariants().unwrap();
+    // With the deck full, the next train north passes the station by and the
+    // car keeps its logs; the hint bar in its zone says why.
+    assert_eq!(station::shippable(&world), 0);
+    let mut world = world_at("station_loaded");
+    fill_deck(&mut world, &car[0], capacity);
+    let zone = station::cells(&world.map, station::ZONE)[7];
+    common::walk_to(&mut world, zone, &mut |_| {});
+    assert!(bar(&world).ends_with("deck full"), "{}", bar(&world));
+    let events = until(&mut world, 3000, |event| matches!(event, Event::TrainPassed { .. }));
+    assert!(!events.iter().any(|event| matches!(event, Event::Shipped { .. } | Event::ShipmentIn { .. })));
+    assert_eq!(station::load(&world), 4);
+}
+
+#[test]
+fn a_log_with_no_room_on_the_deck_when_the_train_comes_sells_as_scrap() {
+    let mut world = world_at("station_loaded");
+    let car = world.station.as_ref().unwrap().car.clone();
+    until(&mut world, 900, |event| matches!(event, Event::Shipped { .. }));
+    // Filled in the meantime, the deck takes one of the four.
+    let capacity = log_deck::capacity(&world);
+    fill_deck(&mut world, &car[0], capacity - 1);
     let pay: u32 = car[1..].iter().map(|piece| world.tuning.orders.scrap(piece.species, piece.half_meters)).sum();
     assert!(pay > 0);
     let events = until(&mut world, 2000, |event| matches!(event, Event::ShipmentIn { .. }));
     assert_eq!(
         events.last(),
-        Some(&Event::ShipmentIn {
-            pieces: 4,
-            stock: capacity as u32,
-            scrapped: 3,
-            pay,
-            money: pay
-        })
+        Some(&Event::ShipmentIn { pieces: 4, deck: log_deck::capacity(&world), scrapped: 3, pay, money: pay })
     );
-    assert_eq!(world.stock.last().map(|piece| piece.id), Some(car[0].id));
     assert_eq!(world.money, pay);
+    assert!(world.stock.is_empty());
+}
+
+#[test]
+fn buying_the_station_lays_the_deck_where_the_woods_were() {
+    let world = world_at("station");
+    let area = log_deck::cells(&world.map);
+    assert_eq!(area.len(), 16 * 14);
+    let trees = world.trees.iter().filter(|tree| area.contains(&tree.trunk)).count();
+    assert!(trees > 10, "the deck's woods stand till then: {trees}");
+    assert!(!drawn(&world, log_deck::DECK_TAG));
+    let ids: Vec<u32> = world.trees.iter().filter(|tree| !area.contains(&tree.trunk)).map(|tree| tree.id).collect();
+    let mut world = world;
+    press(&mut world, A);
+    assert!(station::owned(&world));
+    world.check_invariants().unwrap();
+    // The trees on it are gone, the rest keep their ids, and it is dirt,
+    // beside the ballast and along the road.
+    let left: Vec<u32> = world.trees.iter().map(|tree| tree.id).collect();
+    assert_eq!(left, ids);
+    for &cell in &area {
+        assert_eq!(world.map.kind(cell), Some(log_deck::DECK_KIND), "{cell:?}");
+    }
+    let deck = log_deck::rect(&world.map);
+    let ballast = Cell::new(area.last().unwrap().col + 1, area.last().unwrap().row);
+    assert_eq!(world.map.kind(ballast), Some("ballast"));
+    let road = Cell::new(area.last().unwrap().col, area.last().unwrap().row + 1);
+    assert_eq!(world.map.kind(road), Some("gravel"));
+    assert!(drawn(&world, log_deck::DECK_TAG));
+    // A whole lane holds the longest maple, 14 m.
+    let long = Piece { id: 99_999, species: logger::Species::Maple, tree: 0, half_meters: 28, crown: true };
+    let spot = log_deck::spots(&world, &[long]);
+    assert_eq!(spot.len(), 1);
+    assert!(deck.contains(spot[0].rect(&world.map).center()));
+    // A save keeps it laid: the trees there felled, none come back.
+    let loaded = World::load(1, common::tuning_at("clearing"), &Save::of(&save::kept(&world))).unwrap();
+    loaded.check_invariants().unwrap();
+    assert!(loaded.trees.iter().all(|tree| !area.contains(&tree.trunk)));
+    assert_eq!(loaded.map.kind(area[0]), Some(log_deck::DECK_KIND));
 }
 
 #[test]
@@ -296,12 +390,12 @@ fn sleep_brings_the_nights_load_home_and_a_save_keeps_the_car() {
     until(&mut world, 900, |event| matches!(event, Event::Shipped { .. }));
     let mut events = Vec::new();
     logger::clock::morning(&mut world, true, &mut events);
-    assert!(events.iter().any(|event| matches!(event, Event::ShipmentIn { pieces: 4, stock: 4, .. })), "{events:?}");
-    assert_eq!(world.stock.len(), 4);
+    assert!(events.iter().any(|event| matches!(event, Event::ShipmentIn { pieces: 4, deck: 4, .. })), "{events:?}");
+    assert_eq!(log_deck::logs(&world), 4);
     assert!(world.rail.train.is_none());
     world.check_invariants().unwrap();
     // Logs left on the car are there after a load, the station standing.
-    let pieces: Vec<Piece> = world.stock.drain(..2).collect();
+    let pieces: Vec<Piece> = world.trunks.drain(..2).map(|trunk| Piece::of(&trunk)).collect();
     world.station.as_mut().unwrap().car = pieces.clone();
     let kept = save::kept(&world);
     let loaded = World::load(1, common::tuning_at("clearing"), &Save::of(&kept)).unwrap();
@@ -317,8 +411,8 @@ fn sleep_brings_the_nights_load_home_and_a_save_keeps_the_car() {
 }
 
 /// M15's check: from the sign with its price, the station bought, a piece
-/// carried into its zone and loaded on the car, and the next train north
-/// bringing it into stock.
+/// carried into its zone and loaded on the car, the next train north laying
+/// it on the log deck (D74), and the logger carrying it from there into stock.
 #[test]
 fn a_piece_loaded_at_the_station_reaches_stock_by_train() {
     let mut world = world_at("station");
@@ -336,6 +430,20 @@ fn a_piece_loaded_at_the_station_reaches_stock_by_train() {
     // and brings it home.
     let steps = station::due(&world) + RailTuning::steps(world.tuning.rail.every) * 2;
     until(&mut world, steps, |event| matches!(event, Event::ShipmentIn { pieces: 1, .. }));
-    assert_eq!(world.stock.iter().map(|piece| piece.id).collect::<Vec<_>>(), [id]);
+    assert!(world.stock.is_empty());
     assert_eq!(station::load(&world), 0);
+    let lying = world.trunks.iter().find(|trunk| trunk.id == id).expect("on the deck").clone();
+    // Carried home from the deck: lifted where it lies, into the drop zone.
+    let road = log_deck::rect(&world.map);
+    world.player = logger::Player::standing_at((road.center().x as i32, road.bottom() as i32 + 6));
+    let cell = lying.cells(&world.map)[0];
+    common::walk_to(&mut world, cell, &mut |world| world.check_invariants().unwrap());
+    let lift = world.tuning.haul.lift_steps + 1;
+    let events = common::no_calls(held(&mut world, A, lift));
+    assert!(events.iter().any(|event| matches!(event, Event::Lifted { trunk, .. } if *trunk == id)), "{events:?}");
+    held(&mut world, Input::NONE, 1);
+    let zone = world.map.cell_at(warehouse::drop_zone(&world.map, world.warehouse).center()).unwrap();
+    common::walk_to(&mut world, zone, &mut |world| world.check_invariants().unwrap());
+    press(&mut world, A);
+    assert_eq!(world.stock.iter().map(|piece| piece.id).collect::<Vec<_>>(), [id]);
 }

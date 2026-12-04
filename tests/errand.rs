@@ -121,20 +121,6 @@ fn is_ware(command: &Command) -> bool {
 }
 
 #[test]
-fn a_piece_too_heavy_to_lift_stays_in_stock() {
-    let mut world = World::new(1, priced("at_warehouse"));
-    let post = piece(&mut world, Species::Pine, 10);
-    world.stock = vec![post];
-    press(&mut world, A);
-    press(&mut world, RIGHT);
-    assert_eq!(offer(&world), Offer::TooHeavy(100));
-    assert_eq!(bar(&world), "too heavy to lift  <> tab  X close");
-    let events = no_calls(press(&mut world, A));
-    assert_eq!(events, [Event::TakeRefused { why: TakeRefusal::TooHeavy(100) }]);
-    assert_eq!((world.carry.is_none(), world.stock.len()), (true, 1));
-}
-
-#[test]
 fn with_the_truck_at_the_door_the_stock_goes_onto_its_bed() {
     let mut world = World::new(1, priced("truck_door"));
     assert!(logger::warehouse::truck_at_door(&world));

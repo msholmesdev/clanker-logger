@@ -222,7 +222,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     world.clock.day += 1;
     if slept {
         orders::rotate(world, events);
-        // The logs the night's train took from the station come home (D66).
+        // The logs the night's train took from the station lie on the log
+        // deck at morning (D66, D74).
         crate::station::arrive(world, events);
         world.rail.train = None;
         world.rail.puffs.clear();

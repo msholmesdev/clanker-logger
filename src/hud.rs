@@ -107,6 +107,11 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::TakeOut => key("Z", "take out"),
             Offer::PutBack => key("Z", "put back"),
             Offer::LoadBed => key("Z", "load truck"),
+            Offer::LoadGrapple => key("Z", "to grapple"),
+            Offer::LoadTrailer => key("Z", "load trailer"),
+            Offer::LoadSled => key("Z", "load sled"),
+            Offer::SetOut => key("Z", "set outside"),
+            Offer::NoRoom => note("no room outside"),
             Offer::TooHeavy(_) => note("too heavy to lift"),
             Offer::BedFull => note("truck full"),
             Offer::Seated => note("get out to unload"),
@@ -330,6 +335,13 @@ fn keys(world: &World) -> Vec<Hint> {
     if station::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {
         hints.push(note(&format!("car {}/{}", station::load(world), station::capacity(world))));
         hints.push(train_due(world));
+        if station::load(world) > 0 && station::shippable(world) == 0 {
+            hints.push(note("deck full"));
+        }
+    }
+    if crate::log_deck::on_deck(world) && hints.is_empty() {
+        let deck = crate::log_deck::logs(world);
+        hints.push(note(&format!("log deck {deck}/{}", crate::log_deck::capacity(world))));
     }
     if let Some(store) = menu::at_hand(world) {
         hints.push(key("Z", store.sign()));
@@ -361,8 +373,8 @@ fn keys(world: &World) -> Vec<Hint> {
     } else if cow::can_let_go(world) {
         hints.push(key("X", "let go"));
     }
-    if let Some(spot) = crate::trailer::roll_spot(world) {
-        hints.push(if haul::put_blocker(world, &spot).is_none() { key("X", "roll off") } else { note("no room to roll off") });
+    if crate::trailer::roll_spot(world).is_some() {
+        hints.push(if crate::trailer::roll_spots(world).is_empty() { note("no room to roll off") } else { key("X", "roll off") });
     }
     planter_hints(world, &mut hints);
     road(world, &mut hints);

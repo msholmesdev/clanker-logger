@@ -177,12 +177,13 @@ pub enum Event {
     TrainCalled { x: f32, y: f32 },
     /// The train took `pieces` logs off the station's car.
     Shipped { pieces: u32 },
-    /// The train's `pieces` logs came home: into stock, which holds `stock`
-    /// now, and `scrapped` of them, with no room, sold as scrap for `pay`,
-    /// leaving `money`.
+    /// The train's `pieces` logs came home: laid on the log deck, which holds
+    /// `deck` now (D74), and `scrapped` of them, with no room, sold as scrap
+    /// for `pay`, leaving `money`.
     ShipmentIn {
         pieces: u32,
-        stock: u32,
+        /// The logs lying on the log deck now (D74).
+        deck: u32,
         scrapped: u32,
         pay: u32,
         money: u32,

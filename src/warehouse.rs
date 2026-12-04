@@ -10,7 +10,12 @@
 //! the wood. The menu's Stock tab takes what is kept out again (`take`): a
 //! piece or an armful into the logger's arms, or, with the truck standing at
 //! the door, its box over the drop zone, a load onto its bed. An armful
-//! brought back goes back on the shelf with `a` in the zone.
+//! brought back goes back on the shelf with `a` in the zone. A log too heavy
+//! to lift comes out (D75) onto what stands at the door, the first of the
+//! truck, the tractor's grapple with its jaws empty, the trailer with room and
+//! the sled of the cow led, or else onto the ground outside, lying south from
+//! a row below the zone, the nearest spot to the door's middle that is clear
+//! (`out_to`, `Out`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -34,6 +39,14 @@ pub const WAREHOUSE_SHADOW: Vec2 = vec2(4.0, 3.0);
 /// The drop zone in cells from the warehouse's spawn, its footprint's
 /// bottom-left cell: right below the door, 4 cells wide and 2 deep.
 pub const ZONE_CELLS: (u32, u32, u32, u32) = (1, 1, 4, 2);
+
+/// How far round the drop zone a vehicle stands at the door for a log too
+/// heavy to lift (D75), in pixels.
+pub const DOOR_ROOM: f32 = 8.0;
+
+/// How many columns either side of the drop zone a log too heavy to lift may
+/// be set out on the ground (D75).
+pub const OUTSIDE_SPREAD: u32 = 6;
 
 /// The zone's outline, the yellow of a painted line.
 pub const ZONE_COLOR: Color = Color::hex(0xe8b83f);
@@ -228,62 +241,132 @@ pub enum TakeRefusal {
     TooHeavy(u32),
     /// The truck at the door has no room on its bed.
     BedFull,
+    /// A log too heavy to lift, with nothing at the door to take it and no
+    /// room outside to set it out (D75).
+    NoRoom,
+}
+
+/// Where taking something out of the warehouse puts it (D59, D75).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Out {
+    /// Into the logger's arms.
+    Arms,
+    /// Onto the bed of the truck at the door.
+    Truck,
+    /// A log too heavy to lift, in the jaws of the tractor's grapple at the door.
+    Grapple,
+    /// Onto the trailer at the door.
+    Trailer,
+    /// Onto the sled of the cow led.
+    Sled,
+    /// Onto the ground outside, lying there.
+    Ground(wood::Trunk),
+}
+
+/// The box round the drop zone a vehicle at the door stands in.
+fn door(world: &World) -> Rect {
+    let zone = drop_zone(&world.map, world.warehouse);
+    Rect::new(zone.x - DOOR_ROOM, zone.y - DOOR_ROOM, zone.w + 2.0 * DOOR_ROOM, zone.h + 2.0 * DOOR_ROOM)
+}
+
+/// Whether the tractor stands at the door, unridden, with its grapple's jaws
+/// empty and reaching round the drop zone.
+pub fn grapple_at_door(world: &World) -> bool {
+    let Some(tractor) = &world.tractor else { return false };
+    !crate::truck::riding(world)
+        && tractor.jaws.is_none()
+        && crate::grapple::end(tractor).is_some_and(|end| crate::grapple::reach(tractor, end).overlaps(door(world)))
+}
+
+/// Whether the trailer stands at the door with room on it, a part of it round
+/// the drop zone.
+pub fn trailer_at_door(world: &World) -> bool {
+    let Some(trailer) = &world.trailer else { return false };
+    let door = door(world);
+    !crate::trailer::full(world) && trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(door))
+}
+
+/// The piece the Stock tab takes out of a kind: the last of it to come in.
+fn last_of(world: &World, species: Species, half_meters: u32) -> Option<usize> {
+    (world.stock.iter()).rposition(|piece| piece.species == species && piece.half_meters == half_meters)
+}
+
+/// Where `piece`, too heavy to lift, would lie set out on the ground: south
+/// from the row below the drop zone, a row clear of it, in the column
+/// nearest the zone's middle that is clear, `OUTSIDE_SPREAD` either side at
+/// most.
+pub fn outside(world: &World, piece: &Piece) -> Option<wood::Trunk> {
+    let (dc, dr, w, h) = ZONE_CELLS;
+    let (left, row) = (world.warehouse.col + dc, world.warehouse.row + dr + h);
+    let middle = 2 * left as i32 + w as i32 - 1;
+    let mut cols: Vec<u32> = (left.saturating_sub(OUTSIDE_SPREAD)..left + w + OUTSIDE_SPREAD).collect();
+    cols.sort_by_key(|&col| ((2 * col as i32 - middle).abs(), col));
+    (cols.into_iter())
+        .map(|col| piece.lying(Cell::new(col, row), Facing::Down))
+        .find(|trunk| haul::put_blocker(world, trunk).is_none())
+}
+
+/// Where taking `what` out would put it now, or why it would be refused.
+pub fn out_to(world: &World, what: Stored) -> Result<Out, TakeRefusal> {
+    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
+        return Ok(Out::Arms);
+    }
+    if truck_at_door(world) {
+        return if crate::truck::full(world) { Err(TakeRefusal::BedFull) } else { Ok(Out::Truck) };
+    }
+    let Stored::Wood(species, half_meters) = what else { return Ok(Out::Arms) };
+    let tuning = &world.tuning.haul;
+    if tuning.kg(species, half_meters) <= tuning.limit_kg {
+        return Ok(Out::Arms);
+    }
+    if grapple_at_door(world) {
+        Ok(Out::Grapple)
+    } else if trailer_at_door(world) {
+        Ok(Out::Trailer)
+    } else if crate::cow::can_load(world) {
+        Ok(Out::Sled)
+    } else {
+        let piece = last_of(world, species, half_meters).map(|index| &world.stock[index]);
+        piece.and_then(|piece| outside(world, piece)).map(Out::Ground).ok_or(TakeRefusal::NoRoom)
+    }
 }
 
 /// Why taking `what` out would be refused, if it would.
 pub fn take_refusal(world: &World, what: Stored) -> Option<TakeRefusal> {
-    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
-        return None;
-    }
-    if truck_at_door(world) {
-        return crate::truck::full(world).then_some(TakeRefusal::BedFull);
-    }
-    match what {
-        Stored::Wood(species, half_meters) => {
-            let tuning = &world.tuning.haul;
-            let kg = tuning.kg(species, half_meters);
-            (kg > tuning.limit_kg).then_some(TakeRefusal::TooHeavy(kg))
-        }
-        Stored::Goods(_) | Stored::SaplingsKept | Stored::SaplingsInHand => None,
-    }
+    out_to(world, what).err()
 }
 
-/// Takes `what` out of the warehouse: onto the truck's bed at the door, or
-/// into the logger's arms, a piece or as many of the goods as an armful holds;
-/// or refuses; the saplings move between the hands and the warehouse, the
-/// menu staying open (D73). Returns whether it came out into the arms, which
-/// shuts the menu.
+/// Takes `what` out of the warehouse to where `out_to` says: into the
+/// logger's arms, a piece or as many of the goods as an armful holds; onto the
+/// truck's bed at the door; a log too heavy to lift onto the grapple, the
+/// trailer or the sled at the door, or onto the ground outside (D75); or
+/// refuses. The saplings move between the hands and the warehouse, the menu
+/// staying open (D73). Returns whether it came out into the arms, which shuts
+/// the menu.
 pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
     if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
         move_saplings(world, what, events);
         return false;
     }
-    if let Some(why) = take_refusal(world, what) {
-        events.push(Event::TakeRefused { why });
-        return false;
-    }
-    let to_bed = truck_at_door(world);
+    let out = match out_to(world, what) {
+        Ok(out) => out,
+        Err(why) => {
+            events.push(Event::TakeRefused { why });
+            return false;
+        }
+    };
+    let to_bed = out == Out::Truck;
     match what {
         Stored::Wood(species, half_meters) => {
-            let Some(index) = (world.stock.iter())
-                .rposition(|piece| piece.species == species && piece.half_meters == half_meters)
-            else {
-                return false;
-            };
+            let Some(index) = last_of(world, species, half_meters) else { return false };
             let piece = world.stock.remove(index);
             events.push(Event::TookOut {
                 piece: Some(piece.id),
                 good: None,
                 count: 1,
             });
-            match (to_bed, world.truck.as_mut()) {
-                (true, Some(truck)) => {
-                    truck.load.push(piece);
-                    let load = crate::truck::loads(truck);
-                    events.push(Event::TruckLoaded { piece: piece_id(truck), load });
-                }
-                _ => world.carry = Some(piece),
-            }
+            let kg = world.tuning.haul.kg(species, half_meters);
+            put_out(world, piece, out.clone(), kg, events);
         }
         Stored::Goods(good) => {
             let have = world.goods.iter().filter(|&&held| held == good).count() as u32;
@@ -313,7 +396,43 @@ pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
         }
         Stored::SaplingsKept | Stored::SaplingsInHand => return false,
     }
-    !to_bed
+    out == Out::Arms
+}
+
+/// Puts `piece`, just taken out of stock, where `out` says.
+fn put_out(world: &mut World, piece: Piece, out: Out, kg: u32, events: &mut Vec<Event>) {
+    let id = piece.id;
+    match out {
+        Out::Arms => world.carry = Some(piece),
+        Out::Truck => {
+            let Some(truck) = world.truck.as_mut() else { return };
+            truck.load.push(piece);
+            let load = crate::truck::loads(truck);
+            events.push(Event::TruckLoaded { piece: piece_id(truck), load });
+        }
+        Out::Grapple => {
+            if let Some(tractor) = world.tractor.as_mut() {
+                tractor.jaws = Some(piece);
+            }
+            events.push(Event::Grappled { piece: id });
+        }
+        Out::Trailer => {
+            let Some(trailer) = world.trailer.as_mut() else { return };
+            trailer.load.push(piece);
+            let load = trailer.load.len() as u32;
+            events.push(Event::Winched { piece: id, load });
+        }
+        Out::Sled => {
+            if let Some(cow) = world.cow.as_mut() {
+                cow.load = Some(piece);
+            }
+            events.push(Event::Loaded { trunk: id, kg });
+        }
+        Out::Ground(trunk) => {
+            events.push(Event::PutDown { trunk: id });
+            world.trunks.push(trunk);
+        }
+    }
 }
 
 /// The id of the last piece put on the truck's bed.

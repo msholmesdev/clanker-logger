@@ -340,15 +340,57 @@ fn on_foot_b_rolls_the_last_log_off_beside_the_trailer() {
     assert_eq!(events, [Event::RolledOff { trunk: piece.id }]);
     assert!(the_trailer(&world).load.is_empty());
     assert_eq!(world.trunks.last(), Some(&piece.lying(spot.base, Facing::Left)));
-    // A blocked spot is refused, the log kept.
+    // Its row taken by the log just rolled off, the next goes in the row
+    // beyond it, away from the trailer (D76).
     let other = log(&mut world, 6, false);
     world.trailer.as_mut().unwrap().load.push(other.clone());
     let spot = trailer::roll_spot(&world).unwrap();
     assert!(logger::haul::put_blocker(&world, &spot).is_some(), "the log rolled off lies there");
+    let spots = trailer::roll_spots(&world);
+    assert_eq!(spots.len(), 1);
+    assert_eq!(spots[0].base, Cell::new(spot.base.col, spot.base.row - 1));
+    // With every row it would look at blocked, it is refused, the log kept.
+    for row in 1..=(1 + trailer::ROLL_SKIP) as u32 {
+        let filler = log(&mut world, 6, false);
+        world.trunks.push(filler.lying(Cell::new(spot.base.col, spot.base.row - row), Facing::Left));
+    }
+    assert!(trailer::roll_spots(&world).is_empty());
     assert!(bar(&world).contains("no room to roll off"), "{}", bar(&world));
     let events = common::no_calls(press(&mut world, B));
     assert_eq!(events, [Event::PutDownRefused { trunk: other.id }]);
     assert_eq!(the_trailer(&world).load, [other]);
+}
+
+#[test]
+fn b_rolls_all_four_logs_off_side_by_side() {
+    let mut world = world_at("winch");
+    held(&mut world, Input::NONE, 1);
+    world.trunks.clear();
+    let load: Vec<Piece> = (0..4).map(|k| log(&mut world, 16 + 2 * k, k == 0)).collect();
+    world.trailer.as_mut().unwrap().load = load.clone();
+    common::no_calls(press(&mut world, B));
+    assert!(!tractor::driving(&world));
+    // Above the trailer, facing down at it.
+    let rect = the_trailer(&world).rect();
+    world.player = logger::Player::standing_at((rect.center().x as i32, rect.y as i32 - 1));
+    world.player.facing = Facing::Down;
+    let first = trailer::roll_spot(&world).unwrap();
+    let spots = trailer::roll_spots(&world);
+    assert_eq!(spots.len(), 4);
+    assert!(common::draw_list(&world).commands().iter().filter(|c| c.tag.is_some_and(|tag| tag.kind == trailer::ROLL_TAG)).count() >= 4);
+    assert!(bar(&world).contains("X roll off"), "{}", bar(&world));
+    let events = common::no_calls(press(&mut world, B));
+    // All at once, the last loaded first, each a row further up, away from
+    // the trailer, all lying its way toward its back.
+    let rolled: Vec<Event> = load.iter().rev().map(|piece| Event::RolledOff { trunk: piece.id }).collect();
+    assert_eq!(events, rolled);
+    assert!(the_trailer(&world).load.is_empty());
+    for (row, piece) in load.iter().rev().enumerate() {
+        let lying = world.trunks.iter().find(|trunk| trunk.id == piece.id).unwrap();
+        assert_eq!(lying.toward, first.toward);
+        assert_eq!(lying.base, Cell::new(first.base.col, first.base.row - row as u32));
+    }
+    world.check_invariants().unwrap();
 }
 
 #[test]

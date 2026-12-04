@@ -12,12 +12,13 @@
 //! whole trunks too. Goods are not shipped.
 //!
 //! Every northbound train stops at the station if the car has logs on it when
-//! it comes, its last car beside the station's, waits `wait` seconds, and
-//! takes them, drawn on its last car (`Train::cargo`); whatever is on the car
-//! then goes. The logs go into stock as the train's tail passes the
-//! homestead's crossing, as many as the stock has room for, and the rest sells
-//! as scrap. A train the night takes away with sleep delivers its logs at the
-//! morning. The car's logs are kept in a save.
+//! it comes and the log deck at home has room for one, its last car beside
+//! the station's, waits `wait` seconds, and takes as many as the deck has room
+//! for, drawn on its last car (`Train::cargo`). It stops again at the log deck
+//! by the homestead's crossing (D74) and lays them there, for the logger to
+//! bring the rest of the way; what no longer fits sells as scrap. A train the
+//! night takes away with sleep lays its logs on the deck at the morning. The
+//! car's logs are kept in a save. Buying the station lays the deck.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -61,8 +62,11 @@ pub const SHADOW: Vec2 = vec2(4.0, 3.0);
 pub struct StationTuning {
     /// Logs the car takes, of any length.
     pub capacity: u32,
-    /// Seconds a northbound train waits at the station to take them.
+    /// Seconds a northbound train waits at the station to take them, and at
+    /// the log deck to lay them (D74).
     pub wait: f32,
+    /// Logs the log deck by the homestead's crossing holds (D74).
+    pub deck: u32,
 }
 
 /// The station, once bought: the logs on its car.
@@ -226,6 +230,7 @@ pub fn build(world: &mut World) {
     if world.station.is_none() {
         world.station = Some(Station::default());
     }
+    crate::log_deck::lay(world);
 }
 
 /// Puts the piece carried, or else the log on the sled of a cow being led,
@@ -274,42 +279,28 @@ pub fn stop_nose(world: &World) -> Option<i32> {
     Some((car.center().y - (len - rail::CAR_LEN / 2) as f32).round() as i32)
 }
 
-/// The car's logs go onto the train, its last car.
+/// The logs on the car the log deck has room for now, from the first loaded
+/// (D74).
+pub fn shippable(world: &World) -> usize {
+    world.station.as_ref().map_or(0, |station| crate::log_deck::room_for(world, &station.car))
+}
+
+/// The car's logs go onto the train, its last car: as many as the log deck
+/// has room for, the first loaded first, the rest left on the car.
 pub fn ship(world: &mut World, events: &mut Vec<Event>) {
+    let count = shippable(world);
     let (Some(station), Some(train)) = (world.station.as_mut(), world.rail.train.as_mut()) else { return };
-    let pieces = station.car.len() as u32;
-    train.cargo.append(&mut station.car);
+    let pieces = count as u32;
+    train.cargo.extend(station.car.drain(..count));
     events.push(Event::Shipped { pieces });
 }
 
-/// The train's logs come home: into stock, as many as it has room for, and
-/// the rest sold as scrap.
+/// The train's logs come home: laid on the log deck, as many as it has room
+/// for, and the rest sold as scrap.
 pub fn arrive(world: &mut World, events: &mut Vec<Event>) {
     let Some(train) = world.rail.train.as_mut() else { return };
     let cargo = std::mem::take(&mut train.cargo);
-    deliver(world, cargo, events);
-}
-
-/// Puts `cargo` into stock, as many as it has room for, and sells the rest
-/// as scrap.
-pub fn deliver(world: &mut World, cargo: Vec<Piece>, events: &mut Vec<Event>) {
-    if cargo.is_empty() {
-        return;
-    }
-    let pieces = cargo.len() as u32;
-    // Into stock as every way in goes, a short piece into the offcut rack
-    // first (D69); what fits nowhere sells as scrap.
-    let left = warehouse::take_in(world, cargo);
-    let scrapped = left.len() as u32;
-    let pay: u32 = left.iter().map(|piece| world.tuning.orders.scrap(piece.species, piece.half_meters)).sum();
-    world.money = world.money.saturating_add(pay);
-    events.push(Event::ShipmentIn {
-        pieces,
-        stock: world.stock.len() as u32,
-        scrapped,
-        pay,
-        money: world.money,
-    });
+    crate::log_deck::unload(world, cargo, events);
 }
 
 /// Steps until the next northbound train comes onto the line: 0 while one is

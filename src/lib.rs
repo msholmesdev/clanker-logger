@@ -48,6 +48,7 @@ pub mod event;
 pub mod felling;
 pub mod grinding;
 pub mod haul;
+pub mod log_deck;
 pub mod hud;
 pub mod menu;
 pub mod orders;
@@ -604,6 +605,7 @@ impl Game for World {
         rail::check(self)?;
         river::check(self)?;
         station::check(self)?;
+        log_deck::check(self)?;
         clock::check(self)?;
         animals::check(self)?;
         camera::check(self.camera, town::map(self))
