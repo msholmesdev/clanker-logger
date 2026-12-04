@@ -73,3 +73,61 @@ outline ramp k
 .xppppppppppx.
 kk..........kk
 kk..........kk
+
+# The truck's small trailer (D67): a wooden box on one axle, the bed's wood
+# and the truck's steel, its origin the middle of its footprint
+# (`truck_trailer::ACROSS`, `ALONG`). The loads past the bed's are drawn over
+# it, a drawbar line joins it to the truck, and its shadow is its own sprite
+# drawn darker.
+
+# From the side, facing right (the truck to its right), 16 by 9: the box, 4 m
+# long as the bed is, its frame, a tail light and the wheel. The game flips it
+# to face left.
+sprite truck_trailer_side
+origin 8 5
+shade topleft
+outline ramp k
+iiiiiiiiiiiiiiii
+ihhhhhhhhhhhhhhi
+ihhhhhhhhhhhhhhi
+iiiiiiiiiiiiiiii
+xppppppppppppppp
+......kkk.......
+.....kkpkk......
+.....kkkkk......
+......kkk.......
+
+# From the front, facing down (the truck below it), 14 by 10: the box from
+# above, its front board, and a wheel each side.
+sprite truck_trailer_front
+origin 7 5
+shade topleft
+outline ramp k
+.iiiiiiiiiiii.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.iiiiiiiiiiii.
+kijjjjjjjjjjik
+kiiiiiiiiiiiik
+kk.pppppppp.kk
+kk..........kk
+
+# From behind, facing up (the truck above it), 14 by 11: the box, its
+# tailgate and its lights, and the wheels.
+sprite truck_trailer_back
+origin 7 6
+shade topleft
+outline ramp k
+.iiiiiiiiiiii.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.ihhhhhhhhhhi.
+.iiiiiiiiiiii.
+.ijjjjjjjjjji.
+.iiiiiiiiiiii.
+.xppppppppppx.
+kk..........kk
+kk..........kk

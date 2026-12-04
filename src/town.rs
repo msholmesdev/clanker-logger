@@ -772,6 +772,8 @@ enum Thing {
     Folk(usize),
     /// The truck in town (D59).
     Truck,
+    /// Its small trailer, behind it on the street (D67).
+    TruckTrailer,
     Player,
 }
 
@@ -820,6 +822,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let mut things: Vec<(i32, Thing)> = Vec::new();
     if let Some(foot) = errand::foot(world) {
         things.push((foot, Thing::Truck));
+    }
+    if let Some(rect) = crate::truck_trailer::town_rect(world) {
+        things.push((rect.bottom() as i32, Thing::TruckTrailer));
     }
     for (index, store) in Store::TOWN.into_iter().enumerate() {
         things.push((base(map, store).y as i32, Thing::Shop(index)));
@@ -872,6 +877,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             Thing::Folk(index) => folk::draw(world, index, d),
             Thing::Pine(index) => trees::draw(&world.town.pines[index], map, d),
             Thing::Truck => errand::draw(world, d),
+            Thing::TruckTrailer => errand::draw_trailer(world, d),
             Thing::Player => {
                 haul::draw_load(world, true, d);
                 player::draw(&world.player, &world.tuning.player, d);

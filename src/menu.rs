@@ -650,7 +650,7 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
         }
         Store::Truck => {
             let loads = world.truck.as_ref().map_or(0, crate::truck::loads);
-            let bed = format!("Bed {loads}/{}", world.tuning.truck.capacity);
+            let bed = format!("Bed {loads}/{}", crate::truck::capacity(world));
             let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
             return vec![part(0, bed, color(Tab::Bed)), part(10, "Drive", color(Tab::Drive))];
         }

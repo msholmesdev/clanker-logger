@@ -11,7 +11,9 @@
 //! west road's end for the logger to bring home. The barn (D56) takes timber
 //! from stock as well as money, and is refused short of it or with its lot not
 //! clear; the garage sells the tractor once the barn stands, and the trailer
-//! once the tractor is owned (D58), kept in the barn.
+//! once the tractor is owned (D58), kept in the barn. The warehouse sells a
+//! second and a third bigger warehouse, each once the one before it is owned,
+//! and the garage the truck's small trailer once the truck is (D67, D68).
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +27,11 @@ pub enum Item {
     Cow,
     /// A bigger warehouse: `capacity_add` more pieces of stock.
     Capacity,
+    /// The second bigger warehouse (D68): `capacity_2_add` more, on sale once
+    /// the first is owned.
+    Capacity2,
+    /// The third (D68): `capacity_3_add` more, on sale once the second is owned.
+    Capacity3,
     /// A bundle of `saplings_bundle` pine saplings, to plant (D31).
     Saplings,
     /// The bow saw, which cuts at the mark faster than the axe (D34).
@@ -33,6 +40,9 @@ pub enum Item {
     Chainsaw,
     /// The small truck, which takes several pieces home (D39).
     Truck,
+    /// The truck's small trailer (D67), which holds `trailer_capacity` more
+    /// loads, towed behind it wherever it goes.
+    TruckTrailer,
     /// The broken bridge's repair (D6, D47), paid at its sign, not in a menu.
     Bridge,
     /// The stump grinder (D49), which grinds a stump away.
@@ -53,14 +63,17 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 13] = [
+    pub const ALL: [Item; 16] = [
         Item::Cow,
         Item::Capacity,
+        Item::Capacity2,
+        Item::Capacity3,
         Item::Saplings,
         Item::Workshop,
         Item::Barn,
         Item::BowSaw,
         Item::Truck,
+        Item::TruckTrailer,
         Item::Tractor,
         Item::Trailer,
         Item::Grapple,
@@ -74,10 +87,13 @@ impl Item {
         match self {
             Item::Cow => tuning.cow_price,
             Item::Capacity => tuning.capacity_price,
+            Item::Capacity2 => tuning.capacity_2_price,
+            Item::Capacity3 => tuning.capacity_3_price,
             Item::Saplings => tuning.saplings_price,
             Item::BowSaw => tuning.bow_saw_price,
             Item::Chainsaw => tuning.chainsaw_price,
             Item::Truck => tuning.truck_price,
+            Item::TruckTrailer => tuning.truck_trailer_price,
             Item::Bridge => tuning.bridge_price,
             Item::Grinder => tuning.grinder_price,
             Item::Workshop => tuning.workshop_price,
@@ -94,10 +110,13 @@ impl Item {
         match self {
             Item::Cow => "Cow and sled".to_string(),
             Item::Capacity => format!("Bigger warehouse +{}", tuning.capacity_add),
+            Item::Capacity2 => format!("Warehouse II +{}", tuning.capacity_2_add),
+            Item::Capacity3 => format!("Warehouse III +{}", tuning.capacity_3_add),
             Item::Saplings => format!("{} pine saplings", tuning.saplings_bundle),
             Item::BowSaw => "Bow saw".to_string(),
             Item::Chainsaw => "Chainsaw".to_string(),
             Item::Truck => "Small truck".to_string(),
+            Item::TruckTrailer => "Truck trailer".to_string(),
             Item::Bridge => "Bridge repair".to_string(),
             Item::Grinder => "Stump grinder".to_string(),
             Item::Workshop => "Workshop".to_string(),
@@ -115,6 +134,8 @@ impl Item {
         match self {
             Item::Cow => "Its sled drags logs too heavy to carry, even a whole trunk.".to_string(),
             Item::Capacity => format!("The stock holds {} more pieces.", tuning.shop.capacity_add),
+            Item::Capacity2 => format!("The stock holds {} more pieces.", tuning.shop.capacity_2_add),
+            Item::Capacity3 => format!("The stock holds {} more pieces.", tuning.shop.capacity_3_add),
             Item::Saplings => format!(
                 "Plant them on grass. Each grows into a pine in {} mornings.",
                 tuning.planting.grow_mornings
@@ -124,6 +145,10 @@ impl Item {
             Item::Truck => format!(
                 "Carries up to {} pieces. Unload them at the warehouse door.",
                 tuning.truck.capacity
+            ),
+            Item::TruckTrailer => format!(
+                "Hitched behind the truck: {} more loads, to town too.",
+                tuning.truck.trailer_capacity
             ),
             Item::Bridge => "Mends the broken bridge, so the road south crosses the river.".to_string(),
             Item::Grinder => "Grinds a stump away, leaving clean grass.".to_string(),
@@ -148,10 +173,14 @@ impl Item {
     /// Who sells it (D46); none for the bridge, paid for at its sign (D47).
     pub fn store(self) -> Option<Store> {
         match self {
-            Item::Capacity | Item::Saplings | Item::Workshop | Item::Barn => Some(Store::Warehouse),
+            Item::Capacity | Item::Capacity2 | Item::Capacity3 | Item::Saplings | Item::Workshop | Item::Barn => {
+                Some(Store::Warehouse)
+            }
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
-            Item::Truck | Item::Tractor | Item::Trailer | Item::Grapple | Item::Processor => Some(Store::Garage),
+            Item::Truck | Item::TruckTrailer | Item::Tractor | Item::Trailer | Item::Grapple | Item::Processor => {
+                Some(Store::Garage)
+            }
             Item::Bridge => None,
         }
     }
@@ -170,6 +199,11 @@ pub struct ShopTuning {
     /// The price of the bigger warehouse, and the pieces of stock it adds.
     pub capacity_price: u32,
     pub capacity_add: u32,
+    /// The second's and the third's (D68).
+    pub capacity_2_price: u32,
+    pub capacity_2_add: u32,
+    pub capacity_3_price: u32,
+    pub capacity_3_add: u32,
     /// The price of a bundle of saplings, and the saplings in it.
     pub saplings_price: u32,
     pub saplings_bundle: u32,
@@ -197,6 +231,9 @@ pub struct ShopTuning {
     /// tractor is owned (D60).
     pub grapple_price: u32,
     pub processor_price: u32,
+    /// The price of the truck's small trailer, on sale once the truck is owned
+    /// (D67).
+    pub truck_trailer_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -206,10 +243,15 @@ pub fn owned(world: &World, item: Item) -> bool {
 
 /// Whether `item` is on sale: the chainsaw once the bow saw is owned, the
 /// tractor once the barn stands (D56), the trailer, the grapple and the
-/// processor once the tractor is owned (D58, D60), the rest always.
+/// processor once the tractor is owned (D58, D60), each bigger warehouse once
+/// the one before it is owned and the truck's trailer once the truck is
+/// (D67, D68), the rest always.
 pub fn on_sale(world: &World, item: Item) -> bool {
     match item {
         Item::Chainsaw => owned(world, Item::BowSaw),
+        Item::Capacity2 => owned(world, Item::Capacity),
+        Item::Capacity3 => owned(world, Item::Capacity2),
+        Item::TruckTrailer => owned(world, Item::Truck),
         Item::Tractor => crate::barn::built(world),
         Item::Trailer | Item::Grapple | Item::Processor => owned(world, Item::Tractor),
         _ => true,
@@ -274,8 +316,8 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     true
 }
 
-/// Nothing is owned twice, only what is bought once is owned, and the
-/// chainsaw only with the bow saw.
+/// Nothing is owned twice, only what is bought once is owned, the chainsaw
+/// only with the bow saw, and each item only with what puts it on sale.
 pub fn check(world: &World) -> Result<(), String> {
     if owned(world, Item::Chainsaw) && !owned(world, Item::BowSaw) {
         return Err("the chainsaw is owned without the bow saw".to_string());
@@ -283,6 +325,15 @@ pub fn check(world: &World) -> Result<(), String> {
     for item in [Item::Trailer, Item::Grapple, Item::Processor] {
         if owned(world, item) && !owned(world, Item::Tractor) {
             return Err(format!("{item:?} is owned without the tractor"));
+        }
+    }
+    for (item, before) in [
+        (Item::Capacity2, Item::Capacity),
+        (Item::Capacity3, Item::Capacity2),
+        (Item::TruckTrailer, Item::Truck),
+    ] {
+        if owned(world, item) && !owned(world, before) {
+            return Err(format!("{item:?} is owned without {before:?}"));
         }
     }
     for (index, item) in world.bought.iter().enumerate() {

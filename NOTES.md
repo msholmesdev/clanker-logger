@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The garage sells a small trailer for the truck once you own it. It hitches on behind and holds 6 more loads, so the truck carries 12, to town too.
+- The warehouse shop sells two more bigger warehouses, one after the other: +12 and then +18, for up to 48 pieces in stock. The woodpile carries on round the west side of the warehouse.
+
 ## Interface
 
 ## Fixes

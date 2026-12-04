@@ -49,8 +49,12 @@ pub struct TruckTuning {
     /// diagonal, as the walk (D21): 120 is 2 a step, the even beat. Grass
     /// slowed it once; the designer took that out (D43).
     pub speed: f32,
-    /// Pieces the bed holds.
+    /// Loads the bed holds: pieces, or armfuls of goods.
     pub capacity: u32,
+    /// Loads the small trailer adds, once bought (D67).
+    pub trailer_capacity: u32,
+    /// Pixels of the truck's path between its middle and the small trailer's.
+    pub trailer_gap: u32,
     /// The longest piece the bed takes from the grapple, in half meters
     /// (D60): no whole trunk.
     pub bed_half_meters: u32,
@@ -204,14 +208,25 @@ pub fn held_by_lead(world: &World) -> bool {
 }
 
 /// Whether a fresh `a`, carrying a piece or goods out of the drop zone, would
-/// load them onto the bed, or be refused with the bed full.
+/// load them onto the bed, or be refused with the bed full: at the truck, or
+/// at its small trailer (D67).
 pub fn can_load(world: &World) -> bool {
-    haul::hands_full(world) && at_hand(world) && !warehouse::in_zone(world)
+    haul::hands_full(world)
+        && (at_hand(world) || crate::truck_trailer::at_hand(world))
+        && !warehouse::in_zone(world)
 }
 
-/// Whether the bed is full.
+/// The loads the truck holds: its bed's, and its small trailer's once bought
+/// (D67).
+pub fn capacity(world: &World) -> u32 {
+    let tuning = &world.tuning.truck;
+    let trailer = if shop::owned(world, Item::TruckTrailer) { tuning.trailer_capacity } else { 0 };
+    tuning.capacity + trailer
+}
+
+/// Whether the bed, and the small trailer with it, are full.
 pub fn full(world: &World) -> bool {
-    world.truck.as_ref().is_some_and(|truck| loads(truck) >= world.tuning.truck.capacity)
+    world.truck.as_ref().is_some_and(|truck| loads(truck) >= capacity(world))
 }
 
 /// Stands the truck in the yard, on the map's `truck` spawn, once it is owned.
@@ -527,7 +542,7 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
         .tag(TRUCK_SHADOW_TAG, 0);
 }
 
-/// The truck among the figures, and the pieces on its bed over it.
+/// The truck among the figures, and its bed's share of the loads over it.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(truck) = &world.truck else { return };
     if truck.errand.is_some() {
@@ -536,45 +551,89 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.sprite(sprite(truck.facing), truck.middle())
         .flip_x(truck.facing == Facing::Left)
         .tag(TRUCK_TAG, 0);
-    draw_load(truck, truck.middle(), d);
+    draw_bed(&on_bed(world, truck), truck.middle(), &TRUCK_BED, d);
 }
 
-/// The bed's floor, from the truck's middle: seen from the side, its left end
-/// and the row the lowest piece lies on; from the front or behind, the box the
-/// pieces' cut ends show in, which they fill from the bottom.
-const SIDE_BED: (f32, f32, f32) = (-14.0, -3.0, 16.0);
-const FRONT_BED: Rect = Rect::new(-5.0, -11.0, 10.0, 4.0);
-const BACK_BED: Rect = Rect::new(-5.0, -7.0, 10.0, 7.0);
-
-/// The goods on the bed seen from the side, after the pieces, each load a
-/// frame of `ware` standing on what is under it, from the cab back.
-const GOODS_FROM: f32 = -2.0;
-const GOODS_STEP: f32 = 4.0;
-
-/// The pieces on the bed: from the side, each lying along it, two pixels high,
-/// stacked from the floor; from the front or behind, their cut ends, three to
-/// a row. Then the goods, a load at a time along the bed.
-pub fn draw_load(truck: &Truck, middle: Vec2, d: &mut DrawList) {
-    draw_pieces(truck, middle, d);
-    let (_, floor, _) = SIDE_BED;
-    let top = middle.y + floor - 2.0 * truck.load.len() as f32 + 1.0;
-    let back = if truck.facing == Facing::Left { 1.0 } else { -1.0 };
-    for (k, load) in truck.goods.iter().enumerate() {
-        let along = if truck.facing.is_across() { back * (GOODS_FROM + GOODS_STEP * k as f32) } else { 0.0 };
-        let lift = if truck.facing.is_across() { 0.0 } else { 3.0 * k as f32 };
-        let one = Armful { good: load.good, count: 1 };
-        haul::draw_armful(one, vec2(middle.x + along, top - lift), TRUCK_LOAD_TAG, d);
+/// The loads on the truck's bed itself, as a truck to draw: its first
+/// `capacity`, the pieces before the goods. The rest ride on its small trailer
+/// (D67).
+pub fn on_bed(world: &World, truck: &Truck) -> Truck {
+    let bed = world.tuning.truck.capacity as usize;
+    let pieces = truck.load.len().min(bed);
+    let goods = truck.goods.len().min(bed - pieces);
+    Truck {
+        load: truck.load[..pieces].to_vec(),
+        goods: truck.goods[..goods].to_vec(),
+        ..truck.clone()
     }
 }
 
-fn draw_pieces(truck: &Truck, middle: Vec2, d: &mut DrawList) {
+/// The loads past the bed's, which ride on the small trailer (D67), as a
+/// truck to draw.
+pub fn on_trailer(world: &World, truck: &Truck) -> Truck {
+    let bed = on_bed(world, truck);
+    Truck {
+        load: truck.load[bed.load.len()..].to_vec(),
+        goods: truck.goods[bed.goods.len()..].to_vec(),
+        ..truck.clone()
+    }
+}
+
+/// Where a bed's loads lie, from its middle, and their tag: the truck's, or
+/// its small trailer's (D67).
+#[derive(Clone, Copy, Debug)]
+pub struct Bed {
+    /// Seen from the side, facing right: its left end, the row the lowest
+    /// piece lies on, and its length.
+    pub side: (f32, f32, f32),
+    /// From the front and from behind: the box the pieces' cut ends show in,
+    /// which they fill from the bottom.
+    pub front: Rect,
+    pub back: Rect,
+    /// The goods seen from the side, after the pieces, each load a frame of
+    /// `ware` standing on what is under it: the first's offset from the
+    /// middle toward the back, and the step to the next.
+    pub goods_from: f32,
+    pub goods_step: f32,
+    /// The tag of a load drawn, by a piece's id.
+    pub tag: &'static str,
+}
+
+/// The truck's bed: behind the cab, 16 px long.
+pub const TRUCK_BED: Bed = Bed {
+    side: (-14.0, -3.0, 16.0),
+    front: Rect::new(-5.0, -11.0, 10.0, 4.0),
+    back: Rect::new(-5.0, -7.0, 10.0, 7.0),
+    goods_from: -2.0,
+    goods_step: 4.0,
+    tag: TRUCK_LOAD_TAG,
+};
+
+/// The loads of `truck` on `bed`, its middle at `middle`: from the side, each
+/// piece lying along it, two pixels high, stacked from the floor; from the
+/// front or behind, their cut ends, three to a row. Then the goods, a load at
+/// a time along the bed.
+pub fn draw_bed(truck: &Truck, middle: Vec2, bed: &Bed, d: &mut DrawList) {
+    draw_pieces(truck, middle, bed, d);
+    let (_, floor, _) = bed.side;
+    let top = middle.y + floor - 2.0 * truck.load.len() as f32 + 1.0;
+    let back = if truck.facing == Facing::Left { 1.0 } else { -1.0 };
+    for (k, load) in truck.goods.iter().enumerate() {
+        let along = if truck.facing.is_across() { back * (bed.goods_from + bed.goods_step * k as f32) } else { 0.0 };
+        let lift = if truck.facing.is_across() { 0.0 } else { 3.0 * k as f32 };
+        let one = Armful { good: load.good, count: 1 };
+        haul::draw_armful(one, vec2(middle.x + along, top - lift), bed.tag, d);
+    }
+}
+
+fn draw_pieces(truck: &Truck, middle: Vec2, bed: &Bed, d: &mut DrawList) {
     if truck.facing.is_across() {
-        let (left, floor, long) = SIDE_BED;
+        let (left, floor, long) = bed.side;
         for (k, piece) in truck.load.iter().enumerate() {
             let len = ((piece.half_meters * PX_PER_M / 2) as f32).min(long);
             let x = if truck.facing == Facing::Right { middle.x + left + long - len } else { middle.x - left - long };
             let y = middle.y + floor - 2.0 * k as f32;
-            let tag = (TRUCK_LOAD_TAG, piece.id);
+            let tag = (bed.tag, piece.id);
             let [bark_light, bark_dark, cut_light, _] = piece.species.colors();
             d.rect(Rect::new(x, y - 1.0, len, 1.0), bark_light).tag(tag.0, tag.1);
             d.rect(Rect::new(x, y, len, 1.0), bark_dark).tag(tag.0, tag.1);
@@ -583,13 +642,13 @@ fn draw_pieces(truck: &Truck, middle: Vec2, d: &mut DrawList) {
         }
         return;
     }
-    let bed = if truck.facing == Facing::Down { FRONT_BED } else { BACK_BED };
+    let ends = if truck.facing == Facing::Down { bed.front } else { bed.back };
     for (k, piece) in truck.load.iter().enumerate() {
         let (col, row) = ((k % 3) as f32, (k / 3) as f32);
-        let at = middle + vec2(bed.x + 1.0 + 3.0 * col, bed.bottom() - 2.0 - 2.0 * row);
+        let at = middle + vec2(ends.x + 1.0 + 3.0 * col, ends.bottom() - 2.0 - 2.0 * row);
         let [.., cut_light, cut_dark] = piece.species.colors();
-        d.rect(Rect::new(at.x, at.y, 2.0, 2.0), cut_dark).tag(TRUCK_LOAD_TAG, piece.id);
-        d.rect(Rect::new(at.x, at.y, 1.0, 1.0), cut_light).tag(TRUCK_LOAD_TAG, piece.id);
+        d.rect(Rect::new(at.x, at.y, 2.0, 2.0), cut_dark).tag(bed.tag, piece.id);
+        d.rect(Rect::new(at.x, at.y, 1.0, 1.0), cut_light).tag(bed.tag, piece.id);
     }
 }
 
@@ -611,7 +670,7 @@ pub fn check(world: &World) -> Result<(), String> {
     if !fits(&world.map, rect) {
         return Err(format!("the truck at {:?} facing {:?} is off the map or on a solid cell", truck.at, truck.facing));
     }
-    let capacity = world.tuning.truck.capacity;
+    let capacity = capacity(world);
     if loads(truck) > capacity {
         return Err(format!("{} loads on the truck, over its {capacity}", loads(truck)));
     }

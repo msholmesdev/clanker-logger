@@ -221,13 +221,19 @@ impl Trailer {
 /// Whether a bunk's box, running either way, fits with its middle at `at`:
 /// every point of its trail is such a place.
 pub fn free(map: &Map, at: Point) -> bool {
-    truck::fits(map, truck::footprint_of(SIZE, at, Facing::Right))
-        && truck::fits(map, truck::footprint_of(SIZE, at, Facing::Down))
+    free_for(map, SIZE, at)
+}
+
+/// Whether a box of `size`, running either way, fits with its middle at `at`:
+/// a bunk's, or the truck's small trailer's (D67).
+pub fn free_for(map: &Map, size: Size, at: Point) -> bool {
+    truck::fits(map, truck::footprint_of(size, at, Facing::Right))
+        && truck::fits(map, truck::footprint_of(size, at, Facing::Down))
 }
 
 /// The way the trail runs at `index`, toward the point `STRIDE` on, or
 /// `fallback` where it has not moved.
-fn heading(trail: &[Point], index: usize, fallback: Facing) -> Facing {
+pub fn heading(trail: &[Point], index: usize, fallback: Facing) -> Facing {
     let here = trail[index];
     let ahead = trail[(index + STRIDE).min(trail.len() - 1)];
     let (dx, dy) = (ahead.0 - here.0, ahead.1 - here.1);
@@ -248,7 +254,15 @@ pub fn lengths(world: &World) -> (u32, u32) {
 
 /// A way from `from` to `to` over free points only, no longer than `JUMP`.
 fn way(map: &Map, from: Point, to: Point) -> Option<Vec<Point>> {
-    (0..3).map(|order| pixels(from, to, order)).find(|path| path.len() <= JUMP && path.iter().all(|&at| free(map, at)))
+    way_for(map, SIZE, from, to)
+}
+
+/// A way from `from` to `to` over points where a box of `size` is free, no
+/// longer than `JUMP`.
+pub fn way_for(map: &Map, size: Size, from: Point, to: Point) -> Option<Vec<Point>> {
+    (0..3)
+        .map(|order| pixels(from, to, order))
+        .find(|path| path.len() <= JUMP && path.iter().all(|&at| free_for(map, size, at)))
 }
 
 /// The pixels from `from` to `to`, `to` the last and `from` left out: both
@@ -577,7 +591,7 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
 }
 
 /// The middle of `rect`'s edge the way `facing` points from `middle`.
-fn edge(rect: Rect, facing: Facing, middle: Vec2) -> Vec2 {
+pub fn edge(rect: Rect, facing: Facing, middle: Vec2) -> Vec2 {
     match facing {
         Facing::Right => vec2(rect.right() - 1.0, middle.y),
         Facing::Left => vec2(rect.x, middle.y),

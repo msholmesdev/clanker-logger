@@ -130,8 +130,10 @@ pub fn press(world: &mut World, input: Input) -> Vec<logger::Event> {
 
 /// The tuning at `start` with the prices and rates the menu's tests count in:
 /// $10 a meter of pine on an order and $2 as scrap, a cow at $500, and a bigger
-/// warehouse, 12 pieces to 18, at $150, saplings at $25 for 5, the bow saw at
-/// $300, the chainsaw at $1,200 and the truck at $800.
+/// warehouse, 12 pieces to 18, at $150, the second, to 30, at $600, and the
+/// third, to 48, at $1,500 (D68), saplings at $25 for 5, the bow saw at $300,
+/// the chainsaw at $1,200, the truck at $800, a bed of 6, and its trailer at
+/// $800 with 6 more, 24 px behind it (D67).
 pub fn priced(start: &str) -> Tuning {
     let mut tuning = tuning_at(start);
     tuning.orders.pine_pay_per_m = 10;
@@ -139,6 +141,14 @@ pub fn priced(start: &str) -> Tuning {
     tuning.shop.cow_price = 500;
     tuning.shop.capacity_price = 150;
     tuning.shop.capacity_add = 6;
+    tuning.shop.capacity_2_price = 600;
+    tuning.shop.capacity_2_add = 12;
+    tuning.shop.capacity_3_price = 1500;
+    tuning.shop.capacity_3_add = 18;
+    tuning.shop.truck_trailer_price = 800;
+    tuning.truck.capacity = 6;
+    tuning.truck.trailer_capacity = 6;
+    tuning.truck.trailer_gap = 24;
     tuning.shop.saplings_price = 25;
     tuning.shop.saplings_bundle = 5;
     tuning.shop.bow_saw_price = 300;

@@ -190,7 +190,7 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(note("no room to get out"));
         }
         if !truck.empty() && !warehouse::in_zone(world) {
-            hints.push(note(&format!("load {}/{}", truck::loads(truck), world.tuning.truck.capacity)));
+            hints.push(note(&format!("load {}/{}", truck::loads(truck), truck::capacity(world))));
         }
         road(world, &mut hints);
         return hints;
@@ -232,7 +232,7 @@ fn keys(world: &World) -> Vec<Hint> {
         if warehouse::in_zone(world) {
             hints.push(deliver(world));
         } else if truck::can_load(world) {
-            let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
+            let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
             hints.push(if truck::full(world) {
                 note(&format!("truck full {load}/{capacity}"))
             } else {
@@ -359,7 +359,7 @@ fn grapple_hints(world: &World, hints: &mut Vec<Hint>) {
         Offer::Stock => deliver(world),
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
-            let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
+            let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
             if truck::full(world) {
                 note(&format!("truck full {load}/{capacity}"))
             } else {
@@ -408,7 +408,7 @@ fn holding(world: &World) -> Option<String> {
 /// The hint for `a` at the truck with full hands: the bed's loads, or that it
 /// is full.
 fn load_truck(world: &World) -> Hint {
-    let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
+    let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
     if truck::full(world) {
         note(&format!("truck full {load}/{capacity}"))
     } else {
