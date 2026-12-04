@@ -1,23 +1,23 @@
 //! The trailer (D58): sold at the garage once the tractor is owned and kept in
-//! the barn; swapped for the felling head with `a` on the barn's apron, never
-//! while loaded; towed on the tractor's path, `gap` behind, on open ground;
-//! its winch, `a` held at a log beside it, taking whole trunks and pieces up to
-//! three; unloaded into stock in the drop zone, or a log rolled off by hand
-//! with `b`; what it blocks; drawn with its logs and the tractor bare; and kept
-//! in a save.
+//! the barn; swapped onto the tractor's rear with Shift near the barn's apron
+//! (D64), the head kept on the front, never off while loaded; towed on the
+//! tractor's path, `gap` behind, on open ground; its winch, Shift held at a
+//! log beside it, taking whole trunks and pieces up to four; unloaded into
+//! stock in the drop zone with Shift, or a log rolled off by hand with `b`;
+//! what it blocks; drawn with its logs; and kept in a save.
 
 mod common;
 
-use common::{A, B, DOWN, LEFT, RIGHT, UP, draw_list, held, index_of, press};
+use common::{A, B, DOWN, LEFT, RIGHT, SHIFT, UP, draw_list, held, index_of, press};
 use engine::prelude::*;
 use logger::felling::Blocker;
 use logger::hud::{hints, line};
 use logger::trailer::{self, DRAWBAR_TAG, POLE_TAG, TRAILER_LOAD_TAG, TRAILER_SHADOW_TAG, TRAILER_TAG};
-use logger::{Attachment, Event, Facing, Item, Piece, Species, Store, Trailer, Tuning, World, barn, rail, save, shop, tractor, warehouse};
+use logger::{Attachment, End, Event, Facing, Item, Piece, Species, Store, Trailer, Tuning, World, barn, rail, save, shop, tractor, warehouse};
 
 /// The tuning at `start` with the prices these tests count in, the tractor's
 /// as `tests/tractor.rs` has them, and the trailer at $1,000, 20 px behind,
-/// 3 logs and a pull of 60 steps.
+/// 4 logs and a pull of 60 steps.
 fn tuning(start: &str) -> Tuning {
     let mut tuning = common::priced(start);
     tuning.shop.tractor_price = 3000;
@@ -26,7 +26,7 @@ fn tuning(start: &str) -> Tuning {
     tuning.tractor.grip_steps = 30;
     tuning.trailer.gap = 20;
     tuning.trailer.span = 28;
-    tuning.trailer.capacity = 3;
+    tuning.trailer.capacity = 4;
     tuning.trailer.winch_steps = 60;
     tuning
 }
@@ -77,12 +77,15 @@ fn the_garage_sells_the_trailer_once_the_tractor_is_owned_and_keeps_it_in_the_ba
     world.barn = Some(logger::Barn { built: true });
     assert_eq!(shop::for_sale(&world, Store::Garage), [Item::Truck, Item::Tractor]);
     world.bought.push(Item::Tractor);
-    assert_eq!(shop::for_sale(&world, Store::Garage), [Item::Truck, Item::Tractor, Item::Trailer, Item::Grapple, Item::Processor]);
+    assert_eq!(
+        shop::for_sale(&world, Store::Garage),
+        [Item::Truck, Item::Tractor, Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder]
+    );
     world.money = 1000;
     press(&mut world, A);
     press(&mut world, DOWN);
     press(&mut world, DOWN);
-    assert_eq!(logger::menu::about(&world), ["Its winch takes 3 logs, whole ones", "too. Swap it on at the barn."]);
+    assert_eq!(logger::menu::about(&world), ["Its winch takes 4 logs, whole ones", "too. Swap it on at the barn."]);
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::Trailer, price: 1000, money: 0 }]);
     assert!(shop::owned(&world, Item::Trailer));
@@ -91,38 +94,57 @@ fn the_garage_sells_the_trailer_once_the_tractor_is_owned_and_keeps_it_in_the_ba
 }
 
 #[test]
-fn on_the_barns_apron_a_swaps_the_head_for_the_trailer_and_back() {
+fn on_the_barns_apron_shift_swaps_the_trailer_onto_the_rear_and_off() {
     let mut world = world_at("trailer");
     assert!(tractor::at_barn(&world));
-    assert_eq!(bar(&world), "Z trailer on  X get out");
-    assert_eq!(common::no_calls(press(&mut world, A)), [Event::Attached { attachment: Attachment::Trailer }]);
+    assert_eq!(bar(&world), "Z head off  Shift trailer  X get out");
+    assert_eq!(
+        common::no_calls(press(&mut world, SHIFT)),
+        [Event::Attached { end: End::Rear, attachment: Some(Attachment::Trailer) }]
+    );
     let hitched = the_trailer(&world);
     let at = the_tractor_at(&world);
     // Straight behind it, the front bunk `gap` back and the rear `span` more,
-    // the head gone.
+    // the head still on the front.
     assert_eq!(hitched.at(), (at.0 - 20, at.1));
     assert_eq!(hitched.rear_at(28), (at.0 - 48, at.1));
-    assert_eq!(tractor::sprite(Facing::Right, Attachment::Trailer), "tractor_side_bare");
-    assert!(tractor::target(&world).is_none());
-    assert_eq!(bar(&world), "Z head on  X get out");
+    let on = world.tractor.as_ref().map(|tractor| (tractor.front, tractor.rear));
+    assert_eq!(on, Some((Some(Attachment::Head), Some(Attachment::Trailer))));
+    assert_eq!(bar(&world), "Z head off  Shift trailer off  X get out");
 
     // Loaded, it stays on.
     let piece = log(&mut world, 6, false);
     world.trailer.as_mut().unwrap().load.push(piece);
-    assert_eq!(bar(&world), "unload to swap  load 1/3  X get out");
-    assert_eq!(common::no_calls(press(&mut world, A)), [Event::SwapRefused { logs: 1 }]);
+    assert_eq!(bar(&world), "Z head off  unload to swap  X get out");
+    assert_eq!(common::no_calls(press(&mut world, SHIFT)), [Event::SwapRefused { end: End::Rear, logs: 1 }]);
     assert!(trailer::hitched(&world));
 
-    // Empty, the head goes back on and the trailer stays in the barn.
+    // Empty, it comes off and stays in the barn.
     world.trailer.as_mut().unwrap().load.clear();
-    assert_eq!(common::no_calls(press(&mut world, A)), [Event::Attached { attachment: Attachment::Head }]);
+    assert_eq!(common::no_calls(press(&mut world, SHIFT)), [Event::Attached { end: End::Rear, attachment: None }]);
     assert!(world.trailer.is_none());
 
-    // Off the apron, `a` swaps nothing.
+    // Off the apron's box, the keys swap nothing.
     held(&mut world, LEFT, 40);
     assert!(!tractor::at_barn(&world));
+    assert!(common::no_calls(press(&mut world, SHIFT)).is_empty());
     assert!(common::no_calls(press(&mut world, A)).is_empty());
     assert!(world.trailer.is_none());
+}
+
+#[test]
+fn the_apron_swaps_within_a_cell_of_it() {
+    let mut world = world_at("trailer");
+    let apron = barn::apron(&world);
+    // A cell off the apron's own cell either way is still at the barn; two
+    // cells off is not.
+    for (dx, near) in [(-8, true), (8, true), (-24, false)] {
+        let tractor = world.tractor.as_mut().unwrap();
+        tractor.at = (apron.0 + dx, apron.1);
+        logger::truck::seat_at(&mut world.player, tractor.at, tractor.facing);
+        world.check_invariants().unwrap();
+        assert_eq!(tractor::at_barn(&world), near, "{dx} px off the apron");
+    }
 }
 
 fn the_tractor_at(world: &World) -> (i32, i32) {
@@ -132,7 +154,7 @@ fn the_tractor_at(world: &World) -> (i32, i32) {
 #[test]
 fn the_trailer_follows_the_tractors_path_gap_behind_on_open_ground() {
     let mut world = world_at("trailer");
-    press(&mut world, A);
+    press(&mut world, SHIFT);
     // West along the road, up into the yard and east again: every step is
     // checked, the trailer's path open ground from it on.
     let each = |world: &mut World, input, steps| {
@@ -196,7 +218,7 @@ fn with_no_room_behind_the_bunks_stand_closer_and_spread_out_as_it_drives() {
     (tractor.at, tractor.facing) = (at, Facing::Right);
     logger::truck::seat_at(&mut world.player, at, Facing::Right);
     world.trailer = Some(behind);
-    tractor.attachment = Attachment::Trailer;
+    tractor.rear = Some(Attachment::Trailer);
     world.check_invariants().unwrap();
     held(&mut world, RIGHT, 60);
     let (start, at) = (at, the_tractor_at(&world));
@@ -206,24 +228,27 @@ fn with_no_room_behind_the_bunks_stand_closer_and_spread_out_as_it_drives() {
 }
 
 #[test]
-fn holding_a_winches_a_whole_trunk_on_in_a_second_and_letting_go_lets_go() {
+fn holding_shift_winches_a_whole_trunk_on_in_a_second_and_letting_go_lets_go() {
     let mut world = world_at("winch");
     let index = trailer::target(&world).expect("the trunk is in the winch's reach");
     let id = world.trunks[index].id;
     let whole = world.trunks[index].clone();
     assert!(whole.crown && whole.offset == 0, "a whole trunk, too heavy to lift");
-    assert_eq!(bar(&world), "hold Z winch 0/3  X get out");
+    assert_eq!(bar(&world), "hold Shift winch 0/4  X get out");
     let at = the_tractor_at(&world);
+    // `a` is the front's, the head's, and winches nothing.
+    assert!(common::no_calls(held(&mut world, A, 10)).is_empty());
+    held(&mut world, Input::NONE, 1);
 
     // Let go early, it lets go, and the trunk lies.
-    let events = common::no_calls(held(&mut world, A, 30));
+    let events = common::no_calls(held(&mut world, SHIFT, 30));
     assert_eq!(events, [Event::Winching { piece: id }]);
     held(&mut world, Input::NONE, 1);
     assert_eq!(the_trailer(&world).winch, None);
     assert!(world.trunks.iter().any(|trunk| trunk.id == id));
 
     // Held a second, it is on, the tractor never moving; arrows held too.
-    let both = Input { a: true, right: true, ..Input::NONE };
+    let both = Input { shift: true, right: true, ..Input::NONE };
     let events = common::no_calls(held(&mut world, both, 59));
     assert_eq!(events, [Event::Winching { piece: id }]);
     let events = common::no_calls(held(&mut world, both, 1));
@@ -231,35 +256,44 @@ fn holding_a_winches_a_whole_trunk_on_in_a_second_and_letting_go_lets_go() {
     assert_eq!(the_tractor_at(&world), at);
     assert!(!world.trunks.iter().any(|trunk| trunk.id == id));
     assert_eq!(the_trailer(&world).load, [Piece::of(&whole)]);
-    assert_eq!(bar(&world), "load 1/3  X get out");
+    assert_eq!(bar(&world), "load 1/4  X get out");
 }
 
 #[test]
-fn the_winch_takes_pieces_up_to_three_and_refuses_a_fourth() {
+fn the_winch_takes_pieces_up_to_four_and_refuses_a_fifth() {
     let mut world = world_at("winch");
     let index = trailer::target(&world).unwrap();
     let trunk = world.trunks[index].clone();
     let pieces: Vec<Piece> = (0..3).map(|_| log(&mut world, 6, false)).collect();
     world.trailer.as_mut().unwrap().load = pieces;
-    assert_eq!(bar(&world), "trailer full 3/3  X get out");
-    let events = common::no_calls(held(&mut world, A, 70));
-    assert_eq!(events, [Event::TrailerFull { piece: trunk.id }]);
-    assert!(world.trunks.contains(&trunk));
-    assert_eq!(the_trailer(&world).load.len(), 3);
+    assert_eq!(bar(&world), "hold Shift winch 3/4  X get out");
+    let events = common::no_calls(held(&mut world, SHIFT, 60));
+    assert_eq!(events, [Event::Winching { piece: trunk.id }, Event::Winched { piece: trunk.id, load: 4 }]);
+    held(&mut world, Input::NONE, 1);
+    // A fifth where the trunk lay.
+    let fifth = log(&mut world, 6, false);
+    let lying = fifth.lying(trunk.cells(&world.map)[0], Facing::Right);
+    world.trunks.push(lying.clone());
+    assert_eq!(trailer::target(&world), Some(world.trunks.len() - 1), "the fifth in the winch's reach");
+    assert_eq!(bar(&world), "trailer full 4/4  X get out");
+    let events = common::no_calls(held(&mut world, SHIFT, 70));
+    assert_eq!(events, [Event::TrailerFull { piece: lying.id }]);
+    assert!(world.trunks.contains(&lying));
+    assert_eq!(the_trailer(&world).load.len(), 4);
 }
 
 #[test]
-fn in_the_drop_zone_a_unloads_the_trailer_into_stock() {
+fn in_the_drop_zone_shift_unloads_the_trailer_into_stock() {
     let mut world = world_at("trailer");
-    press(&mut world, A);
+    press(&mut world, SHIFT);
     let zone = warehouse::drop_zone(&world.map, world.warehouse);
     let middle = zone.center();
     let load = vec![log(&mut world, 22, true), log(&mut world, 6, false), log(&mut world, 8, false)];
     stand(&mut world, (middle.x as i32, middle.y as i32), Facing::Right, load.clone());
     world.stock.clear();
     assert!(trailer::in_zone(&world));
-    assert_eq!(bar(&world), "Z unload 3  X get out");
-    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(bar(&world), "Shift unload 3  X get out");
+    let events = common::no_calls(press(&mut world, SHIFT));
     assert_eq!(events, [Event::Unloaded { pieces: 3, stock: 3 }]);
     assert_eq!(world.stock, load);
     assert!(the_trailer(&world).load.is_empty());
@@ -271,17 +305,17 @@ fn in_the_drop_zone_a_unloads_the_trailer_into_stock() {
         let piece = log(&mut world, 2, false);
         world.stock.push(piece);
     }
-    let events = common::no_calls(press(&mut world, A));
+    let events = common::no_calls(press(&mut world, SHIFT));
     assert_eq!(events, [Event::Unloaded { pieces: 1, stock: 12 }]);
     assert_eq!(the_trailer(&world).load, [load[1].clone()]);
-    let events = common::no_calls(press(&mut world, A));
+    let events = common::no_calls(press(&mut world, SHIFT));
     assert_eq!(events, [Event::StockFull { piece: load[1].id }]);
 }
 
 #[test]
 fn on_foot_b_rolls_the_last_log_off_beside_the_trailer() {
     let mut world = world_at("winch");
-    held(&mut world, A, 60);
+    held(&mut world, SHIFT, 60);
     assert_eq!(the_trailer(&world).load.len(), 1);
     let piece = the_trailer(&world).load[0].clone();
     held(&mut world, Input::NONE, 1);
@@ -320,7 +354,7 @@ fn on_foot_b_rolls_the_last_log_off_beside_the_trailer() {
 #[test]
 fn the_trailer_blocks_a_fall_a_put_down_and_a_sapling_and_the_train_waits_for_it() {
     let mut world = world_at("trailer");
-    press(&mut world, A);
+    press(&mut world, SHIFT);
     let rect = the_trailer(&world).rect();
     let cells: Vec<Cell> = world.map.cells_in(rect).into_iter().map(|(cell, _)| cell).collect();
     assert_eq!(trailer::in_the_way(&world, &cells), Some(cells[0]));
@@ -366,9 +400,9 @@ fn the_trailer_blocks_a_fall_a_put_down_and_a_sapling_and_the_train_waits_for_it
 }
 
 #[test]
-fn the_trailer_its_logs_and_the_bare_tractor_are_drawn_in_order() {
+fn the_trailer_its_logs_and_the_tractor_are_drawn_in_order() {
     let mut world = world_at("winch");
-    held(&mut world, A, 60);
+    held(&mut world, SHIFT, 60);
     let id = the_trailer(&world).load[0].id;
     let list = draw_list(&world);
     let (shadow, body, load) = (
@@ -395,16 +429,19 @@ fn the_trailer_its_logs_and_the_bare_tractor_are_drawn_in_order() {
     let trailer = the_trailer(&world);
     let (butt, _) = trailer::load_line(trailer, 28, &short);
     assert_eq!(butt.x - 4.0, (front.x + back.x) / 2.0);
-    let bare = list.commands().iter().any(|command| {
-        command.tag.is_some_and(|tag| tag.kind == tractor::TRACTOR_TAG) && format!("{command:?}").contains("tractor_side_bare")
+    // The tractor's body, and the head on its front only: the trailer is
+    // the rear's.
+    assert!(index_of(&list, tractor::TRACTOR_TAG, 0) < index_of(&list, tractor::ATTACHMENT_TAG, 0));
+    let rear = list.commands().iter().any(|command| {
+        command.tag.is_some_and(|tag| tag.kind == tractor::ATTACHMENT_TAG && tag.id == 1)
     });
-    assert!(bare, "the tractor drawn without its head");
+    assert!(!rear, "nothing drawn on the rear but the trailer");
 }
 
 #[test]
 fn a_save_keeps_the_trailer_on_and_its_logs() {
     let mut world = world_at("winch");
-    held(&mut world, A, 60);
+    held(&mut world, SHIFT, 60);
     let load = the_trailer(&world).load.clone();
     let kept = save::kept(&world);
     assert_eq!(kept.trailer, Some(load.clone()));
@@ -460,7 +497,7 @@ fn drive_to(world: &mut World, to: (i32, i32), near: i32) {
 fn the_plans_check_trailer_bought_swapped_on_a_trunk_winched_home_and_unloaded() {
     // The trailer bought, kept in the barn, swapped on at the apron.
     let mut world = world_at("winch");
-    tractor::put_on(&mut world, Attachment::Head);
+    tractor::fit(&mut world, End::Rear, None);
     world.bought.retain(|&item| item != Item::Trailer);
     let (trunk_index, beside) = (world.trunks.len() - 1, the_tractor_at(&world));
     let trunk = world.trunks[trunk_index].clone();
@@ -469,7 +506,10 @@ fn the_plans_check_trailer_bought_swapped_on_a_trunk_winched_home_and_unloaded()
     let apron = barn::apron(&world);
     drive_to(&mut world, apron, 0);
     assert!(tractor::at_barn(&world));
-    assert_eq!(common::no_calls(press(&mut world, A)), [Event::Attached { attachment: Attachment::Trailer }]);
+    assert_eq!(
+        common::no_calls(press(&mut world, SHIFT)),
+        [Event::Attached { end: End::Rear, attachment: Some(Attachment::Trailer) }]
+    );
     // Out past the trunk and back east along it, the trailer straight behind
     // and beside it, the whole trunk winched on.
     drive_to(&mut world, (beside.0 - 50, beside.1), 2);
@@ -477,7 +517,7 @@ fn the_plans_check_trailer_bought_swapped_on_a_trunk_winched_home_and_unloaded()
     drive_to(&mut world, beside, 0);
     let target = trailer::target(&world).map(|index| world.trunks[index].id);
     assert_eq!(target, Some(trunk.id), "the trunk beside the trailer");
-    let events = common::no_calls(held(&mut world, A, 60));
+    let events = common::no_calls(held(&mut world, SHIFT, 60));
     assert!(events.contains(&Event::Winched { piece: trunk.id, load: 1 }), "{events:?}");
     held(&mut world, Input::NONE, 1);
     // Home to the drop zone, and into stock whole.
@@ -485,7 +525,7 @@ fn the_plans_check_trailer_bought_swapped_on_a_trunk_winched_home_and_unloaded()
     drive_to(&mut world, (zone.x as i32, zone.y as i32), 6);
     assert!(trailer::in_zone(&world));
     let before = world.stock.len() as u32;
-    let events = common::no_calls(press(&mut world, A));
+    let events = common::no_calls(press(&mut world, SHIFT));
     assert_eq!(events, [Event::Unloaded { pieces: 1, stock: before + 1 }]);
     assert!(world.stock.contains(&Piece::of(&trunk)));
     // A load finds the trailer on behind the tractor at the barn.

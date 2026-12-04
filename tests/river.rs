@@ -167,10 +167,10 @@ fn maple_is_heavier_longer_and_better_paid() {
     assert_eq!(haul.kg(Species::Maple, 5), 75);
     assert!(haul.kg(Species::Maple, 5) <= haul.limit_kg && haul.kg(Species::Maple, 6) > haul.limit_kg);
     assert!(haul.kg(Species::Maple, 2) <= haul.heavy_kg && haul.kg(Species::Maple, 3) > haul.heavy_kg);
-    // Twice pine's pay and scrap.
-    assert_eq!(Order::new(0, Species::Maple, 6, 2, pay).pay, 120);
+    // Four times pine's pay and scrap (D61).
+    assert_eq!(Order::new(0, Species::Maple, 6, 2, pay).pay, 240);
     assert_eq!(Order::new(0, Species::Pine, 6, 2, pay).pay, 60);
-    assert_eq!(pay.scrap(Species::Maple, 6), 12);
+    assert_eq!(pay.scrap(Species::Maple, 6), 24);
     // Trunks of 10 to 14 m, by a hash of the cell, every length among them.
     let world = world_at("clearing");
     let lengths: std::collections::BTreeSet<u32> =
@@ -233,22 +233,33 @@ fn the_board_asks_for_maple_once_a_piece_of_it_reaches_stock() {
     assert_eq!(world.stock.len() as u32, stock + 1);
     held(&mut world, Input::NONE, 1);
     assert_eq!(world.known, [Species::Pine, Species::Maple]);
-    // About one new order in three asks for maple from then on, though the
-    // piece is sold.
+    // From then on the board holds three maple orders under its three pine
+    // ones, each of its own length among its species, though the piece is
+    // sold, and every morning's new order is of the species it replaces (D61).
+    let board = |world: &World| -> Vec<Species> { world.orders.iter().map(|order| order.species).collect() };
+    let six = [Species::Pine, Species::Pine, Species::Pine, Species::Maple, Species::Maple, Species::Maple];
+    assert_eq!(board(&world), six);
     while let Some((kind, half, _)) = orders::kinds(&world.stock).first().copied() {
         orders::sell_scrap(&mut world, kind, half, &mut Vec::new());
     }
-    let mut asked = 0;
-    for _ in 0..90 {
+    for _ in 0..60 {
         orders::rotate(&mut world, &mut Vec::new());
-        asked += u32::from(world.orders.iter().any(|order| order.species == Species::Maple));
+        held(&mut world, Input::NONE, 1);
+        assert_eq!(board(&world), six);
+        for species in [Species::Pine, Species::Maple] {
+            let mut lengths: Vec<u32> = (world.orders.iter())
+                .filter(|order| order.species == species)
+                .map(|order| order.half_meters)
+                .collect();
+            lengths.sort_unstable();
+            lengths.dedup();
+            assert_eq!(lengths.len(), 3, "{:?}", world.orders);
+        }
     }
-    let maple_rows = species(&mut world, 90);
-    assert!((40..=140).contains(&maple_rows), "{maple_rows} maple rows in 270");
-    assert!(asked > 30, "{asked}");
-    // A save keeps what the board knows.
+    // A save keeps what the board knows, and the board with it.
     let loaded = World::load(1, common::tuning_at("clearing"), &Save::of(&save::kept(&world))).unwrap();
     assert_eq!(loaded.known, [Species::Pine, Species::Maple]);
+    assert_eq!(loaded.orders, world.orders);
 }
 
 /// The check that ends M12 (plan.md): from `cow_owned`, the cow is led from the

@@ -1,19 +1,19 @@
 //! The grapple (D60), one of the tractor's attachments, sold at the garage
-//! once the tractor is owned and kept in the barn. From the seat, a fresh `a`
-//! at a log lying in front of the tractor, `REACH` deep, takes it in the
-//! grapple's jaws, any log, whole trunks too, with no limit to its weight. The
-//! tractor drives with it held out front, raised, colliding with nothing as a
-//! piece carried by hand does. Another fresh `a` lets it go: into stock in the
-//! drop zone, as the logger delivers; onto the truck's bed with the truck in
-//! reach, a piece no longer than the bed (`bed_half_meters`), up to its
-//! capacity; or else down on the ground in front of the tractor, the way it
-//! faces, where a ghost shows it will lie, refused where a put-down would be.
-//! While it holds a log, the grapple is not swapped off.
+//! once the tractor is owned and kept in the barn, on either end (D64). From
+//! the seat, a fresh press of its end's key at a log lying beyond that end,
+//! `REACH` deep, takes it in the grapple's jaws, any log, whole trunks too,
+//! with no limit to its weight. The tractor drives with it held out, raised,
+//! colliding with nothing as a piece carried by hand does. Another fresh press
+//! lets it go: into stock in the drop zone, as the logger delivers; onto the
+//! truck's bed with the truck in reach, a piece no longer than the bed
+//! (`bed_half_meters`), up to its capacity; or else down on the ground beyond
+//! the end, the way it faces, where a ghost shows it will lie, refused where a
+//! put-down would be. While it holds a log, the grapple is not swapped off.
 
 use engine::prelude::*;
 
 use crate::felling::{BLOCKED_COLOR, CLEAR_COLOR};
-use crate::tractor::{self, Attachment, Tractor};
+use crate::tractor::{self, Attachment, Button, End, Tractor};
 use crate::wood::{Piece, Trunk};
 use crate::{Event, World, cow, haul, warehouse};
 
@@ -29,7 +29,7 @@ pub const REACH: i32 = 8;
 /// How far above the ground a log in the jaws is drawn.
 pub const LIFT: f32 = 6.0;
 
-/// What a fresh `a` would do with the grapple.
+/// What a fresh press of its key would do with the grapple.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Offer {
     /// Take the log at this index in `trunks` in the jaws.
@@ -38,7 +38,7 @@ pub enum Offer {
     Stock,
     /// Put the log held on the truck's bed, the truck in reach.
     Truck,
-    /// Set the log held down in front of the tractor.
+    /// Set the log held down beyond the grapple's end.
     SetDown,
 }
 
@@ -47,9 +47,14 @@ pub fn on(world: &World) -> bool {
     tractor::working(world, Attachment::Grapple)
 }
 
-/// The box in front of the tractor the grapple reaches.
-pub fn reach(tractor: &Tractor) -> Rect {
-    tractor::front(tractor, REACH)
+/// The box beyond the tractor's `end` the grapple reaches.
+pub fn reach(tractor: &Tractor, end: End) -> Rect {
+    tractor::edge(tractor, end, REACH)
+}
+
+/// The end the grapple is on, if it is.
+pub fn end(tractor: &Tractor) -> Option<End> {
+    tractor.end_of(Attachment::Grapple)
 }
 
 /// The log the grapple holds, if any.
@@ -58,13 +63,14 @@ pub fn held(world: &World) -> Option<&Piece> {
 }
 
 /// The index of the log lying in the grapple's reach, if any, its jaws empty:
-/// the one nearest the tractor's nose, ties to the first.
+/// the one nearest the tip of its end, ties to the first.
 pub fn target(world: &World) -> Option<usize> {
-    let tractor = tractor::driven(world).filter(|tractor| tractor.attachment == Attachment::Grapple)?;
+    let tractor = tractor::driven(world)?;
+    let end = end(tractor)?;
     if tractor.jaws.is_some() {
         return None;
     }
-    let (near, nose) = (reach(tractor), tractor::nose(tractor));
+    let (near, nose) = (reach(tractor, end), tractor::tip(tractor, end));
     let mut best: Option<(f32, usize)> = None;
     for (index, trunk) in world.trunks.iter().enumerate() {
         let rect = trunk.rect(&world.map);
@@ -83,10 +89,10 @@ pub fn target(world: &World) -> Option<usize> {
 /// Whether the truck stands in the grapple's reach.
 pub fn truck_at(world: &World) -> bool {
     let (Some(tractor), Some(truck)) = (&world.tractor, &world.truck) else { return false };
-    truck.rect().overlaps(reach(tractor))
+    end(tractor).is_some_and(|end| truck.rect().overlaps(reach(tractor, end)))
 }
 
-/// What a fresh `a` would do now, driving with the grapple on.
+/// What a fresh press of its key would do now, driving with the grapple on.
 pub fn offer(world: &World) -> Option<Offer> {
     if !on(world) {
         return None;
@@ -104,21 +110,22 @@ pub fn offer(world: &World) -> Option<Offer> {
 }
 
 /// Where the log held would lie, set down now: from the edge of the cell
-/// under the tractor's nose, the way it faces.
+/// under the tip of the grapple's end, the way that end faces.
 pub fn drop_spot(world: &World) -> Option<Trunk> {
     if offer(world) != Some(Offer::SetDown) {
         return None;
     }
     let tractor = world.tractor.as_ref()?;
-    let base = world.map.cell_at(tractor::nose(tractor))?;
-    Some(tractor.jaws.as_ref()?.lying(base, tractor.facing))
+    let end = end(tractor)?;
+    let base = world.map.cell_at(tractor::tip(tractor, end))?;
+    Some(tractor.jaws.as_ref()?.lying(base, tractor.toward(end)))
 }
 
 /// The grapple's part of a step in the tractor, after `b` and the barn's
-/// swap: a fresh `a` does what `offer` says. Returns whether the tractor
-/// stands still this step.
-pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
-    if !input.newly_pressed(&world.prev_input).a {
+/// swap, with the key of its end: a fresh press does what `offer` says.
+/// Returns whether the tractor stands still this step.
+pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
+    if !key.fresh {
         return false;
     }
     match offer(world) {
@@ -185,12 +192,12 @@ fn set_down(world: &mut World, events: &mut Vec<Event>) {
     }
 }
 
-/// The log in the jaws, raised `LIFT` off the ground, lying from the
-/// tractor's nose out ahead of it the way it faces: drawn with the tractor.
+/// The log in the jaws, raised `LIFT` off the ground, lying from the tip of
+/// the grapple's end out beyond it the way it faces: drawn with the tractor.
 pub fn draw_held(tractor: &Tractor, d: &mut DrawList) {
-    let Some(piece) = &tractor.jaws else { return };
-    let (dx, dy) = tractor.facing.delta();
-    let butt = tractor::nose(tractor) - vec2(0.0, LIFT);
+    let (Some(piece), Some(end)) = (&tractor.jaws, end(tractor)) else { return };
+    let (dx, dy) = tractor.toward(end).delta();
+    let butt = tractor::tip(tractor, end) - vec2(0.0, LIFT);
     cow::draw_log(butt, vec2(dx as f32, dy as f32), piece, (HELD_TAG, piece.id), d);
 }
 

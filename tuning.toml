@@ -42,15 +42,14 @@ lift_steps = 18         # steps `a` is held at a piece to lift it: 0.3 s; a shor
 capacity = 12           # pieces the stock holds (D24), before the shop's bigger warehouse
 
 [orders]
-slots = 3                               # orders on the board (D26)
+slots = 3                               # orders on the board for each species it knows (D26, D61)
 lengths = [2.0, 2.5, 3.0, 3.5, 4.0]     # the lengths an order may ask for, in meters, by half meters
 count_min = 2                           # the fewest and most pieces an order asks for
 count_max = 4
 pine_pay_per_m = 10                     # dollars an order pays for a meter of pine
 pine_scrap_per_m = 2                    # dollars a meter of pine sells for as scrap
-maple_pay_per_m = 20                    # and of maple (D47): twice pine's
-maple_scrap_per_m = 4
-maple_one_in = 3                        # once maple has reached stock, a new order is maple 1 time in 3
+maple_pay_per_m = 40                    # and of maple (D47, D61): four times pine's
+maple_scrap_per_m = 8
 
 [shop]
 cow_price = 500         # the cow and its sled (D27)
@@ -71,18 +70,20 @@ tractor_price = 3000    # the tractor (D56), at the garage once the barn stands
 trailer_price = 1000    # the trailer (D58), at the garage once the tractor is owned
 grapple_price = 1500    # the grapple (D60), at the garage once the tractor is owned
 processor_price = 2000  # the processor (D60), likewise
+tractor_grinder_price = 1500  # the tractor's stump grinder (D64), likewise
 
 [workshop]
 shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time
 # Each good's pay at the general store and its work, in strokes of the best
 # cutting tool (0.4 s with the axe, half that with the bow saw, a quarter with
-# the chainsaw). Its pieces are in src/workshop.rs.
-birdhouse = { pay = 15, strokes = 5 }   # pine 0.5 m
-stool = { pay = 30, strokes = 6 }       # pine 1 m and 0.5 m
-posts = { pay = 40, strokes = 5 }       # 2 pine 1.5 m
-bench = { pay = 60, strokes = 8 }       # 2 pine 2 m
-chair = { pay = 70, strokes = 8 }       # 2 maple 1 m
-table = { pay = 150, strokes = 12 }     # 2 maple 2 m and 1 maple 1 m
+# the chainsaw). Its pieces are in src/workshop.rs. A good pays about two and a
+# half times what its wood would as an order, a birdhouse's offcut more (D62).
+birdhouse = { pay = 25, strokes = 5 }   # pine 0.5 m
+stool = { pay = 45, strokes = 6 }       # pine 1 m and 0.5 m
+posts = { pay = 75, strokes = 5 }       # 2 pine 1.5 m
+bench = { pay = 100, strokes = 8 }      # 2 pine 2 m
+chair = { pay = 200, strokes = 8 }      # 2 maple 1 m
+table = { pay = 500, strokes = 12 }     # 2 maple 2 m and 1 maple 1 m
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)
@@ -97,13 +98,14 @@ bed_half_meters = 12    # the longest piece the bed takes from the grapple (D60)
 [tractor]
 speed = 60              # px/s on any ground (D56): the walk's pace, 1 a step
 grip_steps = 30         # steps `a` is held at a tree for the felling head to fell it: 0.5 s
-saw_steps = 15          # steps `a` is held at the mark for the processor to cut there (D60): 0.25 s
+saw_steps = 15          # steps the key is held at the mark for the processor to cut there (D60): 0.25 s
+grind_steps = 30        # steps the key is held at a stump for the grinder to grind it away (D64): 0.5 s
 
 [trailer]
 gap = 20                # px of the tractor's path between its middle and the front bunk's (D58)
 span = 28               # px of the path between the front bunk and the rear: the reach pole
-capacity = 3            # logs it holds, whole trunks or pieces
-winch_steps = 60        # steps `a` is held at a log for the winch to pull it on: 1 s
+capacity = 4            # logs it holds, whole trunks or pieces (D64)
+winch_steps = 60        # steps Shift is held at a log for the winch to pull it on: 1 s
 
 [rail]
 first = 30.0            # seconds from the start until the first train enters the map (D28)

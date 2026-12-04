@@ -88,12 +88,15 @@ pub enum Event {
     TractorStarted,
     /// The tractor's felling head gripped tree `tree`, `a` held at it (D56).
     Gripped { tree: u32 },
-    /// At the barn, the tractor swapped what it carries for `attachment`
-    /// (D58, D60).
-    Attached { attachment: crate::tractor::Attachment },
-    /// The attachment on was not swapped off, holding `logs`: the trailer's
-    /// load or the grapple's log (D58, D60).
-    SwapRefused { logs: u32 },
+    /// At the barn, the tractor swapped what it carries on `end` for
+    /// `attachment`, or for none (D58, D60, D64).
+    Attached {
+        end: crate::tractor::End,
+        attachment: Option<crate::tractor::Attachment>,
+    },
+    /// The attachment on `end` was not swapped off, holding `logs`: the
+    /// trailer's load or the grapple's log (D58, D60, D64).
+    SwapRefused { end: crate::tractor::End, logs: u32 },
     /// The grapple took log `piece` in its jaws (D60).
     Grappled { piece: u32 },
     /// The grapple's log `piece`, `half_meters` long, is longer than the

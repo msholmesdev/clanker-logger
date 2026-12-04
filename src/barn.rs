@@ -32,6 +32,9 @@ pub const SIZE: (u32, u32) = (6, 4);
 /// in cells from the warehouse's spawn.
 pub const APRON: (u32, u32) = (16, 5);
 
+/// Cells round the apron's that still count as on it, for a swap (D64).
+pub const APRON_ROOM: u32 = 1;
+
 /// How far down and right of the barn its shadow, its own sprite drawn
 /// darker, falls (D20), as the warehouse's.
 pub const SHADOW: Vec2 = vec2(4.0, 3.0);
@@ -93,6 +96,16 @@ pub fn apron(world: &World) -> (i32, i32) {
     let cell = Cell::new(world.warehouse.col + APRON.0, world.warehouse.row + APRON.1);
     let center = world.map.cell_rect(cell).center();
     (center.x as i32, center.y as i32)
+}
+
+/// The box round the apron where the tractor, its footprint in it, swaps
+/// what it carries (D64): the apron's cell and `APRON_ROOM` cells round it,
+/// so it need not stand on the cell itself.
+pub fn apron_box(world: &World) -> Rect {
+    let (x, y) = apron(world);
+    let (w, h) = world.map.cell_size();
+    let (half_w, half_h) = ((w * (2 * APRON_ROOM + 1)) as f32 / 2.0, (h * (2 * APRON_ROOM + 1)) as f32 / 2.0);
+    Rect::new(x as f32 - half_w, y as f32 - half_h, 2.0 * half_w, 2.0 * half_h)
 }
 
 /// Whether the barn has been bought, built or not.

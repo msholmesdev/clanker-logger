@@ -154,6 +154,67 @@ fn the_board_follows_its_slots() {
 }
 
 #[test]
+fn each_species_known_keeps_its_own_orders_and_a_filled_one_is_replaced_in_kind() {
+    let mut world = at_warehouse();
+    let pine: Vec<Order> = world.orders.clone();
+    // Maple reaching stock adds three maple orders under the pine ones (D61).
+    world.stock.push(Piece {
+        id: world.ids.next_id(),
+        species: Species::Maple,
+        tree: 0,
+        half_meters: 6,
+        crown: false,
+    });
+    common::held(&mut world, Input::NONE, 1);
+    let species: Vec<Species> = world.orders.iter().map(|order| order.species).collect();
+    assert_eq!(species, [Species::Pine, Species::Pine, Species::Pine, Species::Maple, Species::Maple, Species::Maple]);
+    assert_eq!(world.orders[..3], pine[..], "the pine orders stay as they were");
+    // A maple order filled gives way to another maple one in its row.
+    let row = 4;
+    let order = world.orders[row].clone();
+    for _ in 0..order.count {
+        world.stock.push(Piece {
+            id: world.ids.next_id(),
+            species: Species::Maple,
+            tree: 0,
+            half_meters: order.half_meters,
+            crown: false,
+        });
+    }
+    let money = world.money;
+    assert!(fill(&mut world, row, &mut Vec::new()));
+    assert_eq!(world.money, money + order.pay);
+    assert_eq!(world.orders[row].species, Species::Maple);
+    assert_ne!(world.orders[row].id, order.id);
+    assert_eq!(world.orders.len(), 6);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn a_board_of_mixed_species_comes_back_to_its_slots_of_each() {
+    // A board as an old save kept it: maple orders among pine ones, too many
+    // of maple and too few of pine.
+    let mut world = at_warehouse();
+    world.known.push(Species::Maple);
+    let tuning = world.tuning.orders.clone();
+    let ids = [world.ids.next_id(), world.ids.next_id(), world.ids.next_id(), world.ids.next_id()];
+    world.orders = vec![
+        Order::new(ids[0], Species::Maple, 4, 2, &tuning),
+        Order::new(ids[1], Species::Pine, 6, 3, &tuning),
+        Order::new(ids[2], Species::Maple, 6, 2, &tuning),
+        Order::new(ids[3], Species::Maple, 8, 2, &tuning),
+    ];
+    world.orders.push(Order::new(world.ids.next_id(), Species::Maple, 5, 2, &tuning));
+    top_up(&mut world);
+    let species: Vec<Species> = world.orders.iter().map(|order| order.species).collect();
+    assert_eq!(species, [Species::Pine, Species::Pine, Species::Pine, Species::Maple, Species::Maple, Species::Maple]);
+    assert_eq!(world.orders[0].id, ids[1], "the pine order kept, first");
+    let maple: Vec<u32> = world.orders[3..].iter().map(|order| order.id).collect();
+    assert_eq!(maple, ids[..1].iter().chain(&ids[2..]).copied().collect::<Vec<_>>(), "the first three maple kept");
+    world.check_invariants().unwrap();
+}
+
+#[test]
 fn scrap_sells_one_piece_of_a_kind_at_the_scrap_rate() {
     let mut world = at_warehouse();
     assert_eq!(kinds(&world.stock), [(Species::Pine, 4, 1), (Species::Pine, 6, 3)]);

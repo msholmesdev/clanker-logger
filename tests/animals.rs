@@ -1,4 +1,5 @@
-//! The forest's animals (D36): they are there at the start, keep to the grass,
+//! The forest's animals (D36): they are there at the start, keep to the grass
+//! and cross the dirt and gravel between (D61),
 //! bolt from the logger and from a blow of a tool, a bird flying off and coming
 //! down further on, never stop the logger, lie down or leave for the night and
 //! come back by day, and draw from no `Rng` but their own.
@@ -9,7 +10,7 @@ use common::{A, RIGHT, draw_list, held, index_of, tuning_at, world_at};
 use engine::prelude::*;
 use logger::animals::{
     ANIMAL_SHADOW_TAG, ANIMAL_TAG, Animal, Doing, FLYING_TAG, Kind, Voice, add, body_rect,
-    clear_way, frame, ground_near, on_ground, room,
+    arrival, clear_way, feet_rect, frame, ground_near, on_ground, room,
 };
 use logger::camera::view;
 use logger::clock::{self, Part};
@@ -93,6 +94,48 @@ fn the_animals_leave_the_orders_and_the_ids_of_everything_else_alone() {
     assert_eq!(with.rng, without.rng);
     assert_eq!(with.ids, without.ids);
     assert_eq!(with.trunks, without.trunks);
+}
+
+/// A deer's walk straight across a road (D61): from grass `far` pixels one
+/// side of a cell of `road` in the homestead to grass as far the other side,
+/// across or up and down, with room all the way.
+fn across(world: &World, road: &str, far: f32) -> Option<(Vec2, Vec2)> {
+    let map = &world.map;
+    (0..70).flat_map(|row| (0..100).map(move |col| Cell { col, row })).find_map(|cell| {
+        if map.kind(cell) != Some(road) {
+            return None;
+        }
+        let middle = map.cell_rect(cell).center();
+        [vec2(far, 0.0), vec2(0.0, far)].into_iter().find_map(|way| {
+            let (from, to) = (middle - way, middle + way);
+            let grass = |at| arrival(map, Kind::Deer, at);
+            (grass(from) && grass(to) && clear_way(map, Kind::Deer, from, to)).then_some((from, to))
+        })
+    })
+}
+
+#[test]
+fn animals_cross_dirt_and_gravel_to_the_next_grass_and_arrive_on_grass() {
+    for road in ["dirt", "gravel"] {
+        let mut world = alone("clearing");
+        let (from, to) = across(&world, road, 28.0).unwrap_or_else(|| panic!("a way across {road}"));
+        let deer = add(&mut world, Kind::Deer, from);
+        world.wildlife.animals.last_mut().unwrap().doing = Doing::Walk { to };
+        for _ in 0..600 {
+            held(&mut world, Input::NONE, 1);
+            let at = animal(&world, deer).at;
+            assert!(room(&world.map, Kind::Deer, at), "the deer has room on {road} at {at:?}");
+            if !matches!(animal(&world, deer).doing, Doing::Walk { .. }) {
+                break;
+            }
+        }
+        assert_eq!(animal(&world, deer).at, to, "the deer crossed the {road} to the grass");
+    }
+    let world = world_at("clearing");
+    for animal in &world.wildlife.animals {
+        let cells = world.map.cells_in(feet_rect(animal.at));
+        assert!(cells.iter().all(|(_, kind)| *kind == "grass"), "{animal:?} arrived on grass");
+    }
 }
 
 #[test]

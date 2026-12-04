@@ -187,7 +187,8 @@ fn the_tractor_is_boarded_and_driven_at_the_walks_pace() {
     let events = common::no_calls(press(&mut world, A));
     assert_eq!(events, [Event::TractorStarted]);
     assert!(tractor::driving(&world));
-    assert_eq!(bar(&world), "X get out");
+    // On the apron, `a` would take the head off the front (D64).
+    assert_eq!(bar(&world), "Z head off  X get out");
     // West along the road a second: 60 px, a pixel a step.
     held(&mut world, LEFT, 60);
     assert_eq!(the_tractor(&world).at, (tractor.at.0 - 60, tractor.at.1));

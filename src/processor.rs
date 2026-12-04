@@ -1,17 +1,18 @@
 //! The processor (D56, D60), one of the tractor's attachments, sold at the
-//! garage once the tractor is owned and kept in the barn. It cuts to length:
-//! from the seat, a fresh `a` at a log lying in front of the tractor, `REACH`
-//! deep, opens cut mode on its line (`bucking::Cut`), the mark at the half
-//! meter nearest the tractor's nose. The tractor holds still; the arrows along
-//! the log slide the mark as on foot (`bucking::slide_mark`); `a` held at the
-//! mark saws through in `saw_steps`, a quarter second, and letting go sooner
-//! starts again; `b` closes it. The choice of where to cut stays the
+//! garage once the tractor is owned and kept in the barn, on either end (D64).
+//! It cuts to length: from the seat, a fresh press of its end's key at a log
+//! lying beyond that end, `REACH` deep, opens cut mode on its line
+//! (`bucking::Cut`), the mark at the half meter nearest the end's tip. The
+//! tractor holds still; the arrows along the log slide the mark as on foot
+//! (`bucking::slide_mark`); the key held at the mark saws through in
+//! `saw_steps`, a quarter second, and letting go sooner starts again; `b`
+//! closes it. The choice of where to cut stays the
 //! logger's, and only the waiting goes. It does not fell.
 
 use engine::prelude::*;
 
 use crate::bucking::{self, Cut};
-use crate::tractor::{self, Attachment};
+use crate::tractor::{self, Attachment, Button};
 use crate::{Event, World};
 
 /// How far in front of the footprint a log is in the processor's reach, in
@@ -25,13 +26,14 @@ pub fn on(world: &World) -> bool {
 
 /// The log in the processor's reach that can be cut, with cut mode shut, and
 /// the mark cut mode would open at on it: the place a cut may go nearest the
-/// tractor's nose. Of two, the one whose mark is nearer, ties to the first.
+/// tip of its end. Of two, the one whose mark is nearer, ties to the first.
 pub fn at_hand(world: &World) -> Option<(usize, u32)> {
     if !on(world) || world.cut.is_some() {
         return None;
     }
     let tractor = world.tractor.as_ref()?;
-    let (near, nose) = (tractor::front(tractor, REACH), tractor::nose(tractor));
+    let end = tractor.end_of(Attachment::Processor)?;
+    let (near, nose) = (tractor::edge(tractor, end, REACH), tractor::tip(tractor, end));
     let mut best: Option<(f32, usize, u32)> = None;
     for (index, trunk) in world.trunks.iter().enumerate() {
         if !trunk.rect(&world.map).overlaps(near) {
@@ -48,10 +50,10 @@ pub fn at_hand(world: &World) -> Option<(usize, u32)> {
 }
 
 /// The processor's part of a step in the tractor, after `b` and the barn's
-/// swap: a fresh `a` at a log opens cut mode on it. Returns whether it did,
-/// the tractor standing still.
-pub fn press(world: &mut World, input: &Input) -> bool {
-    if !input.newly_pressed(&world.prev_input).a {
+/// swap, with the key of its end: a fresh press at a log opens cut mode on
+/// it. Returns whether it did, the tractor standing still.
+pub fn press(world: &mut World, key: Button) -> bool {
+    if !key.fresh {
         return false;
     }
     let Some((index, mark)) = at_hand(world) else { return false };
@@ -69,8 +71,9 @@ pub fn press(world: &mut World, input: &Input) -> bool {
 }
 
 /// One step of cut mode from the seat: a fresh `b` closes it; the arrows slide
-/// the mark; `a` held at a place a cut may go saws, and on the `saw_steps`th
-/// step cuts there. Returns true: the tractor stands still.
+/// the mark; the key of the processor's end held at a place a cut may go
+/// saws, and on the `saw_steps`th step cuts there. Returns true: the tractor
+/// stands still.
 pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let Some(mut cut) = world.cut else { return false };
     let saw = world.tractor.as_ref().map_or(0, |tractor| tractor.saw);
@@ -83,7 +86,9 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     let mut saw = if bucking::slide_mark(&world.trunks, &tuning, &mut cut, input) { 0 } else { saw };
     world.cut = Some(cut);
     let at = bucking::piece_at(&world.trunks, cut.line, cut.mark);
-    let (Some(index), true) = (at, input.a) else {
+    let end = world.tractor.as_ref().and_then(|tractor| tractor.end_of(Attachment::Processor));
+    let held = end.is_some_and(|end| end.button(input, &world.prev_input).held);
+    let (Some(index), true) = (at, held) else {
         set_saw(world, 0);
         return true;
     };

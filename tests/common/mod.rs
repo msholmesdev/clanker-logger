@@ -94,6 +94,10 @@ pub const B: Input = Input {
     b: true,
     ..Input::NONE
 };
+pub const SHIFT: Input = Input {
+    shift: true,
+    ..Input::NONE
+};
 
 /// `world` after `steps` steps holding `input`, every step checked, with the
 /// events of those steps.

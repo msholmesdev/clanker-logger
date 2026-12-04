@@ -9,8 +9,8 @@
 //! much of each is handed over (D55, D59), and where ids go on. The bridge's
 //! repair is among what was bought, and a load lays its deck again; so is the
 //! barn (D56), which a load raises built, the tractor on its apron with the
-//! attachment it carried (D60), the trailer behind it if it was on, with its
-//! logs (D58), or the grapple's log in its jaws.
+//! attachments it carried on each end (D60, D64), the trailer behind it if it
+//! was on, with its logs (D58), and the grapple's log in its jaws.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::planting::SAPLING_KIND;
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
 use crate::quests::Quests;
-use crate::{Attachment, Event, Good, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
+use crate::{Attachment, End, Event, Good, Item, Look, Order, Piece, Sapling, Species, Stump, Tree, Trunk, Tuning, World, cow, truck};
 
 /// What a save means. A change to what a field means bumps it, and `load`
 /// converts from the old.
@@ -74,9 +74,12 @@ pub struct Kept {
     pub truck: Vec<Piece>,
     /// The logs on the trailer, if it is hitched to the tractor (D58).
     pub trailer: Option<Vec<Piece>>,
-    /// What the tractor carries, but the trailer, which `trailer` keeps
-    /// (D60).
+    /// What the tractor carries on its front, the head if nothing or the
+    /// trailer (D60): all a save made before the two ends (D64) has, read
+    /// only when `ends` is not there.
     pub attachment: Attachment,
+    /// What the tractor carries on each end (D64).
+    pub ends: Option<Ends>,
     /// The log in the grapple's jaws (D60).
     pub jaws: Option<Piece>,
     /// The goods on the truck's bed (D59).
@@ -112,6 +115,7 @@ impl Default for Kept {
             truck: Vec::new(),
             trailer: None,
             attachment: Attachment::Head,
+            ends: None,
             jaws: None,
             truck_goods: Vec::new(),
             known: Vec::new(),
@@ -120,6 +124,13 @@ impl Default for Kept {
             next_id: 0,
         }
     }
+}
+
+/// What the tractor carries on each end (D64).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ends {
+    pub front: Option<Attachment>,
+    pub rear: Option<Attachment>,
 }
 
 /// A standing tree that was not on the map: planted and grown.
@@ -170,7 +181,14 @@ pub fn kept(world: &World) -> Kept {
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
-        attachment: crate::tractor::attachment(world).filter(|&on| on != Attachment::Trailer).unwrap_or_default(),
+        attachment: (world.tractor.as_ref())
+            .and_then(|tractor| tractor.front)
+            .filter(|&on| on != Attachment::Trailer)
+            .unwrap_or_default(),
+        ends: world.tractor.as_ref().map(|tractor| Ends {
+            front: tractor.front,
+            rear: tractor.rear,
+        }),
         jaws: world.tractor.as_ref().and_then(|tractor| tractor.jaws.clone()),
         truck_goods: world.truck.as_ref().map(|truck| truck.goods.clone()).unwrap_or_default(),
         known: world.known.clone(),
@@ -263,15 +281,24 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     }
     world.tractor = None;
     crate::tractor::arrive(&mut world);
-    if let Some(load) = kept.trailer {
+    if let Some(ends) = kept.ends {
+        for (end, on) in [(End::Front, ends.front), (End::Rear, ends.rear)] {
+            if on.is_none_or(|on| crate::tractor::owned(&world, on)) {
+                crate::tractor::fit(&mut world, end, on);
+            }
+        }
+        if let (Some(load), Some(trailer)) = (kept.trailer, world.trailer.as_mut()) {
+            trailer.load = load;
+        }
+    } else if let Some(load) = kept.trailer {
         crate::trailer::hitch(&mut world, load);
     } else if crate::tractor::owned(&world, kept.attachment) {
         crate::tractor::put_on(&mut world, kept.attachment);
-        if let Some(tractor) = world.tractor.as_mut()
-            && kept.attachment == Attachment::Grapple
-        {
-            tractor.jaws = kept.jaws;
-        }
+    }
+    if let Some(tractor) = world.tractor.as_mut()
+        && tractor.has(Attachment::Grapple)
+    {
+        tractor.jaws = kept.jaws;
     }
     while world.ids.count() < kept.next_id {
         world.ids.next_id();

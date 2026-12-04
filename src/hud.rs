@@ -107,6 +107,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::BedFull => note("truck full"),
             Offer::Seated => note("get out to unload"),
             Offer::Deliver => key("Z", "unload here"),
+            Offer::UnloadAt(stop) => note(&format!("unload at {}", stop.name())),
             Offer::Drive => key("Z", "drive there"),
             Offer::Here => note("here"),
             Offer::Nothing if open.tab == Tab::Stock => note("nothing in stock"),
@@ -198,8 +199,10 @@ fn keys(world: &World) -> Vec<Hint> {
     if crate::tractor::driving(world) {
         let mut hints = Vec::new();
         attachment_hints(world, &mut hints);
-        if let Some(ghost) = felling::ghost(world) {
-            hints.push(if ghost.blocked.is_some() { note("blocked: fell another way") } else { key("hold Z", "fell") });
+        // Two ends' hints and the way out may not all fit: the first that do.
+        let way_out = if crate::tractor::exit_spot(world).is_some() { key("X", "get out") } else { note("no room to get out") };
+        while !hints.is_empty() && line(&[hints.clone(), vec![way_out.clone()]].concat()).len() > COLUMNS {
+            hints.pop();
         }
         if crate::tractor::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
@@ -325,57 +328,72 @@ fn keys(world: &World) -> Vec<Hint> {
     hints
 }
 
-/// In the tractor, the keys of what it carries (D58, D60): at the barn, the
-/// swap to the next attachment owned, or what to let go of first; then the
-/// trailer's, the grapple's or the processor's.
+/// In the tractor, the keys of what it carries on each end (D58, D60, D64),
+/// `a`'s for the front's and Shift's for the rear's: near the barn's apron,
+/// the swap to the next attachment owned, or what to let go of first; else
+/// the head's, the trailer's, the grapple's, the processor's or the grinder's.
 fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
-    use crate::tractor::{self, Attachment};
-    if tractor::at_barn(world)
-        && let Some(next) = tractor::next(world)
-    {
-        hints.push(if tractor::holding(world) == 0 {
-            key("Z", &format!("{} on", next.name()))
-        } else if world.trailer.is_some() {
-            note("unload to swap")
-        } else {
-            note("let go to swap")
-        });
-    }
-    match tractor::attachment(world) {
-        Some(Attachment::Trailer) => trailer_hints(world, hints),
-        Some(Attachment::Grapple) => grapple_hints(world, hints),
-        Some(Attachment::Processor) if crate::processor::at_hand(world).is_some() => hints.push(key("Z", "process")),
-        _ => {}
+    use crate::tractor::{self, Attachment, End};
+    let Some(tractor) = tractor::driven(world) else { return };
+    let barn = tractor::at_barn(world);
+    for end in End::BOTH {
+        let on = tractor.on(end);
+        if barn && let Some(next) = tractor::next(world, end) {
+            hints.push(if tractor::holding(world, end) > 0 {
+                note(if on == Some(Attachment::Trailer) { "unload to swap" } else { "let go to swap" })
+            } else {
+                match (next, on) {
+                    (Some(next), _) => key(end.key(), next.name()),
+                    (None, Some(on)) => key(end.key(), &format!("{} off", on.name())),
+                    (None, None) => continue,
+                }
+            });
+            continue;
+        }
+        match on {
+            Some(Attachment::Head) => {
+                if let Some(ghost) = felling::ghost(world) {
+                    hints.push(if ghost.blocked.is_some() { note("blocked: fell another way") } else { key(end.hold(), "fell") });
+                }
+            }
+            Some(Attachment::Trailer) => trailer_hints(world, end, hints),
+            Some(Attachment::Grapple) => grapple_hints(world, end, hints),
+            Some(Attachment::Processor) if crate::processor::at_hand(world).is_some() => {
+                hints.push(key(end.key(), "process"));
+            }
+            Some(Attachment::Grinder) if tractor::grind_target(world).is_some() => hints.push(key(end.hold(), "grind")),
+            _ => {}
+        }
     }
 }
 
-/// The grapple's key (D60): what a fresh `a` does with it.
-fn grapple_hints(world: &World, hints: &mut Vec<Hint>) {
+/// The grapple's key (D60): what a fresh press of `end`'s does with it.
+fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) {
     use crate::grapple::{self, Offer};
     let Some(offer) = grapple::offer(world) else { return };
     let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
     hints.push(match offer {
-        Offer::Grip(_) => key("Z", "grip"),
-        Offer::Stock => deliver(world),
+        Offer::Grip(_) => key(end.key(), "grip"),
+        Offer::Stock => deliver_with(world, end.key()),
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
             if truck::full(world) {
                 note(&format!("truck full {load}/{capacity}"))
             } else {
-                key("Z", &format!("load truck {load}/{capacity}"))
+                key(end.key(), &format!("load truck {load}/{capacity}"))
             }
         }
         Offer::SetDown if grapple::drop_spot(world).is_some_and(|spot| haul::put_blocker(world, &spot).is_none()) => {
-            key("Z", "set down")
+            key(end.key(), "set down")
         }
         Offer::SetDown => note("no room to set down"),
     });
 }
 
-/// The trailer's keys (D58): unloading in the drop zone, the winch at a log,
-/// and the load.
-fn trailer_hints(world: &World, hints: &mut Vec<Hint>) {
+/// The trailer's keys (D58), on `end`: unloading in the drop zone, the winch
+/// at a log, and the load.
+fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) {
     let trailer = world.trailer.as_ref();
     let count = trailer.map_or(0, |trailer| trailer.load.len());
     let capacity = world.tuning.trailer.capacity;
@@ -383,12 +401,12 @@ fn trailer_hints(world: &World, hints: &mut Vec<Hint>) {
         return;
     }
     if count > 0 && crate::trailer::in_zone(world) {
-        hints.push(unload(world, count));
+        hints.push(unload_with(world, count, end.key()));
     } else if crate::trailer::target(world).is_some() {
         hints.push(if crate::trailer::full(world) {
             note(&format!("trailer full {count}/{capacity}"))
         } else {
-            key("hold Z", &format!("winch {count}/{capacity}"))
+            key(end.hold(), &format!("winch {count}/{capacity}"))
         });
     } else if count > 0 {
         hints.push(note(&format!("load {count}/{capacity}")));
@@ -431,23 +449,33 @@ fn road(world: &World, hints: &mut Vec<Hint>) {
 /// The hint for `a` in the drop zone with wood to deliver: the stock's count,
 /// or that it is full.
 fn deliver(world: &World) -> Hint {
+    deliver_with(world, "Z")
+}
+
+/// `deliver`, with `key` for the press.
+fn deliver_with(world: &World, key_name: &'static str) -> Hint {
     let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
     if stock as u32 >= capacity {
         note(&format!("stock full {stock}/{capacity}"))
     } else {
-        key("Z", &format!("deliver {stock}/{capacity}"))
+        key(key_name, &format!("deliver {stock}/{capacity}"))
     }
 }
 
 /// The hint for `a` in the drop zone, driving with `count` pieces on the bed:
 /// what the stock takes of them, or that it is full.
 fn unload(world: &World, count: usize) -> Hint {
+    unload_with(world, count, "Z")
+}
+
+/// `unload`, with `key` for the press.
+fn unload_with(world: &World, count: usize, key_name: &'static str) -> Hint {
     let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
     let room = (capacity as usize).saturating_sub(stock);
     if room == 0 {
         note(&format!("stock full {stock}/{capacity}"))
     } else {
-        key("Z", &format!("unload {}", count.min(room)))
+        key(key_name, &format!("unload {}", count.min(room)))
     }
 }
 

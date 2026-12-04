@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 56] = [
+pub const STARTS: [&str; 57] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -63,6 +63,7 @@ pub const STARTS: [&str; 56] = [
     "winch",
     "grapple",
     "processor",
+    "tractor_grinder",
     "truck_door",
     "truck_west",
     "town_truck",
@@ -300,7 +301,8 @@ pub fn build(world: &mut World, name: &str) {
             tractor::board(world, &mut Vec::new());
         }
         // `barn` with the trailer bought too (D58), the logger in the tractor
-        // on the barn's apron with its head on: `a` swaps the trailer on.
+        // on the barn's apron with its head on the front: Shift swaps the
+        // trailer onto the rear (D64).
         "trailer" => {
             build(world, "barn");
             world.bought.push(Item::Trailer);
@@ -308,7 +310,7 @@ pub fn build(world: &mut World, name: &str) {
         }
         // `by_trunk`'s 11 m trunk lying east, the barn, the tractor and the
         // trailer, hitched and standing beside the trunk, the logger in the
-        // tractor: holding `a` winches the trunk on.
+        // tractor: holding Shift winches the trunk on (D64).
         "winch" => {
             build(world, "by_trunk");
             world.bought.extend([Item::Barn, Item::Tractor, Item::Trailer]);
@@ -335,6 +337,25 @@ pub fn build(world: &mut World, name: &str) {
         "processor" => {
             build(world, "by_trunk");
             at_log_with(world, Item::Processor, tractor::Attachment::Processor);
+        }
+        // `grinder`'s stump, the barn, the tractor and its stump grinder
+        // bought (D64), the grinder on the rear and the head on the front,
+        // the logger in the tractor backed up to the stump: holding Shift
+        // grinds it away.
+        "tractor_grinder" => {
+            build(world, "tree_felled");
+            world.trunks.clear();
+            world.bought.extend([Item::Barn, Item::Tractor, Item::TractorGrinder]);
+            barn::raise(world);
+            world.barn = Some(crate::Barn { built: true });
+            tractor::arrive(world);
+            let cell = world.stumps.last().expect("the stump just left").cell;
+            let (at, facing) = backed_to(world, cell).expect("room for the tractor backed up to the stump");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, facing);
+            }
+            tractor::fit(world, tractor::End::Rear, Some(tractor::Attachment::Grinder));
+            tractor::board(world, &mut Vec::new());
         }
         // In town at the general store's door (D53), the workshop owned and
         // the goods of `SELLING_PACK` in the pack, with no money.
@@ -865,7 +886,7 @@ pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> 
         }
         let mut seated = world.player.clone();
         truck::seat_at(&mut seated, at, toward);
-        let reach = tractor::reach(&probe);
+        let reach = tractor::reach(&probe, tractor::End::Front);
         let cell = felling::nearest_in(&world.map, reach, probe.middle(), toward, |kind| {
             kind == crate::trees::TRUNK_KIND
         });
@@ -893,6 +914,38 @@ fn at_log_with(world: &mut World, item: Item, attachment: tractor::Attachment) {
     }
     tractor::put_on(world, attachment);
     tractor::board(world, &mut Vec::new());
+}
+
+/// Where the tractor stands with its rear to the stump at `cell`, in the
+/// grinder's reach (D64): of the places where it fits off the track and off
+/// the stump, facing any way, the one whose rear tip is nearest the stump's
+/// middle.
+pub fn backed_to(world: &World, cell: Cell) -> Option<((i32, i32), Facing)> {
+    let rect = world.map.cell_rect(cell);
+    let middle = rect.center();
+    let track = rail::track(&world.map);
+    let mut best: Option<(i64, (i32, i32), Facing)> = None;
+    for facing in [Facing::Down, Facing::Up, Facing::Left, Facing::Right] {
+        for x in rect.x as i32 - 24..rect.right() as i32 + 24 {
+            for y in rect.y as i32 - 24..rect.bottom() as i32 + 24 {
+                let mut probe = crate::Tractor::standing_at((x, y));
+                probe.facing = facing;
+                let body = probe.rect();
+                if !truck::fits(&world.map, body)
+                    || body.overlaps(track)
+                    || body.overlaps(rect)
+                    || !tractor::edge(&probe, tractor::End::Rear, tractor::GRIND_REACH).overlaps(rect)
+                {
+                    continue;
+                }
+                let off = (tractor::tip(&probe, tractor::End::Rear) - middle).length() as i64;
+                if best.is_none_or(|(least, _, _)| off < least) {
+                    best = Some((off, (x, y), facing));
+                }
+            }
+        }
+    }
+    best.map(|(_, at, facing)| (at, facing))
 }
 
 /// Where the tractor stands facing the trunk or piece at `index` across it,

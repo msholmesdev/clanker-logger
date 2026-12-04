@@ -182,6 +182,9 @@ pub enum Offer {
     Seated,
     /// Unload the load picked to the one who asked for it (D59).
     Deliver,
+    /// The load picked is for someone who lives at this stop, too heavy to
+    /// carry to them: it is unloaded there.
+    UnloadAt(errand::Stop),
     /// Drive to the stop picked (D59).
     Drive,
     /// The truck is at the stop picked (D59).
@@ -271,6 +274,8 @@ pub fn offer(world: &World) -> Offer {
             Some(errand::BedOffer::Deliver(_)) => Offer::Deliver,
             Some(errand::BedOffer::Take) => Offer::TakeOut,
             Some(errand::BedOffer::TooHeavy(kg)) => Offer::TooHeavy(kg),
+            Some(errand::BedOffer::Fee(_, short)) => Offer::Poor(short),
+            Some(errand::BedOffer::Elsewhere(quest)) => Offer::UnloadAt(errand::home_stop(quest.giver())),
             Some(errand::BedOffer::Seated) => Offer::Seated,
             None => Offer::Nothing,
         },
@@ -544,8 +549,10 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
         Tab::Bed => (errand::loads(world).into_iter())
             .map(|load| {
                 let mut row = vec![part(2, errand::load_name(world, load), TEXT_COLOR)];
-                if let Some(quest) = errand::delivers(world, load) {
-                    row.push(part(20, format!("for {}", quest.giver().name()), KEY_COLOR));
+                // Whose it is, bright if it is unloaded to them here.
+                if let Some(quest) = errand::asked_for(world, load) {
+                    let color = if errand::delivers(world, load).is_some() { KEY_COLOR } else { DIM_COLOR };
+                    row.push(part(20, format!("for {}", quest.giver().name()), color));
                 }
                 row
             })

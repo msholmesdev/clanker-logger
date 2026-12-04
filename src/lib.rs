@@ -92,7 +92,7 @@ pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
 pub use barn::Barn;
 pub use tools::{Tool, ToolsTuning};
-pub use tractor::{Attachment, Tractor, TractorTuning};
+pub use tractor::{Attachment, End, Tractor, TractorTuning};
 pub use trailer::{Trailer, TrailerTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
@@ -586,6 +586,10 @@ impl Game for World {
     /// brings, since a load wakes at home on the saved morning and a save mid-day
     /// would give back the day's hours and lose what is in the logger's arms.
     const SAVE_ANYWHERE: bool = false;
+
+    /// Shift reaches the game (the engine's A94): it works the tractor's rear
+    /// attachment, as `a` its front's (D64).
+    const KEYS: bool = true;
 
     fn save(&self) -> Option<Save> {
         Some(Save::of(&save::kept(self)))

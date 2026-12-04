@@ -429,3 +429,59 @@ fn the_map_marks_the_truck_in_town() {
         .expect("the truck marked");
     assert!(mark.right() < overview::MAP_AT.x, "in the town's box: {mark:?}");
 }
+
+/// `start`'s truck with a 5 m post for Otto's clock on its bed, the clock
+/// taken, `money` to hand, and its Bed tab open on the post.
+fn post_on_bed(mut world: World, money: u32) -> World {
+    world.quests.done.push(Quest::Garden);
+    world.quests.taken = vec![Quest::Clock];
+    let post = piece(&mut world, Species::Pine, 10);
+    world.truck.as_mut().unwrap().load.insert(0, post);
+    world.money = money;
+    let feet = world.player.feet();
+    world.player = logger::Player::standing_at((feet.x as i32, feet.y as i32));
+    world.player.facing = Facing::Down;
+    press(&mut world, A);
+    assert_eq!(tab(&world), Some((Store::Truck, Tab::Bed)));
+    assert_eq!(world.menu.unwrap().row, 0);
+    world
+}
+
+#[test]
+fn a_log_too_heavy_to_lift_is_unloaded_off_the_bed_at_the_asker_s_home() {
+    let mut world = post_on_bed(World::new(1, priced("truck_parked")), 250);
+    let rows = logger::menu::lines(&world);
+    assert!(rows[2].contains("pine 5 m") && rows[2].contains("for Otto"), "{rows:?}");
+    assert_eq!(offer(&world), Offer::Deliver);
+    let events = no_calls(press(&mut world, A));
+    let pay = Quest::Clock.pay();
+    assert_eq!(events, [Event::QuestDone { quest: Quest::Clock, pay, money: 250 - 200 + pay }]);
+    assert!(world.truck.as_ref().unwrap().load.is_empty());
+    assert_eq!(world.carry, None);
+}
+
+#[test]
+fn short_of_the_clock_s_fee_otto_comes_to_the_door_to_say_so() {
+    let mut world = post_on_bed(World::new(1, priced("truck_parked")), 120);
+    let rows = logger::menu::lines(&world);
+    assert!(rows[2].contains("for Otto"), "{rows:?}");
+    assert_eq!(offer(&world), Offer::Poor(80));
+    assert!(bar(&world).contains("short $80"), "{}", bar(&world));
+    let events = no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Reminded { who: logger::folk::Who::Otto, quest: Quest::Clock }]);
+    assert_eq!(world.menu, None);
+    assert_eq!(world.town.talk.map(|talk| talk.say), Some(logger::folk::Say::Waiting(Quest::Clock)));
+    assert_eq!(world.truck.as_ref().unwrap().load.len(), 1, "the post stays on the bed");
+}
+
+#[test]
+fn a_log_too_heavy_to_lift_parked_elsewhere_names_where_it_goes() {
+    let mut world = post_on_bed(parked_at("town_truck", Stop::Square), 250);
+    let rows = logger::menu::lines(&world);
+    assert!(rows[2].contains("for Otto"), "{rows:?}");
+    assert_eq!(offer(&world), Offer::UnloadAt(Stop::Home1));
+    assert!(bar(&world).contains("unload at Mabel & Otto's"), "{}", bar(&world));
+    let events = no_calls(press(&mut world, A));
+    assert!(matches!(events[..], [Event::TakeRefused { why: TakeRefusal::TooHeavy(100) }]), "{events:?}");
+    assert_eq!(world.truck.as_ref().unwrap().load.len(), 1);
+}

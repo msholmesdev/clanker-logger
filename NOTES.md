@@ -11,9 +11,22 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Maple pays four times what pine does, $40 a meter, so the trip over the river is worth it.
+- Once you have brought maple home, the board keeps three maple orders beside its three pine ones, so whichever wood you bring has orders waiting.
+- The river moves: low swells ride east with the current, rising and falling as they go, and the water splashes against the ford's stones, the bridge and the trestle. The pond stays still.
+- The tractor has a front and a rear: put any attachment on either end at the barn, Z for the front and Shift for the rear, so the grapple can ride ahead with the trailer behind. Z works the front's attachment and Shift the rear's; the trailer's winch and unloading are on Shift now.
+- The garage sells a stump grinder for the tractor, $1,500: back up or drive to a stump and hold its key, and the stump is gone in half a second.
+- The log trailer takes 4 logs.
+- The workshop's goods sell for much more: a bench is $100, fence posts $75, a chair $200 and a table $500, and the townsfolk's asks for goods pay more to match.
+
 ## Interface
 
+- Swapping attachments at the barn works anywhere near its apron, not just on it.
+
 ## Fixes
+
+- Deer, rabbits and foxes no longer get stuck on a patch of grass between roads: they cross the dirt and gravel to the grass beyond.
+- A log too heavy to lift on the truck's bed, like Otto's 5 m clock post, no longer just says it is too heavy: at Mabel & Otto's without the $200 for the clock face, Otto comes to the door to ask for it, and parked anywhere else the truck's menu says whose it is and where to unload it.
 
 # v0.7 · 2026-12-03
 

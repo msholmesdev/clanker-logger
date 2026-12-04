@@ -354,21 +354,37 @@ pub fn load_name(world: &World, load: Load) -> String {
     }
 }
 
-/// The ask a load would go to, unloaded at the truck's stop: of someone who
-/// lives there, taken, wanting it, and taking it now.
-pub fn delivers(world: &World, load: Load) -> Option<Quest> {
-    let stop = parked_at(world)?;
+/// What an ask would want of a load to take it.
+fn want_of(world: &World, load: Load) -> Option<quests::Want> {
     let truck = world.truck.as_ref()?;
-    let want = match load {
+    Some(match load {
         Load::Piece(index) => {
             let piece = truck.load.get(index)?;
             quests::Want::Logs(piece.species, piece.half_meters)
         }
         Load::Goods(index) => quests::Want::Goods(truck.goods.get(index)?.good),
-    };
+    })
+}
+
+/// The ask taken that wants a load, wherever the truck is: the one it is for.
+pub fn asked_for(world: &World, load: Load) -> Option<Quest> {
+    let want = want_of(world, load)?;
+    (world.quests.taken.iter().copied()).find(|&quest| quest.wants().0 == want && quests::still(world, quest) > 0)
+}
+
+/// The ask a load would go to, unloaded at the truck's stop: of someone who
+/// lives there, taken, wanting it, and taking it now.
+pub fn delivers(world: &World, load: Load) -> Option<Quest> {
+    let stop = parked_at(world)?;
+    let want = want_of(world, load)?;
     (world.quests.taken.iter().copied()).find(|&quest| {
         stop.lives(quest.giver()) && quest.wants().0 == want && quests::takes(world, quest, quests::on_bed(world, quest))
     })
+}
+
+/// The stop where `who` lives.
+pub fn home_stop(who: Who) -> Stop {
+    (Stop::ALL.into_iter()).find(|stop| stop.lives(who)).unwrap_or(Stop::Square)
 }
 
 /// What `a` does on a row of the Bed tab.
@@ -376,6 +392,12 @@ pub fn delivers(world: &World, load: Load) -> Option<Quest> {
 pub enum BedOffer {
     /// Unload it, and what else of the ask is on the bed, to the one who asked.
     Deliver(Quest),
+    /// It is for this ask, whose giver lives here, but its fee is short this
+    /// many dollars: they come to the door to say so.
+    Fee(Quest, u32),
+    /// It is for this ask, too heavy to lift: it is unloaded at its giver's
+    /// home.
+    Elsewhere(Quest),
     /// Take it into the arms.
     Take,
     /// The piece is too heavy to lift, this many kilograms.
@@ -393,12 +415,18 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
     if let Some(quest) = delivers(world, load) {
         return Some(BedOffer::Deliver(quest));
     }
+    let asked = asked_for(world, load);
+    if let Some(quest) = asked
+        && parked_at(world).is_some_and(|stop| stop.lives(quest.giver()))
+    {
+        return Some(BedOffer::Fee(quest, quest.fee().saturating_sub(world.money)));
+    }
     if let Load::Piece(index) = load {
         let piece = &world.truck.as_ref()?.load[index];
         let tuning = &world.tuning.haul;
         let kg = tuning.kg(piece.species, piece.half_meters);
         if kg > tuning.limit_kg {
-            return Some(BedOffer::TooHeavy(kg));
+            return Some(asked.map_or(BedOffer::TooHeavy(kg), BedOffer::Elsewhere));
         }
     }
     Some(BedOffer::Take)
@@ -419,6 +447,24 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             true
         }
         BedOffer::Seated => false,
+        BedOffer::Fee(quest, _) => {
+            let who = quest.giver();
+            events.push(Event::Reminded { who, quest });
+            world.menu = None;
+            world.town.talk = Some(Talk { who, say: Say::Waiting(quest) });
+            true
+        }
+        BedOffer::Elsewhere(_) => {
+            let kg = match load {
+                Load::Piece(index) => world.truck.as_ref().map_or(0, |truck| {
+                    let piece = &truck.load[index];
+                    world.tuning.haul.kg(piece.species, piece.half_meters)
+                }),
+                Load::Goods(_) => 0,
+            };
+            events.push(Event::TakeRefused { why: crate::warehouse::TakeRefusal::TooHeavy(kg) });
+            false
+        }
         BedOffer::TooHeavy(kg) => {
             events.push(Event::TakeRefused { why: crate::warehouse::TakeRefusal::TooHeavy(kg) });
             false

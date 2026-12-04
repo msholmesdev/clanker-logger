@@ -408,7 +408,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let (first_text, second_text) = if forward { (near, far) } else { (far, near) };
     // From the tractor's seat (D60), on the side of the log away from it, so
     // the lengths never cover it.
-    let seat = crate::tractor::driven(world).map(|tractor| tractor.facing);
+    let seat = crate::tractor::driven(world).and_then(|tractor| {
+        let end = tractor.end_of(crate::tractor::Attachment::Processor)?;
+        Some(tractor.toward(end))
+    });
     if across {
         let text = format!("{first_text}|{second_text}");
         let w = 8.0 * text.len() as f32;

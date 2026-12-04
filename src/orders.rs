@@ -1,16 +1,17 @@
 //! The orders board, scrap and money (D16, D26). The board holds the tuning's
-//! `slots` orders, each for a count of pieces of one species and one length, at
-//! a pay. An order is filled all at once, from the menu, when the stock holds
-//! its whole count: the first such pieces leave the stock, the pay is added to
-//! the money, and a new order takes its row at once, drawn from the state's
-//! `Rng`, of a length no other order on the board asks for. The morning after
-//! sleep, the order that has waited longest is replaced the same way (D29).
+//! `slots` orders for each species it knows, each for a count of pieces of one
+//! length, at a pay: pine's rows first, then maple's. An order is filled all at
+//! once, from the menu, when the stock holds its whole count: the first such
+//! pieces leave the stock, the pay is added to the money, and a new order of
+//! the same species takes its row at once, drawn from the state's `Rng`, of a
+//! length no other order of that species asks for. The morning after sleep,
+//! the order that has waited longest is replaced the same way (D29).
 //!
 //! Any piece in stock sells as scrap, one at a time, at the scrap rate a meter.
 //!
-//! The board asks for pine until a maple piece first reaches stock (D47); from
-//! then on a new order is maple one time in `maple_one_in`, by the same `Rng`,
-//! which is drawn once more only then.
+//! The board knows pine from the start and maple once a maple piece first
+//! reaches stock (D47); from then on it holds `slots` maple orders beside the
+//! pine ones, so either wood always has its own (D61).
 
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +21,7 @@ use crate::{Event, Species, World};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OrdersTuning {
-    /// Orders on the board.
+    /// Orders on the board for each species it knows (D61).
     pub slots: u32,
     /// The lengths an order may ask for, in meters, each a whole number of half
     /// meters.
@@ -36,8 +37,6 @@ pub struct OrdersTuning {
     /// for as scrap (D47).
     pub maple_pay_per_m: u32,
     pub maple_scrap_per_m: u32,
-    /// Once maple is known, a new order asks for it one time in this many.
-    pub maple_one_in: u32,
 }
 
 impl OrdersTuning {
@@ -104,14 +103,15 @@ impl Order {
     }
 }
 
-/// A new order, drawn from the state's `Rng`: of a length no order on the board
-/// asks for, nor `not`, if the tuning lists such a length, and of any it lists
-/// otherwise. None if it lists no length.
-fn draw_order(world: &mut World, not: Option<u32>) -> Option<Order> {
+/// A new order for `species`, drawn from the state's `Rng`: of a length no
+/// order of it on the board asks for, nor `not`, if the tuning lists such a
+/// length, and of any it lists otherwise. None if it lists no length.
+fn draw_order(world: &mut World, species: Species, not: Option<u32>) -> Option<Order> {
     let tuning = world.tuning.orders.clone();
     let lengths = tuning.half_meters();
     let taken = |half: &u32| {
-        Some(*half) == not || world.orders.iter().any(|order| order.half_meters == *half)
+        Some(*half) == not
+            || (world.orders.iter()).any(|order| order.species == species && order.half_meters == *half)
     };
     let fresh: Vec<u32> = lengths.iter().copied().filter(|half| !taken(half)).collect();
     let from = if fresh.is_empty() { lengths } else { fresh };
@@ -122,8 +122,6 @@ fn draw_order(world: &mut World, not: Option<u32>) -> Option<Order> {
     let low = tuning.count_min.max(1);
     let high = tuning.count_max.max(low);
     let count = world.rng.range_i32(low as i32, high as i32 + 1) as u32;
-    let maple = world.known.contains(&Species::Maple) && world.rng.index(tuning.maple_one_in.max(1) as usize) == 0;
-    let species = if maple { Species::Maple } else { Species::Pine };
     Some(Order::new(world.ids.next_id(), species, half_meters, count, &tuning))
 }
 
@@ -136,15 +134,37 @@ pub fn learn(world: &mut World) {
     }
 }
 
+/// The species the board asks for: pine, and each other it knows, in
+/// `Species::ALL`'s order (D61).
+pub fn on_board(world: &World) -> Vec<Species> {
+    (Species::ALL.into_iter())
+        .filter(|species| *species == Species::Pine || world.known.contains(species))
+        .collect()
+}
+
 /// Learns the species in stock, then brings the board to the tuning's `slots`
-/// orders: new ones on the end, or the last ones off it.
+/// orders of each species it asks for, in their order: new ones after the
+/// last of their species, or the last ones of it off it (D61).
 pub fn top_up(world: &mut World) {
     learn(world);
     let slots = world.tuning.orders.slots as usize;
-    world.orders.truncate(slots);
-    while world.orders.len() < slots {
-        let Some(order) = draw_order(world, None) else { return };
-        world.orders.push(order);
+    let species = on_board(world);
+    let rank = |order: &Order| species.iter().position(|s| *s == order.species).unwrap_or(usize::MAX);
+    if !world.orders.is_sorted_by_key(rank) {
+        world.orders.sort_by_key(rank);
+    }
+    let mut seen = [0; Species::ALL.len()];
+    world.orders.retain(|order| {
+        let Some(at) = Species::ALL.iter().position(|s| *s == order.species) else { return false };
+        seen[at] += 1;
+        seen[at] <= slots && species.contains(&order.species)
+    });
+    for &kind in &species {
+        while world.orders.iter().filter(|order| order.species == kind).count() < slots {
+            let Some(order) = draw_order(world, kind, None) else { return };
+            let at = (world.orders.iter()).rposition(|other| rank(other) <= rank(&order)).map_or(0, |at| at + 1);
+            world.orders.insert(at, order);
+        }
     }
 }
 
@@ -176,7 +196,7 @@ pub fn fill(world: &mut World, index: usize, events: &mut Vec<Event>) -> bool {
         money: world.money,
     });
     world.orders.remove(index);
-    if let Some(next) = draw_order(world, Some(order.half_meters)) {
+    if let Some(next) = draw_order(world, order.species, Some(order.half_meters)) {
         world.orders.insert(index, next);
     }
     true
@@ -193,7 +213,7 @@ pub fn rotate(world: &mut World, events: &mut Vec<Event>) {
     };
     let order = world.orders.remove(index);
     events.push(Event::OrderRotated { order: order.id });
-    if let Some(next) = draw_order(world, Some(order.half_meters)) {
+    if let Some(next) = draw_order(world, order.species, Some(order.half_meters)) {
         world.orders.insert(index, next);
     }
 }
@@ -237,12 +257,15 @@ pub fn sell_scrap(world: &mut World, species: Species, half_meters: u32, events:
     true
 }
 
-/// The board holds no more orders than its slots, each for at least one piece
-/// of some length, and each with an id of its own.
+/// The board holds no more orders of a species than its slots, each for at
+/// least one piece of some length, and each with an id of its own.
 pub fn check(world: &World) -> Result<(), String> {
-    let slots = world.tuning.orders.slots;
-    if world.orders.len() as u32 > slots {
-        return Err(format!("{} orders on a board of {slots}", world.orders.len()));
+    let slots = world.tuning.orders.slots as usize;
+    for species in Species::ALL {
+        let count = world.orders.iter().filter(|order| order.species == species).count();
+        if count > slots {
+            return Err(format!("{count} {} orders on a board of {slots} each", species.name()));
+        }
     }
     for (index, order) in world.orders.iter().enumerate() {
         if order.count == 0 || order.half_meters == 0 {

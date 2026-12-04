@@ -49,11 +49,13 @@ pub enum Item {
     Grapple,
     /// The processor (D60), the tractor's, which cuts at the mark at once.
     Processor,
+    /// The tractor's stump grinder (D64), on either end.
+    TractorGrinder,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 13] = [
+    pub const ALL: [Item; 14] = [
         Item::Cow,
         Item::Capacity,
         Item::Saplings,
@@ -65,6 +67,7 @@ impl Item {
         Item::Trailer,
         Item::Grapple,
         Item::Processor,
+        Item::TractorGrinder,
         Item::Chainsaw,
         Item::Grinder,
     ];
@@ -86,6 +89,7 @@ impl Item {
             Item::Trailer => tuning.trailer_price,
             Item::Grapple => tuning.grapple_price,
             Item::Processor => tuning.processor_price,
+            Item::TractorGrinder => tuning.tractor_grinder_price,
         }
     }
 
@@ -106,6 +110,7 @@ impl Item {
             Item::Trailer => "Log trailer".to_string(),
             Item::Grapple => "Log grapple".to_string(),
             Item::Processor => "Processor head".to_string(),
+            Item::TractorGrinder => "Tractor grinder".to_string(),
         }
     }
 
@@ -142,6 +147,7 @@ impl Item {
             ),
             Item::Grapple => "Carries any log in its jaws, to stock, the truck or the ground.".to_string(),
             Item::Processor => "Cuts a log at the mark you slide, in a moment.".to_string(),
+            Item::TractorGrinder => "Grinds a stump away in a moment. Fit it front or rear.".to_string(),
         }
     }
 
@@ -151,7 +157,12 @@ impl Item {
             Item::Capacity | Item::Saplings | Item::Workshop | Item::Barn => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
-            Item::Truck | Item::Tractor | Item::Trailer | Item::Grapple | Item::Processor => Some(Store::Garage),
+            Item::Truck
+            | Item::Tractor
+            | Item::Trailer
+            | Item::Grapple
+            | Item::Processor
+            | Item::TractorGrinder => Some(Store::Garage),
             Item::Bridge => None,
         }
     }
@@ -197,6 +208,9 @@ pub struct ShopTuning {
     /// tractor is owned (D60).
     pub grapple_price: u32,
     pub processor_price: u32,
+    /// The tractor's stump grinder (D64), at the garage once the tractor is
+    /// owned.
+    pub tractor_grinder_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -211,7 +225,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
     match item {
         Item::Chainsaw => owned(world, Item::BowSaw),
         Item::Tractor => crate::barn::built(world),
-        Item::Trailer | Item::Grapple | Item::Processor => owned(world, Item::Tractor),
+        Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder => owned(world, Item::Tractor),
         _ => true,
     }
 }
@@ -280,7 +294,7 @@ pub fn check(world: &World) -> Result<(), String> {
     if owned(world, Item::Chainsaw) && !owned(world, Item::BowSaw) {
         return Err("the chainsaw is owned without the bow saw".to_string());
     }
-    for item in [Item::Trailer, Item::Grapple, Item::Processor] {
+    for item in [Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder] {
         if owned(world, item) && !owned(world, Item::Tractor) {
             return Err(format!("{item:?} is owned without the tractor"));
         }

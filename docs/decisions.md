@@ -740,3 +740,58 @@ Turned down for now: the truck steered by hand in town, for the reasons above; t
 - **Kept.** A save keeps the attachment on and the log in the grapple's jaws; a load stands the tractor on its apron with them. An older save, with no attachment kept, has the head on.
 
 Turned down: the grapple only loading the truck, which leaves it idle most of the time; no grapple at all, since the winch already lifts; a menu at the barn to pick an attachment, which four don't need; the processor felling too, as a harvester head does, which would leave the felling head nothing; an instant cut with no wait at all, where the quarter second lets a press be heard as a saw.
+
+## D61. Maple pays four times pine, and the board keeps orders of each
+
+**Decided** (2026-12-03) by the designer, at "maple needs to be more \"valuable\". lots of time getting it for little extra pay. also, we need maple and pine orders to be 3 of each so you can do either not randomally swapping between". D47 paid maple twice pine for a wood across the river, half again as heavy, so 2.5 m is the most lifted by hand; the trip there and back took far longer than twice a pine's. And a new order turned maple one time in three, so the board swung between woods at random: a load of maple brought home could find no maple order, or pine logs in stock lose their rows to maple.
+
+- **The pay.** An order pays $40 a meter of maple (was $20), four times pine's $10, and maple scrap is $8 a meter (was $4), still a fifth. A 12 m maple trunk is $480 on the board against a 12 m pine's $120. The maple goods and the asks for them follow in D62.
+- **The board.** It holds `slots` orders of each species it knows: 3 of pine always, and from the step a maple piece first reaches stock, 3 of maple under them. A filled order, or the morning's oldest, is replaced by one of its own species, of a length no other order of that species asks for. A save's board of mixed rows is brought to 3 of each, pine's first, keeping the first of each. `maple_one_in` is gone.
+- Pine boards are drawn as before, the `Rng` drawn the same, so a game that has not yet found maple is unchanged.
+
+Turned down: a separate board for each wood, which the menu's one Orders tab does not need; more maple slots than pine, when the ask was for either to be there.
+
+## D62. Goods pay two and a half times their wood
+
+**Decided** (2026-12-03) by the designer, at "making goods is not worth the extra effort for the money you get. lets up the value possibly", then "Yes, set them". D53's pays made goods worth 1.3 to 1.5 times what their wood would earn as an order, a meter for a meter, while an order is filled at the door and refilled at once, so the board is a sink with no end and no trip. The extra cuts, the work, the shelf, the armfuls and the trip to town were paid almost nothing.
+
+- **The rule.** A good pays about two and a half times what its wood would as an order; a birdhouse's half meter, otherwise scrap, a little more. Pine at $10 a meter: a birdhouse $25 (was $15), a stool $45 ($30), fence posts $75 ($40), a bench $100 ($60). Maple at the $40 a meter of the uncommitted maple change in the working tree (D61): a chair $200 ($120 there, $70 in D53), a table $500 ($300, $150). `[workshop]` in the tuning.
+- **What a trip is worth.** Six benches on the truck bring $600 where their wood is $240 on the board; a shelf of twelve fence posts, four armfuls, $900 against $360. Market day pays half again. Beside the tractor's $3,000, a good trip moves toward it without making it trivial.
+- **The asks follow.** Each pays half again the store's price for its goods (D57), rounded to $5: Mabel's kneeling stool $70, her three fence posts $340; Otto's bench $150, his two chairs $600; June's birdhouse $40, her four $150, her six stools $405; Hank's stool $70; Rosa's bench $150, her two tables $1,500. The asks for logs keep their pays, being an order's and not the store's.
+
+Turned down: making the trip cheaper instead, with a bigger shelf, bigger armfuls or more of the bed's loads, which leaves goods worth little more than their wood; lowering what orders pay, which would slow everything before the workshop.
+
+## D63. Animals cross dirt and gravel
+
+**Decided** (2026-12-03) by the designer, at "animals cant walk over dirt or gravel. they get stuck. they should be allowed to walk over it to another dirt section ect". D36 kept every animal to grass, and an animal set off only for a spot it could reach straight with grass all the way, so the roads, the yard and the trails cut the woods into islands: an animal in a narrow strip of grass between a road and the trees, or a small patch inside a loop, had nowhere to go and stood there.
+
+- **The rule.** An animal walks and stands on grass, dirt and gravel (`animals::GROUND`), so it crosses a road, a trail or the yard to the grass beyond, and may graze on them a while. Never the pond, the river, the ford, the rail line, a building, a trunk or a sapling, as before.
+- **They arrive on grass.** At the start and when one comes back out of view, an animal appears only on grass (`animals::arrival`), so they still come from the woods rather than out of the road.
+- They still never block anything, so one on the road or in the yard is in no one's way.
+
+Turned down: letting them only cross and never stop on dirt or gravel, which would need a walk that knows its end from its way for a difference hard to see; the ford and the bridge, which the designer did not ask for.
+
+## D64. A front and a rear on the tractor, Shift for the rear, and the tractor's stump grinder
+
+**Decided** (2026-12-03) by the designer, at "can we add a stump grinder for the tractor as well? a rear attachment would be nice. lets do a front and rear for everything so you can have more versitile options with the tractor. maybe on getting to the barn have a slightly larger \"box\" to allow interacting with it. lets also up the logs on the tractor trailer to 4". D56 and D60 had one attachment on at a time, so the trailer took the head's place and nothing could be done with the trailer behind but winch. Asked, the designer chose any attachment on either end, the trailer behind only; a key of its own for the rear, F or E, and, told the engine passes a game only Shift, Ctrl and the digits besides its seven buttons, Shift; the grapple not loading the trailer; and the grinder at $1,500, half a second.
+
+- **Two ends.** The tractor carries an attachment on its front and one on its rear, or none: the felling head, the grapple, the processor and the grinder on either, the trailer, being towed, behind only, and no attachment on both. Each works the way its end faces: the head on the rear fells a tree behind away from the tractor's back, the grapple there carries a log out behind, the processor there cuts a log lying behind.
+- **Z the front, Shift the rear.** `a` works the front's attachment and Shift the rear's (`Game::KEYS`, the engine's A94), each as that attachment took `a` before: the head and the grinder held, the grapple and the processor on a fresh press and the processor's saw held, the trailer's winch held and its unload pressed. The trailer's keys move from Z to Shift with it. Both ends work in one step if both keys are down. The hint bar names each key with its end's hint, keeping as many as fit before "X get out".
+- **Swapping near the barn.** Within a cell of the apron's (`barn::apron_box`, 3 by 3 cells), so the tractor need not stand on the apron itself, a fresh `a` puts on the front the next attachment owned in the order head, trailer, grapple, processor, grinder, and then none, skipping the one on the rear and the trailer; a fresh Shift does the same for the rear. With only the head, `a` there takes it off and puts it back. Refused out loud while the trailer is loaded or the grapple holds a log. The hint names what goes on ("Z grapple", "Shift trailer") or what comes off ("Z head off").
+- **The tractor's stump grinder.** Sold at the garage once the tractor is owned, $1,500 (*first guess*), kept in the barn, on either end. Backed up or driven to a stump within `GRIND_REACH` (4 px) of its end, a fresh press of its key starts it and holding it grinds `felling.stump_bites` bites over `grind_steps`, 30 steps, half a second: four times the hand grinder's speed. Let go sooner and the bites stay in the stump. A key held from before does not start it. Its sounds are the hand grinder's.
+- **The trailer takes 4 logs** (was 3).
+- **Drawn on its end.** The tractor is a bare body and each attachment its own three sprites, drawn for the front (`_side`, `_near`, `_far`); on the rear `tractor::parts` flips the side view behind the big rear wheel, and moves the end views over the roof or below the body. The baked sprites of D56 and D60, one per attachment and view, are gone.
+- **Kept.** A save keeps each end's attachment (`Kept::ends`); one made before keeps only the front's, the trailer from its load as before.
+
+Turned down: F and E, which the engine does not pass to a game and is read-only from here; the trailer on the front, which would have to be pushed; the grapple loading and unloading the trailer, which the designer did not want; a menu at the barn to pick each end, where two keys cycling do; the felling head fixed to the front and the trailer to the rear only ("fixed ends"), which the designer turned down for any end.
+
+## D65. The river swells and splashes
+
+**Decided** (2026-12-03) by the designer: "can we add something to the water to slightly \"lift\" it up and down on the river? or just a small splash or something? pond is fine. but i think it would make the river feel more like it is moving".
+
+- **Swells.** One open river cell in five (`SWELL_ONE_IN`) sets off a swell every 3 to 7 s, a crest of `water_light` over a trough of `water_deep`, as the glints are drawn but longer: it builds from 4 pixels to 12 and settles over 2 s (`SWELL_LENGTHS`), riding east a pixel every 4 steps, the glints' drift, so 30 pixels in all. It shows only where both ends of its crest and trough are over open water, so never on the bank.
+- **The lift.** A wave runs down the river (`lifted`): each pixel column is up a pixel for half of each 1.2 s and down for the other half, a turn later the further east over 48 pixels, so a swell rises and falls as it rides and the swells near each other rise one after another downstream. Only the swells lift; the tiles and the banks stay put.
+- **Splashes.** In each river water cell with a crossing east of it (the ford, the bridge's deck and gap, the trestle: `CROSSINGS`) and water or a crossing above and below, so never at a bank, a splash breaks every 0.75 to 2 s: six frames of a few drops thrown west and up off the face and falling back (`SPLASH`), bright and light, inside the cell.
+- Like the glints, nothing is kept: all from a hash of the cell and the clock's `time`, flat rects drawn after the tiles under every shadow, so a frame draws the same every time and a save holds nothing new. The pond, the homestead's and the town's, gets neither.
+
+Turned down: a displacement of the river's rows, which would wobble the banks and the bridge as D51 found; moving the water's tiles, which the engine's ground cannot; swells on the pond, which the designer wanted left still; splashes on the downstream side too, where the glints already show.

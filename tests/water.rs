@@ -1,7 +1,9 @@
 //! The water's glints (D51): they show on the river and the pond and keep off
 //! the banks, come and go in under a second, drift east on the river and stay
 //! put on the pond, run on with the clock from day to day, are drawn flat under
-//! every shadow, and show on the town's pond too.
+//! every shadow, and show on the town's pond too. The river's swells ride east
+//! and rise and fall with the wave, and splashes break where it meets the ford,
+//! the bridge and the trestle; the pond has neither (D65).
 
 mod common;
 
@@ -10,7 +12,10 @@ use std::collections::BTreeMap;
 use common::{draw_list, world_at};
 use engine::prelude::*;
 use logger::camera::view;
-use logger::water::{BEAT, GLINT_TAG, Glint, WIDTHS, glints, open, time};
+use logger::water::{
+    BEAT, CROSSINGS, GLINT_TAG, Glint, LIFT_PERIOD, SPLASH, SPLASH_BEAT, SPLASH_TAG, SWELL_BEAT, SWELL_LENGTHS,
+    SWELL_TAG, Swell, WIDTHS, glints, lifted, on_river, open, splashes, swells, time,
+};
 
 /// The glints of `map` in `view` at each step from `from` for `steps` steps.
 fn over(map: &Map, view: Rect, from: u64, steps: u64) -> Vec<Vec<Glint>> {
@@ -164,4 +169,139 @@ fn the_town_s_pond_glints_too() {
     world.clock.tick = at as u32;
     let list = draw_list(&world);
     assert!(list.tagged(GLINT_TAG).count() > 0, "the town's frame draws them");
+}
+
+/// Each show of each swell in `view` of `map` from step 0 for `steps` steps: a
+/// run of the swell as it was at each step in a row.
+fn swell_shows(map: &Map, view: Rect, steps: u64) -> Vec<Vec<Swell>> {
+    let mut shows: BTreeMap<u32, Vec<Vec<Swell>>> = BTreeMap::new();
+    let mut last: BTreeMap<u32, u64> = BTreeMap::new();
+    for t in 0..steps {
+        for swell in swells(map, view, t) {
+            let list = shows.entry(swell.id).or_default();
+            if last.get(&swell.id) != Some(&t.wrapping_sub(1)) {
+                list.push(Vec::new());
+            }
+            list.last_mut().unwrap().push(swell);
+            last.insert(swell.id, t);
+        }
+    }
+    shows.into_values().flatten().collect()
+}
+
+#[test]
+fn swells_ride_east_on_the_river_s_open_water_and_never_on_the_pond() {
+    let world = world_at("river");
+    let map = &world.map;
+    let frames: Vec<Vec<Swell>> = (0..600).map(|t| swells(map, view(world.camera), t)).collect();
+    assert!(frames.iter().all(|swells| !swells.is_empty()), "a moment with no swell on the river");
+    for swell in frames.iter().flatten() {
+        assert!(on_river(map, Cell::new(swell.id % map.width(), swell.id / map.width())));
+        for dx in 0..swell.length as i32 {
+            for dy in 0..2 {
+                let cell = map.cell_at(vec2((swell.x + dx) as f32 + 0.5, (swell.y + dy) as f32 + 0.5)).unwrap();
+                assert!(open(map, cell), "swell {} reaches {cell}, by the bank", swell.id);
+            }
+        }
+    }
+    assert!((0..600).all(|t| swells(map, pond(), t).is_empty()), "a swell on the pond");
+    // Each one seen whole builds and settles, and its middle only goes east.
+    let shows = swell_shows(map, view(world.camera), 900);
+    let whole: Vec<&Vec<Swell>> =
+        shows.iter().filter(|show| show.len() as u64 == SWELL_BEAT * SWELL_LENGTHS.len() as u64).collect();
+    assert!(whole.len() > 10, "{} swells seen whole", whole.len());
+    for show in &whole {
+        let beats: Vec<u32> = show.chunks(SWELL_BEAT as usize).map(|beat| beat[0].length).collect();
+        assert_eq!(beats, SWELL_LENGTHS, "a swell builds and settles");
+        let middles: Vec<i32> = show.iter().map(|swell| swell.x + swell.length as i32 / 2).collect();
+        assert!(middles.windows(2).all(|pair| (0..=2).contains(&(pair[1] - pair[0]))), "{middles:?}");
+        assert!(middles[middles.len() - 1] - middles[0] >= 20, "it rides east: {middles:?}");
+    }
+}
+
+#[test]
+fn the_wave_lifts_each_swell_a_pixel_and_lets_it_down_again() {
+    let world = world_at("river");
+    let shows = swell_shows(&world.map, view(world.camera), 900);
+    let mut rose_and_fell = 0;
+    for show in &shows {
+        let ys: Vec<i32> = show.iter().map(|swell| swell.y).collect();
+        let rest: Vec<i32> = show.iter().map(|swell| swell.y + i32::from(swell.lifted)).collect();
+        assert!(rest.iter().all(|&y| y == rest[0]), "only the lift moves a swell up and down: {ys:?}");
+        let (low, high) = (ys.iter().min().unwrap(), ys.iter().max().unwrap());
+        assert!(high - low <= 1, "a swell moves a pixel at most: {ys:?}");
+        let changes = ys.windows(2).filter(|pair| pair[0] != pair[1]).count();
+        if changes >= 2 {
+            rose_and_fell += 1;
+        }
+    }
+    assert!(rose_and_fell > 10, "{rose_and_fell} swells seen to rise and fall");
+    // The lift runs down the river: half the period up, and later further east.
+    let ups = (0..LIFT_PERIOD).filter(|&t| lifted(100, t)).count() as u64;
+    assert_eq!(ups, LIFT_PERIOD / 2);
+    let first_up = |x: i32| (0..LIFT_PERIOD * 2).find(|&t| !lifted(x, t) && lifted(x, t + 1)).unwrap();
+    assert!(first_up(112) != first_up(100), "the wave is not one beat for the whole river");
+}
+
+#[test]
+fn splashes_break_where_the_river_meets_the_ford_the_bridge_and_the_trestle() {
+    let world = world_at("river");
+    let map = &world.map;
+    let whole = Rect::new(0.0, 0.0, map.width() as f32 * 8.0, map.height() as f32 * 8.0);
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut ids = std::collections::BTreeSet::new();
+    for t in 0..(SPLASH_BEAT * 60) {
+        for splash in splashes(map, whole, t) {
+            let cell = Cell::new(splash.id % map.width(), splash.id / map.width());
+            assert_eq!(map.kind(cell), Some("water"));
+            let east = map.kind(Cell::new(cell.col + 1, cell.row)).unwrap();
+            assert!(CROSSINGS.contains(&east), "a splash at {cell} before {east}");
+            kinds.insert(east);
+            ids.insert(splash.id);
+            let rect = map.cell_rect(cell);
+            for &(x, y, _) in &splash.drops {
+                assert!(rect.contains(vec2(x as f32 + 0.5, y as f32 + 0.5)), "a drop out of its cell {cell}");
+            }
+            assert!(SPLASH.iter().any(|frame| frame.len() == splash.drops.len()));
+        }
+    }
+    for kind in CROSSINGS {
+        assert!(kinds.contains(kind), "no splash before the {kind}: {kinds:?}");
+    }
+    assert!((0..300).all(|t| splashes(map, pond(), t).is_empty()), "a splash on the pond");
+    // Each breaks now and then, not all the time.
+    let id = *ids.first().unwrap();
+    let showing = (0..600).filter(|&t| splashes(map, whole, t).iter().any(|s| s.id == id)).count() as u64;
+    assert!(showing > 0 && showing < 600 / 2, "one splash shows {showing} steps of 600");
+}
+
+#[test]
+fn the_frame_draws_the_swells_and_splashes_flat_on_the_water_under_every_shadow() {
+    let mut world = world_at("ford");
+    let camera = view(world.camera);
+    let at = (0..600)
+        .find(|&t| swells(&world.map, camera, t).len() >= 2 && !splashes(&world.map, camera, t).is_empty())
+        .expect("swells and a splash in view at the ford");
+    world.clock.tick = at as u32;
+    let list = draw_list(&world);
+    let commands = list.commands();
+    let map = common::index_of(&list, "map", 0);
+    let first_shadow = (commands.iter()).position(|c| c.blend == Blend::Darker).expect("shadows");
+    for tag in [SWELL_TAG, SPLASH_TAG] {
+        let drawn: Vec<usize> =
+            (0..commands.len()).filter(|&i| commands[i].tag.is_some_and(|t| t.kind == tag)).collect();
+        assert!(!drawn.is_empty(), "no {tag} drawn");
+        for &i in &drawn {
+            assert!(matches!(commands[i].op, Op::Rect { .. }), "a {tag} is a flat rect");
+            assert!(map < i && i < first_shadow, "a {tag} lies on the water, under every shadow");
+        }
+    }
+}
+
+#[test]
+fn the_town_s_pond_has_no_swells_or_splashes() {
+    let world = world_at("town");
+    let camera = view(world.camera);
+    assert!((0..600).all(|t| swells(&world.town.map, camera, t).is_empty()));
+    assert!((0..600).all(|t| splashes(&world.town.map, camera, t).is_empty()));
 }

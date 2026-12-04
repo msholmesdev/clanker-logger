@@ -59,8 +59,8 @@ fn the_board_lists_the_first_ask_of_each_with_their_pay_and_note() {
     assert_eq!(shown[0].split_whitespace().next(), Some("NOTICES"));
     assert_eq!(shown[1], "Asks, 0/3 taken");
     assert_eq!(quests::board(&world), [Quest::Kneeler, Quest::Window, Quest::PondStool, Quest::Bench, Quest::Garden]);
-    assert_eq!(shown[2], "> Mabel 1 Stool       $45");
-    assert_eq!(shown[3], "  June  1 Birdhouse   $25");
+    assert_eq!(shown[2], "> Mabel 1 Stool       $70");
+    assert_eq!(shown[3], "  June  1 Birdhouse   $40");
     // The note of the ask picked at the foot.
     assert_eq!(menu::about(&world), menu::wrap(Quest::Kneeler.note(), COLUMNS));
     assert_eq!(bar(&world), "Z take  ^v pick  X close");
@@ -99,9 +99,9 @@ fn talked_to_with_the_goods_the_one_who_asked_takes_them_pays_and_thanks() {
     let hint = "My roses want a proper fence. Fence posts, that's what I need.";
     assert!(folk::lines(&world, Who::Mabel).contains(&hint));
     let events = no_calls(press(&mut world, A));
-    assert_eq!(events, [Event::QuestDone { quest: Quest::Fence, pay: 180, money: money + 180 }]);
+    assert_eq!(events, [Event::QuestDone { quest: Quest::Fence, pay: 340, money: money + 340 }]);
     assert_eq!(logger::sound::of(&events[0]), Some("bought"));
-    assert_eq!(world.money, money + 180);
+    assert_eq!(world.money, money + 340);
     assert!(!world.goods.contains(&Good::Posts), "the posts left the pack");
     assert_eq!(world.quests.taken, []);
     assert_eq!(world.quests.done, [Quest::Kneeler, Quest::Fence]);

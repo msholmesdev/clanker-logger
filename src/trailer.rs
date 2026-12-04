@@ -1,7 +1,7 @@
 //! The trailer (D56, D58), towed behind the tractor. The garage sells it once
 //! the tractor is owned; bought, it is kept in the barn. It is one of the
-//! tractor's attachments, put on and taken off at the barn's apron
-//! (`tractor::swap`), and a loaded trailer is not unhitched.
+//! tractor's attachments, the rear's only (D64), put on and taken off at the
+//! barn's apron (`tractor::swap`), and a loaded trailer is not unhitched.
 //!
 //! It is a log trailer of two bunks, a front one on the drawbar and a rear one
 //! on its own wheels, joined by a reach pole, the logs lying across both.
@@ -15,10 +15,10 @@
 //! and a sapling, and the train waits for them.
 //!
 //! Its winch loads it: from the seat, with a trunk or a piece lying within
-//! `REACH` of its box, holding `a` winches the log on in `winch_steps`, the
-//! tractor standing still, up to `capacity` logs, whole or bucked. In the drop
-//! zone, the trailer's box or the tractor's middle in it, a fresh `a` puts them
-//! into stock, as the truck unloads. On foot, facing the trailer with empty
+//! `REACH` of its box, holding the rear's key, Shift, winches the log on in
+//! `winch_steps`, the tractor standing still, up to `capacity` logs, whole or
+//! bucked. In the drop zone, the trailer's box or the tractor's middle in it,
+//! a fresh Shift puts them into stock, as the truck unloads. On foot, facing the trailer with empty
 //! hands and the cow not led, `b` rolls the last log off beside it: from the
 //! cell under the logger's feet, along the trailer's way, toward its back,
 //! where a ghost shows it will lie, refused where a put-down would be.
@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cow::{self, Point};
 use crate::felling::{self, BLOCKED_COLOR, CLEAR_COLOR};
+use crate::tractor::Button;
 use crate::truck::{self, Size};
 use crate::wood::{Piece, Trunk};
 use crate::{Event, Facing, Item, World, haul, shop, warehouse};
@@ -91,7 +92,7 @@ pub struct TrailerTuning {
     pub span: u32,
     /// Logs the trailer holds, whole trunks or pieces.
     pub capacity: u32,
-    /// Steps `a` is held at a log for the winch to pull it on.
+    /// Steps the rear's key is held at a log for the winch to pull it on.
     pub winch_steps: u32,
 }
 
@@ -118,7 +119,7 @@ pub struct Trailer {
     pub facing: Facing,
     /// The logs on it, in the order they went on.
     pub load: Vec<Piece>,
-    /// The winch's pull, while `a` is held at a log.
+    /// The winch's pull, while the rear's key is held at a log.
     pub winch: Option<Winch>,
 }
 
@@ -273,16 +274,22 @@ pub fn hitched(world: &World) -> bool {
     world.trailer.is_some()
 }
 
-/// Hitches the trailer behind the tractor, in place of what it carried, with
-/// `load` on it: a swap's, a load's, and a start's.
+/// Hitches the trailer behind the tractor, on its rear in place of what it
+/// carried there, with `load` on it: a swap's, a load's, and a start's.
 pub fn hitch(world: &mut World, load: Vec<Piece>) {
     if !shop::owned(world, Item::Trailer) {
         return;
     }
     let lengths = lengths(world);
     let Some(tractor) = world.tractor.as_mut() else { return };
-    tractor.attachment = crate::tractor::Attachment::Trailer;
-    (tractor.grip, tractor.jaws, tractor.saw) = (None, None, 0);
+    if tractor.rear.is_some_and(|on| on != crate::tractor::Attachment::Trailer) {
+        crate::tractor::fit(world, crate::tractor::End::Rear, None);
+    }
+    let Some(tractor) = world.tractor.as_mut() else { return };
+    tractor.rear = Some(crate::tractor::Attachment::Trailer);
+    if tractor.front == tractor.rear {
+        tractor.front = None;
+    }
     let mut trailer = Trailer::behind(&world.map, tractor.at, tractor.facing, lengths);
     trailer.load = load;
     world.trailer = Some(trailer);
@@ -331,24 +338,23 @@ pub fn in_zone(world: &World) -> bool {
 }
 
 /// The trailer's part of a step in the tractor, after `b` and the barn's
-/// swap: hitched, a fresh `a` in the drop zone unloads, and `a` held at a log
-/// in reach winches it on. Returns whether the tractor stands still this
-/// step.
-pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
-    let pressed = input.newly_pressed(&world.prev_input);
+/// swap, with the rear's key: hitched, a fresh press in the drop zone unloads,
+/// and the key held at a log in reach winches it on. Returns whether the
+/// tractor stands still this step.
+pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     if !hitched(world) {
         return false;
     }
-    if pressed.a && in_zone(world) && world.trailer.as_ref().is_some_and(|trailer| !trailer.load.is_empty()) {
+    if key.fresh && in_zone(world) && world.trailer.as_ref().is_some_and(|trailer| !trailer.load.is_empty()) {
         unload(world, events);
         return true;
     }
     let winching = world.trailer.as_ref().is_some_and(|trailer| trailer.winch.is_some());
-    if input.a
-        && (pressed.a || winching)
+    if key.held
+        && (key.fresh || winching)
         && let Some(index) = target(world)
     {
-        winch(world, index, pressed.a, events);
+        winch(world, index, key.fresh, events);
         return true;
     }
     if let Some(trailer) = world.trailer.as_mut() {

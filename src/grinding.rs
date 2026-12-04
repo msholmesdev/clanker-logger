@@ -50,7 +50,8 @@ pub fn check(world: &World) -> Result<(), String> {
     if let Some(stump) = world.stumps.iter().find(|stump| stump.ground >= bites) {
         return Err(format!("stump {} has taken {} of its {bites} bites", stump.id, stump.ground));
     }
-    if world.stumps.iter().any(|stump| stump.ground > 0) && !shop::owned(world, Item::Grinder) {
+    let grinder = shop::owned(world, Item::Grinder) || shop::owned(world, Item::TractorGrinder);
+    if world.stumps.iter().any(|stump| stump.ground > 0) && !grinder {
         return Err("a stump is ground without the grinder".to_string());
     }
     Ok(())

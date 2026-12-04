@@ -3,10 +3,11 @@
 //! task: they never block the logger, the cow, a fall or a train, and the game
 //! keeps none of them in a save.
 //!
-//! Each keeps to grass, so never the yard, the road, the pond or the rail line.
-//! It stands a while, grazing, then wanders to a spot near it, and again. Its
+//! Each walks on grass, dirt and gravel, crossing the roads and the yard from
+//! one patch of grass to the next, but never the pond, the rail line or a
+//! building; it arrives on grass. It stands a while, grazing, then wanders to a spot near it, and again. Its
 //! body, as wide as it is drawn, keeps clear of a tree's trunk, and it sets off
-//! only for a spot it can walk to straight, every step of the way grass: one
+//! only for a spot it can walk to straight, every step of the way its ground: one
 //! that meets what it cannot cross on the way stops and stands. They
 //! are shy: the logger within an animal's `shy` pixels, a blow of a tool or a
 //! tree's crash within `loud` of it, or a train passing near, startles it, and
@@ -39,12 +40,16 @@ pub const ANIMAL_TAG: &str = "animal";
 pub const FLYING_TAG: &str = "flying";
 pub const ANIMAL_SHADOW_TAG: &str = "animal_shadow";
 
-/// The only ground the animals walk on.
-pub const GROUND: &str = "grass";
+/// The grass the animals arrive on.
+pub const GRASS: &str = "grass";
+
+/// The ground the animals walk on: grass, and the roads' and the yard's dirt
+/// and gravel, which they cross to the next grass.
+pub const GROUND: [&str; 3] = [GRASS, "dirt", "gravel"];
 
 /// What an animal may stand on for a moment, such as a sapling planted at its
 /// feet, before it steps off: never the rail line, the pond or a building.
-const PASSING: [&str; 3] = [GROUND, "trunk", "sapling"];
+const PASSING: [&str; 5] = [GRASS, "dirt", "gravel", "trunk", "sapling"];
 
 /// Pixels past the view in which an animal leaving or arriving counts as seen.
 pub const SEEN: f32 = 24.0;
@@ -313,17 +318,22 @@ pub fn body_rect(kind: Kind, at: Vec2) -> Rect {
 
 /// Whether every cell under `rect` is an animal's ground, on the map.
 fn all_ground(map: &Map, rect: Rect) -> bool {
-    map_rect(map).contains_rect(rect) && map.cells_in(rect).iter().all(|(_, kind)| *kind == GROUND)
+    all_of(map, rect, &GROUND)
+}
+
+/// Whether every cell under `rect` is one of `kinds`, on the map.
+fn all_of(map: &Map, rect: Rect, kinds: &[&str]) -> bool {
+    map_rect(map).contains_rect(rect) && map.cells_in(rect).iter().all(|(_, kind)| kinds.contains(kind))
 }
 
 /// Whether an animal may stand at `at`: on the map, every cell under its feet
-/// grass.
+/// its ground.
 pub fn on_ground(map: &Map, at: Vec2) -> bool {
     all_ground(map, feet_rect(at))
 }
 
 /// Whether an animal of `kind` has room at `at`: every cell under its body
-/// grass, so it goes there.
+/// its ground, so it goes there.
 pub fn room(map: &Map, kind: Kind, at: Vec2) -> bool {
     all_ground(map, body_rect(kind, at))
 }
@@ -380,7 +390,13 @@ fn count(wildlife: &Wildlife, kind: Kind) -> usize {
         .count()
 }
 
-/// A random point with room for `kind` that `ok` takes, if one is found.
+/// Whether an animal of `kind` may arrive at `at`: room for it, all grass.
+pub fn arrival(map: &Map, kind: Kind, at: Vec2) -> bool {
+    all_of(map, body_rect(kind, at), &[GRASS])
+}
+
+/// A random point on grass with room for `kind` that `ok` takes, if one is
+/// found.
 fn spot(world: &mut World, kind: Kind, ok: impl Fn(Vec2) -> bool) -> Option<Vec2> {
     let area = map_rect(&world.map);
     for _ in 0..TRIES {
@@ -389,7 +405,7 @@ fn spot(world: &mut World, kind: Kind, ok: impl Fn(Vec2) -> bool) -> Option<Vec2
             rng.range_f32(area.x + 4.0, area.right() - 4.0).round(),
             rng.range_f32(area.y + 4.0, area.bottom() - 4.0).round(),
         );
-        if room(&world.map, kind, at) && ok(at) {
+        if arrival(&world.map, kind, at) && ok(at) {
             return Some(at);
         }
     }
@@ -937,7 +953,7 @@ pub fn check(world: &World) -> Result<(), String> {
             .find(|(_, kind)| !PASSING.contains(kind))
         {
             return Err(format!(
-                "{name} {} stands on {kind} at ({}, {}), not grass",
+                "{name} {} stands on {kind} at ({}, {}), not its ground",
                 animal.id, cell.col, cell.row
             ));
         }

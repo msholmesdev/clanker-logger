@@ -146,20 +146,20 @@ impl Quest {
     /// or an order for the logs (D16), rounded. *Chosen to be judged.*
     pub fn pay(self) -> u32 {
         match self {
-            Quest::Kneeler => 45,
-            Quest::Fence => 180,
-            Quest::Garden => 90,
+            Quest::Kneeler => 70,
+            Quest::Fence => 340,
+            Quest::Garden => 150,
             Quest::Clock => 75,
-            Quest::Porch => 210,
-            Quest::Window => 25,
-            Quest::Doors => 90,
-            Quest::School => 270,
-            Quest::PondStool => 45,
+            Quest::Porch => 600,
+            Quest::Window => 40,
+            Quest::Doors => 150,
+            Quest::School => 405,
+            Quest::PondStool => 70,
             Quest::Jetty => 180,
-            Quest::Boat => 240,
-            Quest::Bench => 90,
+            Quest::Boat => 480,
+            Quest::Bench => 150,
             Quest::Stalls => 180,
-            Quest::Market => 450,
+            Quest::Market => 1500,
         }
     }
 
