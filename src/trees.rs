@@ -61,6 +61,22 @@ pub const LIGHT_ONE_IN: u32 = 4;
 /// Frames of each species' sprite: each shape, then each shape in the light tone.
 pub const LOOKS: u32 = 2 * SHAPES;
 
+/// The frames of each species' sprite (D71): its looks, then each look with
+/// the top of its crown a pixel left, then a pixel right, written by
+/// `scripts/make_sway.py`.
+pub const FRAMES: u32 = 3 * LOOKS;
+
+/// The frame a tree is drawn with: its look's, or leaning in the wind its
+/// look's leaning west on screen, which for a flipped tree is the frame leaning
+/// right.
+pub fn frame(tree: &Tree, lean: bool) -> u32 {
+    match (lean, tree.look.flip) {
+        (false, _) => tree.look.frame,
+        (true, false) => LOOKS + tree.look.frame,
+        (true, true) => 2 * LOOKS + tree.look.frame,
+    }
+}
+
 /// The color of trunk cells in the debug layer.
 const TRUNK_COLOR: Color = Color::RED;
 
@@ -322,10 +338,13 @@ pub fn may_show(root: Vec2, view: Rect) -> bool {
     Rect::new(root.x - 10.0, root.y - 32.0, 20.0, 36.0).overlaps(view)
 }
 
-pub fn draw(tree: &Tree, map: &Map, d: &mut DrawList) {
+/// A tree, shaken by a blow, or leaning west in the wind (D71): its lean frame,
+/// the top of its crown a pixel west, a flipped tree's frame leaning east
+/// before it is flipped.
+pub fn draw(tree: &Tree, map: &Map, lean: bool, d: &mut DrawList) {
     let shake = SHAKE[tree.shake as usize % SHAKE.len()] as f32;
     d.sprite(tree.species.sprite(), root(map, tree) + vec2(shake, 0.0))
-        .frame(tree.look.frame)
+        .frame(frame(tree, lean))
         .stretch(0, tree.look.stretch)
         .flip_x(tree.look.flip)
         .tag(TREE_TAG, tree.id);

@@ -4,8 +4,8 @@
 //! the ground, the trunks, the woodpile and the ghosts' light; then every
 //! standing sprite sorted by the y of its foot, so what is nearer the bottom of
 //! the screen is in front, and the logger's cap over a tree that hides them;
-//! then the ghosts' outlines, the birds in flight, the smoke and the night's
-//! light over the figures;
+//! then the ghosts' outlines, the birds in flight, the smoke, the wind's
+//! leaves and streaks (D71) and the night's light over the figures;
 //! the debug layer; and last, in screen space, the menu, the map screen (D52)
 //! and the hint bar.
 //! In town (D46) the world is the town's own frame, `town::draw`, under the
@@ -17,7 +17,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, decor, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
-    barn, grapple, smoke, station, town, tractor, trailer, trees, truck, truck_trailer, warehouse, water, wood,
+    barn, grapple, smoke, station, town, tractor, trailer, trees, truck, truck_trailer, warehouse, water, wind, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -58,6 +58,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     d.camera(world.camera);
     if town::here(world) {
         town::draw(world, d);
+        wind::draw(world, town::map(world), &world.town.pines, d);
         clock::draw_lights(world, d);
         player::draw_debug(&world.player, d);
         d.camera(vec2(0.0, 0.0));
@@ -83,6 +84,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     decor::draw_ghost(world, d);
     animals::draw_flying(world, view, d);
     smoke::draw(world, d);
+    wind::draw(world, &world.map, &world.trees, d);
     clock::draw_lights(world, d);
     debug(world, view, d);
     d.camera(vec2(0.0, 0.0));
@@ -230,7 +232,10 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Warehouse => warehouse::draw(world, d),
             Thing::Stump(index) => trees::draw_stump(&world.stumps[index], &world.map, d),
             Thing::Sapling(index) => planting::draw(&world.planted[index], &world.map, d),
-            Thing::Tree(index) => trees::draw(&world.trees[index], &world.map, d),
+            Thing::Tree(index) => {
+                let tree = &world.trees[index];
+                trees::draw(tree, &world.map, wind::leans(world, &world.map, tree), d)
+            }
             Thing::Cow => cow::draw(world, d),
             Thing::Truck => truck::draw(world, d),
             Thing::TruckTrailer => truck_trailer::draw(world, d),

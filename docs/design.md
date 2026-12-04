@@ -192,6 +192,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - The woods look grown, not planted: each species stands in four shapes, one tree in four a shade lighter, besides the flip, nudge and stretch every tree has from its cell. **Decided** (D51)
 - Water moves: glints of light come and go on open water, drifting east with the river's current and still on a pond, never over the bank. **Decided** (D51)
 - The river runs: low swells come up on its open water, ride east a few cells and rise and fall a pixel as a wave passes down the river, and small splashes break against the ford's stones, the bridge and the trestle, thrown back upstream. The pond has neither. **Decided** (D65)
+- Some days are breezy: about one in two, the first day always. On them gusts run west over the woods, the way the train's smoke drifts, and as one passes a tree the top of its crown leans a pixel west for a moment, its trunk staying put, so the woods barely sway in a ripple; now and then a gust takes a leaf or a needle off a crown and carries it west as it falls; and short streaks of air run west over everything. A calm day has none of it. Nothing of it is kept or changes play. **Decided** (D71)
 
 ## Sound
 

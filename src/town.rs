@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::folk::{self, Folk, Talk, Who};
 use crate::quests::{self, Quest};
-use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, clock, errand, haul, player, trees, truck, water};
+use crate::{Event, Facing, Menu, Player, Tab, Tree, World, camera, clock, errand, haul, player, trees, truck, water, wind};
 
 /// The town's map, in `assets/town.map`.
 pub const MAP: &str = "town";
@@ -888,7 +888,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 }
             }
             Thing::Folk(index) => folk::draw(world, index, d),
-            Thing::Pine(index) => trees::draw(&world.town.pines[index], map, d),
+            Thing::Pine(index) => {
+                let pine = &world.town.pines[index];
+                trees::draw(pine, map, wind::leans(world, map, pine), d)
+            }
             Thing::Truck => errand::draw(world, d),
             Thing::TruckTrailer => errand::draw_trailer(world, d),
             Thing::Player => {

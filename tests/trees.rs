@@ -116,7 +116,7 @@ fn the_woods_mix_every_shape_of_each_species_and_a_light_tone_in_about_one_tree_
     let assets = Assets::of::<World>().expect("the assets load");
     for species in Species::ALL {
         let sprite = assets.sprite(species.sprite()).expect("the species' sprite");
-        assert_eq!(sprite.frame_count(), LOOKS as usize, "{}'s frames", species.name());
+        assert_eq!(sprite.frame_count(), logger::trees::FRAMES as usize, "{}'s frames", species.name());
         let frames: Vec<u32> = (world.trees.iter())
             .filter(|tree| tree.species == species)
             .map(|tree| tree.look.frame)

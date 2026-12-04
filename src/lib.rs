@@ -75,6 +75,7 @@ pub mod truck;
 pub mod truck_trailer;
 pub mod warehouse;
 pub mod water;
+pub mod wind;
 pub mod wood;
 pub mod workshop;
 
@@ -144,6 +145,7 @@ pub struct Tuning {
     pub town: TownTuning,
     pub workshop: WorkshopTuning,
     pub station: StationTuning,
+    pub wind: wind::WindTuning,
 }
 
 impl Default for Tuning {

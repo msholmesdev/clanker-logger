@@ -194,3 +194,15 @@ folk_speed = 30.0       # the townsfolk's stroll in whole pixels a second (D54):
 [station]
 capacity = 6            # logs the station's flatcar takes, of any length (D66)
 wait = 3.0              # seconds a northbound train waits at the station to take them
+
+[wind]
+one_in = 2              # one day in this many is breezy, by a hash of its count, the first always (D71)
+gust_every = 7.0        # seconds between gusts at any one place
+gust_speed = 48.0       # pixels a second a gust runs west over the woods
+lean = 0.6              # seconds a tree's crown leans a pixel west as a gust passes
+gust_skip_one_in = 3    # one gust in this many does not come
+ragged = 28.0           # pixels a tree's gust comes early or late, so the woods ripple
+leaf_one_in = 9         # one tree in this many loses a leaf or a needle to a gust
+leaf_speed = 30.0       # pixels a second a leaf blows west
+streak_one_in = 5       # one block of the air (48 by 32) in this many holds a streak at a time
+streak_speed = 80.0     # pixels a second a streak of air runs west

@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Some days are breezy: gusts sweep west across the woods, the treetops sway a little as they pass, a leaf blows off now and then, and wisps of air drift by.
+
 ## Interface
 
 ## Fixes
