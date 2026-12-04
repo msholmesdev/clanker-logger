@@ -104,10 +104,10 @@ fn the_stock_is_taken_out_a_piece_or_an_armful_at_a_time() {
     assert_eq!(world.menu, None);
     // Drawn in the arms, one over another.
     assert_eq!(draw_list(&world).commands().iter().filter(|command| is_ware(command)).count(), 3);
-    // Never set down: `b` is refused.
+    // Not set down in the drop zone, which stays clear: `b` is refused (D70).
     assert_eq!(bar(&world), "Z put back 2/12");
     let events = no_calls(press(&mut world, B));
-    assert_eq!(events, [Event::SetDownRefused { good: Good::Birdhouse }]);
+    assert_eq!(events, [Event::PlaceRefused { good: Good::Birdhouse, why: logger::decor::Refusal::KeepClear }]);
     assert_eq!(World::sound(&events[0]), Some("refused"));
     assert!(world.arms.is_some());
     // Put back on the shelf with `a` in the zone.

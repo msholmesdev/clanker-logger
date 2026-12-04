@@ -21,10 +21,14 @@ v0.3, dated today, and commits nothing. -->
 - The rail station: for $4,000 at the sign on its site, far south on the line over the river, a depot and a flatcar on a siding. Load up to 6 logs on the car, whole trunks too, by hand, from the sled, the trailer, the grapple or the truck, and the next train north stops for them and brings them into stock as it passes your crossing. What the stock has no room for sells as scrap.
 - The garage sells a small trailer for the truck once you own it. It hitches on behind and holds 6 more loads, so the truck carries 12, to town too.
 - The warehouse shop sells two more bigger warehouses, one after the other: +12 and then +18, for up to 48 pieces in stock. The woodpile carries on round the west side of the warehouse.
+- Decorate your homestead: carry the workshop's goods out of the warehouse and press X to set one down where its outline shows, on grass, dirt or gravel. Hold Z at one to pick it back up.
+- Sit on a stool, chair, bench or picnic table you've set down with a tap of Z; the animals stay calm while you sit. Birds visit birdhouses by day, and lamp posts light up at night.
+- The workshop makes five new decorations: a lamp post, a planter of flowers, a picnic table, a signpost and a mailbox.
 
 ## Interface
 
 - Swapping attachments at the barn works anywhere near its apron, not just on it.
+- A menu tab with more rows than fit now scrolls to keep the row you pick in view, marked ^ and v at its ends.
 
 ## Fixes
 

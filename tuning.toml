@@ -90,6 +90,13 @@ posts = { pay = 75, strokes = 5 }       # 2 pine 1.5 m
 bench = { pay = 100, strokes = 8 }      # 2 pine 2 m
 chair = { pay = 200, strokes = 8 }      # 2 maple 1 m
 table = { pay = 500, strokes = 12 }     # 2 maple 2 m and 1 maple 1 m
+# The decorations for the homestead (D70), set down there with `b`, and sold in
+# town as the rest, at D62's rate.
+lamp = { pay = 65, strokes = 8 }        # pine 2 m and 0.5 m
+planter = { pay = 50, strokes = 6 }     # 2 pine 1 m
+picnic = { pay = 150, strokes = 12 }    # 3 pine 2 m
+signpost = { pay = 50, strokes = 6 }    # pine 1.5 m and 0.5 m
+mailbox = { pay = 45, strokes = 5 }     # pine 1 m and 0.5 m
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)

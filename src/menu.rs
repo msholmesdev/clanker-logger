@@ -67,6 +67,14 @@ pub const RULE_Y: f32 = 45.0;
 pub const ROWS_Y: f32 = 50.0;
 pub const ROW_H: f32 = 10.0;
 
+/// The most rows shown at once (D70): above the description's rule when the
+/// tab has one, and down the panel when it has none. A tab with more scrolls
+/// to keep the row picked in view, a `^` at the end of its first row shown
+/// when there are more above and a `v` at the end of its last when there are
+/// more below.
+pub const ROWS_SHOWN: usize = 6;
+pub const ROWS_SHOWN_BARE: usize = 10;
+
 /// The rule over the item's description at the panel's foot, the top of its
 /// first line, and the most lines it takes.
 pub const ABOUT_RULE_Y: f32 = 117.0;
@@ -695,14 +703,45 @@ pub fn line(parts: &[Part]) -> String {
     line
 }
 
+/// The open tab's rows in view, each with its index among them all: a window
+/// of at most `ROWS_SHOWN` of them, or `ROWS_SHOWN_BARE` with no description
+/// under them, that keeps the row picked in view, marked `^` and `v` where
+/// there are more.
+pub fn shown(world: &World) -> Vec<(usize, Vec<Part>)> {
+    let Some(menu) = world.menu else { return Vec::new() };
+    let all = rows(world, menu.tab);
+    let room = if about(world).is_empty() { ROWS_SHOWN_BARE } else { ROWS_SHOWN };
+    let first = (menu.row as usize + 1).saturating_sub(room).min(all.len().saturating_sub(room));
+    let last = (first + room).min(all.len());
+    let mut shown: Vec<(usize, Vec<Part>)> = all.into_iter().enumerate().skip(first).take(last - first).collect();
+    let total = row_count(world, menu.tab) as usize;
+    let mark = |row: &mut Vec<Part>, text: &str| {
+        if line(row).len() < COLUMNS - 1 {
+            row.push(part(COLUMNS - 1, text, DIM_COLOR));
+        }
+    };
+    if first > 0
+        && let Some((_, row)) = shown.first_mut()
+    {
+        mark(row, "^");
+    }
+    if last < total
+        && let Some((_, row)) = shown.last_mut()
+    {
+        mark(row, "v");
+    }
+    shown
+}
+
 /// The open menu as plain text, as it is drawn: the title, the tabs, the open
-/// tab's rows, the one picked marked `>`, and on the shop's tab the item
-/// picked described. Empty with the menu shut.
+/// tab's rows in view, the one picked marked `>`, and on the shop's tab the
+/// item picked described. Empty with the menu shut.
 pub fn lines(world: &World) -> Vec<String> {
     let Some(menu) = world.menu else { return Vec::new() };
     let mut lines = vec![line(&title(world)), line(&tabs(world, menu.tab))];
     let picked = (row_count(world, menu.tab) > 0).then_some(menu.row as usize);
-    for (index, row) in rows(world, menu.tab).iter().enumerate() {
+    for (index, row) in &shown(world) {
+        let index = *index;
         let mark = if picked == Some(index) { ">" } else { "" };
         lines.push(format!("{mark}{}", &line(row)[mark.len()..]));
     }
@@ -728,8 +767,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let rule = Rect::new(TEXT_LEFT, RULE_Y, 8.0 * COLUMNS as f32, 1.0);
     d.rect(rule, DIM_COLOR).tag(HUD_TAG, MENU_ID);
     let picked = (row_count(world, menu.tab) > 0).then_some(menu.row as usize);
-    for (index, row) in rows(world, menu.tab).iter().enumerate() {
-        let y = ROWS_Y + ROW_H * index as f32;
+    for (place, (index, row)) in shown(world).iter().enumerate() {
+        let (index, y) = (*index, ROWS_Y + ROW_H * place as f32);
         if picked == Some(index) {
             put(d, y, &[part(0, ">", KEY_COLOR)]);
             if let Some(share) = workshop::progress(world) {

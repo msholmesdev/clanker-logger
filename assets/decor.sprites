@@ -1,0 +1,150 @@
+# The goods set down on the homestead (D70) that the town has none of: a
+# birdhouse on a post, fence posts and their rails, a table, a planter, a
+# picnic table, a signpost and a mailbox. The stool, the chair, the bench and
+# the lamp post are the town's (town.sprites).
+
+# A birdhouse on a post, set down on the homestead (D70): the birdhouse of a
+# town wall on a pine post, 8 by 14 from the bottom-left of its cell. A bird
+# visiting sits on its roof.
+sprite birdhouse_post
+origin 0 14
+shade topleft
+outline ramp k
+...hhh..
+..hhhhh.
+...nnn..
+...nkn..
+...nnn..
+...nnn..
+....h...
+....i...
+....i...
+....i...
+....i...
+....i...
+...hih..
+...hhh..
+
+# Fence posts set down (D70): a post in its cell, 8 by 9 from its
+# bottom-left; `fence_rail` joins it to the posts east of it.
+sprite fence_post
+origin 0 9
+shade topleft
+outline ramp k
+...jj...
+...ji...
+...ji...
+...ji...
+...ji...
+...ji...
+...ji...
+...ji...
+...hh...
+
+# The two rails from a fence post to the next east (D70), drawn with the
+# post, 16 by 9 from its bottom-left; no outline, so they meet the posts.
+sprite fence_rail
+origin 0 9
+shade topleft
+................
+................
+.....jjjjjj.....
+.....hhhhhh.....
+................
+.....jjjjjj.....
+.....hhhhhh.....
+................
+................
+
+# A maple table set down (D70), 16 by 8 from the bottom-left of its two
+# cells.
+sprite table
+origin 0 8
+shade topleft
+outline ramp k
+nnnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnnn
+mmmmmmmmmmmmmmmm
+.l............l.
+.m............m.
+.m............m.
+.m............m.
+.l............l.
+
+# A planter of flowers (D70): a pine box of yellow, red and cream flowers
+# among leaves, 16 by 9 from the bottom-left of its two cells.
+sprite planter
+origin 0 9
+shade topleft
+outline ramp k
+..E...x...w...E.
+.EgE.xgx.wgw.EgE
+.gdgggdgggdgggg.
+gggdgggggdgggdgg
+jjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiii
+ihiiiihiiiiihiii
+iiiiiiiiiiiiiiii
+hhhhhhhhhhhhhhhh
+
+# A picnic table of pine (D70), seen from in front: its far bench, the table
+# and its near bench, 24 by 13 from the bottom-left of its three by two cells.
+# The logger sits on the far bench, behind the table.
+sprite picnic
+origin 0 13
+shade topleft
+outline ramp k
+.jjjjjjjjjjjjjjjjjjjjjj.
+.hhhhhhhhhhhhhhhhhhhhhh.
+jjjjjjjjjjjjjjjjjjjjjjjj
+jjjjjjjjjjjjjjjjjjjjjjjj
+jjjjjjjjjjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiiiiiiiiiii
+..h..h............h..h..
+...hh..............hh...
+jjjjjjjjjjjjjjjjjjjjjjjj
+iiiiiiiiiiiiiiiiiiiiiiii
+.h..h..............h..h.
+.h...h............h...h.
+.h....h..........h....h.
+
+# A signpost (D70): a pine post with a board pointing each way, 13 by 16, its
+# origin a pixel in from the left so the post stands mid-cell.
+sprite signpost
+origin 1 16
+shade topleft
+outline ramp k
+....hh.......
+....ji.......
+.jjjjjjjjjj..
+.jhjhhjhjjjj.
+.iiiiiiiiii..
+....ji.......
+..jjjjjjjj...
+.jjhjhhjhj...
+..iiiiiiii...
+....ji.......
+....ji.......
+....ji.......
+....ji.......
+....ji.......
+...hjih......
+...hhhh......
+
+# A mailbox on a post (D70), its flag up, 8 by 11 from the bottom-left of its
+# cell.
+sprite mailbox
+origin 0 11
+shade topleft
+outline ramp k
+..qqqq..
+.qppppqx
+.qppppqx
+.qppppq.
+.oooooo.
+....i...
+....i...
+....i...
+....i...
+...hih..
+...hhh..

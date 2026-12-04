@@ -167,6 +167,11 @@ pub fn priced(start: &str) -> Tuning {
     tuning.workshop.bench = logger::workshop::Recipe { pay: 60, strokes: 8 };
     tuning.workshop.chair = logger::workshop::Recipe { pay: 70, strokes: 8 };
     tuning.workshop.table = logger::workshop::Recipe { pay: 150, strokes: 12 };
+    tuning.workshop.lamp = logger::workshop::Recipe { pay: 45, strokes: 8 };
+    tuning.workshop.planter = logger::workshop::Recipe { pay: 35, strokes: 6 };
+    tuning.workshop.picnic = logger::workshop::Recipe { pay: 110, strokes: 12 };
+    tuning.workshop.signpost = logger::workshop::Recipe { pay: 35, strokes: 6 };
+    tuning.workshop.mailbox = logger::workshop::Recipe { pay: 30, strokes: 5 };
     tuning.warehouse.capacity = 12;
     tuning
 }

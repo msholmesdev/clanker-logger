@@ -141,8 +141,18 @@ pub enum Event {
     Shelved { good: workshop::Good, count: u32, shelf: u32 },
     /// The shelf had no room for the goods (D59).
     ShelfFull { good: workshop::Good },
-    /// `b` with goods in the arms, which are not set down on the ground (D59).
+    /// `b` with goods in the arms in town, which are not set down there (D59).
     SetDownRefused { good: workshop::Good },
+    /// A good set down on the homestead as decoration `decor`, its cells from
+    /// `cell` (D70).
+    Placed { decor: u32, good: workshop::Good, cell: Cell },
+    /// `b` with goods in the arms where the ghost shows they may not stand.
+    PlaceRefused { good: workshop::Good, why: crate::decor::Refusal },
+    /// Decoration `decor` picked up into the arms.
+    PickedUp { decor: u32, good: workshop::Good },
+    /// The logger sat on decoration `decor`, and got up from it.
+    Sat { decor: u32 },
+    StoodUp { decor: u32 },
     /// The truck parked at a stop in town (D59).
     Parked { stop: errand::Stop },
     /// The truck's bed is full, and piece `piece` stays carried.

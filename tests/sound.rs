@@ -68,6 +68,11 @@ fn every_event() -> Vec<Event> {
         Event::Shelved { good: Good::Stool, count: 2, shelf: 2 },
         Event::ShelfFull { good: Good::Stool },
         Event::SetDownRefused { good: Good::Stool },
+        Event::Placed { decor: 9, good: Good::Bench, cell: Cell::new(30, 50) },
+        Event::PlaceRefused { good: Good::Bench, why: logger::decor::Refusal::Ground },
+        Event::PickedUp { decor: 9, good: Good::Bench },
+        Event::Sat { decor: 9 },
+        Event::StoodUp { decor: 9 },
         Event::Parked { stop: logger::errand::Stop::Home1 },
         Event::Given { quest: logger::quests::Quest::Fence, count: 1, given: 1 },
         Event::TrainDue { heading: Facing::Down, x: 620.0, y: 380.0 },
@@ -132,10 +137,11 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
     // Only the train leaving, the order rotated off and a pine grown in the
     // night, an animal startled (D36), the trip to town or home (D46), a
     // fade with no sound of its own yet, the barn built at morning (D56),
-    // heard under the morning's chime, and the truck parked in town (D59),
-    // heard as the logger gets out, are silent.
+    // heard under the morning's chime, the truck parked in town (D59),
+    // heard as the logger gets out, and getting up from a seat (D70) are
+    // silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 7, "{silent:?}");
+    assert_eq!(silent.len(), 8, "{silent:?}");
 }
 
 #[test]
@@ -162,6 +168,7 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "shelf_full",
         "take_refused",
         "set_down_refused",
+        "place_refused",
     ];
     let events = every_event();
     for event in &events {

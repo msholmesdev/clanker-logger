@@ -1,0 +1,676 @@
+//! Decorations on the homestead (D70). The workshop's goods, taken out of
+//! the warehouse an armful at a time, are set down on the homestead's open
+//! ground: carrying them, `b` puts one down where a ghost shows on the cells
+//! ahead of the logger, a good's `size` of them, cream where it may stand and
+//! barn red where it may not. It stands there, solid, until it is picked up
+//! again: `a` held at it lifts it into the arms, as a piece is lifted (D23),
+//! or a fresh `a` adds it to an armful of the same good with room.
+//!
+//! Each decoration's cells are of a solid kind that looks like the ground it
+//! stands on: `prop` on grass, whose tile is nothing, `decor_dirt` on dirt and
+//! `decor_gravel` on gravel, so walking, driving, falls, pieces put down and
+//! the animals all keep off it as they keep off a building. Picked up, its
+//! cells are the ground they were.
+//!
+//! Grass, dirt and gravel take a decoration; water, the track, buildings and
+//! trees do not, and what has to stay clear does not: the drop zone, the barn's
+//! lot and apron, the track, and where the logger wakes, the cow, the truck
+//! and the tractor arrive or wait. Wood lying on a cell, a stump, the cow and
+//! its trail, the truck, the tractor and its trailer, and an animal on it
+//! refuse it.
+//!
+//! Small touches: a tap of `a` at a seat (a stool, a chair, a bench or a
+//! picnic table) sits the logger on it, facing out, and any button gets them
+//! up; sitting still, they startle no animal. A bird visits a birdhouse by
+//! day, now and then, and flies off when the logger comes near. A lamp post
+//! is lit from dusk to dawn as the town's lamps are (`clock`).
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::felling::{BLOCKED_COLOR, CLEAR_COLOR};
+use crate::trees::GROUND_KIND;
+use crate::{Armful, Event, Facing, Good, World, barn, clock, cow, felling, planting, rail, town, warehouse};
+
+/// The solid kinds under a decoration, by the ground they look like.
+pub const ON_GRASS: &str = "prop";
+pub const ON_DIRT: &str = "decor_dirt";
+pub const ON_GRAVEL: &str = "decor_gravel";
+pub const SOLID_KINDS: [&str; 3] = [ON_GRASS, ON_DIRT, ON_GRAVEL];
+
+/// The tags of a decoration's sprites and shadow, with its id; of the ghost;
+/// of a bird on a birdhouse; and of a lamp post's light.
+pub const DECOR_TAG: &str = "decor";
+pub const DECOR_SHADOW_TAG: &str = "decor_shadow";
+pub const GHOST_TAG: &str = "decor_ghost";
+pub const PERCH_TAG: &str = "perch";
+pub const LAMP_LIGHT_TAG: &str = "decor_lamp";
+
+/// The logger's frame sitting, facing down (D70), as the townsfolk's (D54).
+pub const SIT_FRAME: u32 = 18;
+
+/// How far a decoration's shadow falls from it, as the warehouse's does.
+pub const SHADOW: Vec2 = vec2(3.0, 2.0);
+
+/// Where a bird sits on a birdhouse post, from its base; how long a visit
+/// lasts, in steps of the day; and how few visits bring one.
+pub const PERCH: Vec2 = vec2(4.0, -14.0);
+pub const VISIT_STEPS: u32 = 120 * 60;
+pub const VISIT_ONE_IN: u32 = 2;
+
+/// How far above its foot a lamp post's lantern is.
+pub const LAMP_UP: f32 = 16.0;
+
+/// The spawns kept clear of decorations, and how many cells round each,
+/// across and down: where the logger wakes and comes home from town, and
+/// where the cow, the truck and the tractor arrive or wait.
+pub const KEEP_CLEAR: [(&str, u32, u32); 6] = [
+    ("start", 1, 1),
+    (town::FROM_TOWN, 1, 1),
+    ("cow", 3, 2),
+    ("truck", 3, 2),
+    (town::COW_ROAD, 3, 2),
+    (town::TRUCK_ROAD, 3 + crate::tractor::ROAD_EAST, 2),
+];
+
+/// The ground a decoration stands on, which its cells are again once it is
+/// picked up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ground {
+    Grass,
+    Dirt,
+    Gravel,
+}
+
+impl Ground {
+    /// The ground of a cell of `kind`, if it takes a decoration.
+    pub fn of(kind: &str) -> Option<Ground> {
+        match kind {
+            GROUND_KIND => Some(Ground::Grass),
+            "dirt" => Some(Ground::Dirt),
+            "gravel" => Some(Ground::Gravel),
+            _ => None,
+        }
+    }
+
+    /// Its kind of cell.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Ground::Grass => GROUND_KIND,
+            Ground::Dirt => "dirt",
+            Ground::Gravel => "gravel",
+        }
+    }
+
+    /// The solid kind that looks like it, under a decoration.
+    pub fn solid(self) -> &'static str {
+        match self {
+            Ground::Grass => ON_GRASS,
+            Ground::Dirt => ON_DIRT,
+            Ground::Gravel => ON_GRAVEL,
+        }
+    }
+}
+
+/// A good set down on the homestead.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decor {
+    pub id: u32,
+    pub good: Good,
+    /// The bottom-left cell of its cells.
+    pub cell: Cell,
+    /// The ground under each of its cells, in reading order.
+    pub under: Vec<Ground>,
+}
+
+impl Decor {
+    /// Its cells, in reading order.
+    pub fn cells(&self) -> Vec<Cell> {
+        cells_from(self.cell, self.good.size())
+    }
+}
+
+/// Where the logger sits: the decoration's id and which of its seats, from
+/// the left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seat {
+    pub decor: u32,
+    pub place: u32,
+}
+
+/// The decorations and what the logger is doing with them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Yard {
+    /// What stands on the homestead, in the order it was set down.
+    pub placed: Vec<Decor>,
+    /// Steps `a` has been held at a decoration, until it is let go as a tap
+    /// or held long enough to lift.
+    pub press: Option<u32>,
+    /// The seat the logger sits on.
+    pub seat: Option<Seat>,
+    /// The birdhouses whose bird has flown off this visit, with the visit.
+    pub flown: Vec<(u32, u32)>,
+}
+
+/// Why a decoration is not set down where its ghost shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum Refusal {
+    /// A cell is not grass, dirt or gravel, or off the map.
+    Ground,
+    /// A decoration stands on a cell.
+    Taken { decor: u32 },
+    /// A cell has to stay clear: the drop zone, the barn's lot or apron, the
+    /// track, or where something arrives.
+    KeepClear,
+    /// A stump stands on it.
+    Stump,
+    /// Felled trunk or piece `trunk` lies on it.
+    Trunk { trunk: u32 },
+    /// The cow, its sled or its trail is on it.
+    Cow,
+    /// The truck, the tractor or the trailer.
+    Truck,
+    /// An animal stands on it.
+    Animal,
+}
+
+/// The cells ahead where the armful's good would stand, its bottom-left, and
+/// why it may not, if it may not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub corner: Cell,
+    pub cells: Vec<Cell>,
+    pub refused: Option<Refusal>,
+}
+
+/// The `size` cells up and right of `corner`, the bottom-left, in reading
+/// order.
+pub fn cells_from(corner: Cell, (w, h): (u32, u32)) -> Vec<Cell> {
+    let top = (corner.row + 1).saturating_sub(h);
+    (top..=corner.row)
+        .flat_map(|row| (corner.col..corner.col + w).map(move |col| Cell::new(col, row)))
+        .collect()
+}
+
+/// The bottom-left of a good of `size` set down from `ahead`, the cell ahead
+/// of the logger: away from them the way they face, and across it from that
+/// cell, centered on it when it is three wide. None off the map's top or left.
+pub fn corner_from(ahead: Cell, facing: Facing, (w, h): (u32, u32)) -> Option<Cell> {
+    let (col, row) = (ahead.col as i64, ahead.row as i64);
+    let (w, h) = (w as i64, h as i64);
+    let (col, row) = match facing {
+        Facing::Up => (col - (w - 1) / 2, row),
+        Facing::Down => (col - (w - 1) / 2, row + h - 1),
+        Facing::Right => (col, row),
+        Facing::Left => (col - w + 1, row),
+    };
+    let top = row - h + 1;
+    (col >= 0 && top >= 0).then(|| Cell::new(col as u32, row as u32))
+}
+
+/// Whether the logger can do anything with decorations now: at home, on foot,
+/// with no menu and cut mode shut.
+fn about(world: &World) -> bool {
+    !town::here(world)
+        && world.menu.is_none()
+        && world.cut.is_none()
+        && !crate::truck::riding(world)
+        && world.overview.is_none()
+}
+
+/// Where the good in the arms would stand set down now, and whether it may.
+pub fn spot(world: &World) -> Option<Spot> {
+    let arms = world.arms?;
+    if !about(world) {
+        return None;
+    }
+    let ahead = planting::ahead(&world.player, &world.map)?;
+    let size = arms.good.size();
+    let Some(corner) = corner_from(ahead, world.player.facing, size) else {
+        return Some(Spot {
+            corner: ahead,
+            cells: vec![ahead],
+            refused: Some(Refusal::Ground),
+        });
+    };
+    let cells = cells_from(corner, size);
+    let refused = refusal(world, &cells);
+    Some(Spot { corner, cells, refused })
+}
+
+/// The boxes kept clear of decorations: the drop zone, the barn's lot and
+/// its apron, the track, the rail station's depot, car and loading zone
+/// (D66), and round the spawns of `KEEP_CLEAR`.
+pub fn kept_clear(world: &World) -> Vec<Rect> {
+    let map = &world.map;
+    let (w, h) = map.cell_size();
+    let (w, h) = (w as f32, h as f32);
+    let mut rects = vec![warehouse::drop_zone(map, world.warehouse), barn::lot(world), rail::track(map)];
+    let (x, y) = barn::apron(world);
+    rects.push(Rect::new(x as f32 - 2.5 * w, y as f32 - 1.5 * h, 5.0 * w, 3.0 * h));
+    if crate::station::site(map).is_some() {
+        rects.extend(crate::station::solid(map).into_iter().map(|cell| map.cell_rect(cell)));
+        rects.push(crate::station::zone(map));
+    }
+    for (spawn, across, down) in KEEP_CLEAR {
+        for cell in map.spawns_of(spawn) {
+            let rect = map.cell_rect(cell);
+            let (across, down) = (across as f32, down as f32);
+            rects.push(Rect::new(
+                rect.x - across * w,
+                rect.y - down * h,
+                (2.0 * across + 1.0) * w,
+                (2.0 * down + 1.0) * h,
+            ));
+        }
+    }
+    rects
+}
+
+/// Why `cells` take no decoration, if they do not.
+pub fn refusal(world: &World, cells: &[Cell]) -> Option<Refusal> {
+    let map = &world.map;
+    if let Some(decor) = (world.yard.placed.iter()).find(|decor| decor.cells().iter().any(|cell| cells.contains(cell))) {
+        return Some(Refusal::Taken { decor: decor.id });
+    }
+    if cells.iter().any(|&cell| map.kind(cell).and_then(Ground::of).is_none()) {
+        return Some(Refusal::Ground);
+    }
+    let rects: Vec<Rect> = cells.iter().map(|&cell| map.cell_rect(cell)).collect();
+    let clear = kept_clear(world);
+    // A box only touching a cell along its edge does not hold it.
+    let inside = |a: Rect, b: Rect| a.overlaps(Rect::new(b.x + 0.5, b.y + 0.5, b.w - 1.0, b.h - 1.0));
+    if rects.iter().any(|&rect| clear.iter().any(|&keep| inside(keep, rect))) {
+        return Some(Refusal::KeepClear);
+    }
+    if world.stumps.iter().any(|stump| cells.contains(&stump.cell)) {
+        return Some(Refusal::Stump);
+    }
+    if let Some(trunk) = (world.trunks.iter()).find(|trunk| trunk.cells(map).iter().any(|cell| cells.contains(cell))) {
+        return Some(Refusal::Trunk { trunk: trunk.id });
+    }
+    if cells.iter().any(|&cell| cow::on_cell(world, cell)) {
+        return Some(Refusal::Cow);
+    }
+    if cells.iter().any(|&cell| {
+        crate::truck::near_cell(world, cell)
+            || crate::tractor::near_cell(world, cell)
+            || crate::trailer::near_cell(world, cell)
+            || crate::truck_trailer::near_cell(world, cell)
+    }) {
+        return Some(Refusal::Truck);
+    }
+    let on = |animal: &crate::Animal, rect: Rect| {
+        crate::animals::body_rect(animal.kind, animal.at).overlaps(rect)
+            || crate::animals::feet_rect(animal.at).overlaps(rect)
+    };
+    let standing = world.wildlife.animals.iter().filter(|animal| !animal.flying());
+    if standing.into_iter().any(|animal| rects.iter().any(|&rect| on(animal, rect))) {
+        return Some(Refusal::Animal);
+    }
+    None
+}
+
+/// The index of the decoration in reach in front of the logger, if any.
+pub fn faced(world: &World) -> Option<usize> {
+    if !about(world) {
+        return None;
+    }
+    let cell = felling::nearest_in_reach(&world.player, &world.map, |kind| SOLID_KINDS.contains(&kind))?;
+    world.yard.placed.iter().position(|decor| decor.cells().contains(&cell))
+}
+
+/// Whether a fresh `a` would add the decoration faced to the armful carried:
+/// the same good, with room in the armful.
+pub fn can_add(world: &World) -> bool {
+    let (Some(arms), Some(index)) = (world.arms, faced(world)) else { return false };
+    world.yard.placed[index].good == arms.good && arms.count < arms.good.armful()
+}
+
+/// Sets the good in the arms down at `spot`, which must take it: its cells
+/// solid, one out of the arms.
+pub fn place(world: &mut World, spot: &Spot, events: &mut Vec<Event>) {
+    let Some(arms) = world.arms else { return };
+    let under: Vec<Ground> = (spot.cells.iter())
+        .map(|&cell| world.map.kind(cell).and_then(Ground::of).unwrap_or(Ground::Grass))
+        .collect();
+    for (&cell, ground) in spot.cells.iter().zip(&under) {
+        world.map.set(cell, ground.solid());
+    }
+    let id = world.ids.next_id();
+    world.yard.placed.push(Decor {
+        id,
+        good: arms.good,
+        cell: spot.corner,
+        under,
+    });
+    crate::haul::drop_from_arms(world, 1);
+    events.push(Event::Placed {
+        decor: id,
+        good: arms.good,
+        cell: spot.corner,
+    });
+}
+
+/// `b` with goods in the arms at home: one set down where the ghost shows, or
+/// refused.
+pub fn put_down(world: &mut World, events: &mut Vec<Event>) {
+    let (Some(arms), Some(spot)) = (world.arms, spot(world)) else { return };
+    match spot.refused {
+        Some(why) => events.push(Event::PlaceRefused { good: arms.good, why }),
+        None => place(world, &spot, events),
+    }
+}
+
+/// Picks decoration `index` up into the arms, its cells the ground they were.
+pub fn pick_up(world: &mut World, index: usize, events: &mut Vec<Event>) {
+    let decor = world.yard.placed.remove(index);
+    for (cell, ground) in decor.cells().into_iter().zip(&decor.under) {
+        world.map.set(cell, ground.kind());
+    }
+    world.arms = match world.arms {
+        Some(arms) if arms.good == decor.good => Some(Armful { count: arms.count + 1, ..arms }),
+        _ => Some(Armful { good: decor.good, count: 1 }),
+    };
+    events.push(Event::PickedUp {
+        decor: decor.id,
+        good: decor.good,
+    });
+}
+
+/// One step with empty hands, after felling and lifting have had the buttons:
+/// a fresh `a` at a decoration starts a press; let go before `lift_steps` it
+/// sits the logger on a seat, and held that long it lifts it. Returns whether
+/// the logger stands still this step.
+pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    let lift = world.tuning.haul.lift_steps;
+    if let Some(steps) = world.yard.press {
+        if !input.a {
+            world.yard.press = None;
+            if steps < lift
+                && let Some(index) = faced(world)
+                && world.yard.placed[index].good.seats() > 0
+            {
+                sit(world, index, events);
+            }
+            return true;
+        }
+        let steps = steps.saturating_add(1);
+        world.yard.press = Some(steps);
+        if steps == lift {
+            world.yard.press = None;
+            if let Some(index) = faced(world) {
+                pick_up(world, index, events);
+            }
+        }
+        return true;
+    }
+    if world.player.chop.is_some() || !input.newly_pressed(&world.prev_input).a || faced(world).is_none() {
+        return false;
+    }
+    world.yard.press = Some(1);
+    world.player.walk = 0;
+    world.player.idle = 0;
+    true
+}
+
+/// Sits the logger on decoration `index`, on its seat nearest them.
+pub fn sit(world: &mut World, index: usize, events: &mut Vec<Event>) {
+    let decor = &world.yard.placed[index];
+    let feet = world.player.feet().x;
+    let place = (0..decor.good.seats())
+        .min_by_key(|&place| (sit_feet(&world.map, decor, place).x - feet).abs() as i32)
+        .unwrap_or(0);
+    world.yard.seat = Some(Seat { decor: decor.id, place });
+    world.player.walk = 0;
+    world.player.idle = 0;
+    events.push(Event::Sat { decor: decor.id });
+}
+
+/// Whether the logger sits on a seat.
+pub fn seated(world: &World) -> bool {
+    world.yard.seat.is_some()
+}
+
+/// One step sitting: any button freshly pressed gets the logger up, where
+/// they stood. They do nothing else. Returns true: they stand still.
+pub fn step_seated(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
+    let pressed = input.newly_pressed(&world.prev_input);
+    let any = pressed.left || pressed.right || pressed.up || pressed.down || pressed.a || pressed.b;
+    if any && let Some(seat) = world.yard.seat.take() {
+        events.push(Event::StoodUp { decor: seat.decor });
+    }
+    true
+}
+
+/// The bottom-left of a decoration in the world, where its sprite's origin
+/// goes.
+pub fn base(map: &Map, decor: &Decor) -> Vec2 {
+    let rect = map.cell_rect(decor.cell);
+    vec2(rect.x, rect.bottom())
+}
+
+/// Where the logger's feet are drawn sitting on seat `place` of `decor`, from
+/// the left, and the y it is sorted by among the figures: over a stool, a
+/// chair or a bench, and behind a picnic table, on its far bench.
+pub fn sit_feet(map: &Map, decor: &Decor, place: u32) -> Vec2 {
+    let base = base(map, decor);
+    let x = base.x + 4.0 + 8.0 * place as f32;
+    match decor.good {
+        Good::Bench => vec2(x, base.y - 3.0),
+        Good::Picnic => vec2(x, base.y - 11.0),
+        _ => vec2(x, base.y - 2.0),
+    }
+}
+
+/// The y the logger sitting is sorted by among the figures.
+pub fn sit_foot(map: &Map, decor: &Decor) -> i32 {
+    let foot = base(map, decor).y as i32;
+    match decor.good {
+        Good::Picnic => foot - 1,
+        _ => foot + 1,
+    }
+}
+
+/// The seat the logger sits on, with where their feet are drawn and the y
+/// they are sorted by.
+pub fn sitting(world: &World) -> Option<(Vec2, i32)> {
+    let seat = world.yard.seat?;
+    let decor = world.yard.placed.iter().find(|decor| decor.id == seat.decor)?;
+    Some((sit_feet(&world.map, decor, seat.place), sit_foot(&world.map, decor)))
+}
+
+/// The visit of the day now: birds come and go on birdhouses visit by visit.
+pub fn visit(world: &World) -> u32 {
+    world.clock.tick / VISIT_STEPS
+}
+
+/// Whether a bird sits on `decor`, a birdhouse, now: by day, one visit in
+/// `VISIT_ONE_IN`, by a hash of the day, the visit and its id, until it flies.
+pub fn perched(world: &World, decor: &Decor) -> bool {
+    if decor.good != Good::Birdhouse || clock::now(world) != clock::Part::Day {
+        return false;
+    }
+    let visit = visit(world);
+    let key = world.clock.day.wrapping_mul(97).wrapping_add(visit);
+    crate::trees::hash(key, decor.id + 7).is_multiple_of(VISIT_ONE_IN) && !world.yard.flown.contains(&(decor.id, visit))
+}
+
+/// Where the bird on a birdhouse sits.
+pub fn perch_at(map: &Map, decor: &Decor) -> Vec2 {
+    base(map, decor) + PERCH
+}
+
+/// The decorations' part of a step at home: a bird on a birdhouse flies off
+/// as a bird of the wildlife (D36) when the logger, on foot and not sitting,
+/// comes within its `shy`. Last visit's flights are forgotten.
+pub fn step(world: &mut World, events: &mut Vec<Event>) {
+    let visit = visit(world);
+    world.yard.flown.retain(|&(_, at)| at == visit);
+    if town::here(world) || seated(world) || crate::truck::riding(world) || crate::clock::asleep(world) {
+        return;
+    }
+    let feet = world.player.feet();
+    let shy = world.tuning.animals.bird.shy;
+    let flushed: Vec<(u32, Vec2)> = (world.yard.placed.iter())
+        .filter(|decor| perched(world, decor))
+        .map(|decor| (decor.id, perch_at(&world.map, decor)))
+        .filter(|&(_, at)| at.distance(feet) < shy)
+        .collect();
+    for (id, at) in flushed {
+        world.yard.flown.push((id, visit));
+        crate::animals::flush(world, at, feet, events);
+    }
+}
+
+/// Where each lamp post's lantern is, for the night's light.
+pub fn lamps(world: &World) -> Vec<(u32, Vec2)> {
+    (world.yard.placed.iter())
+        .filter(|decor| decor.good == Good::Lamp)
+        .map(|decor| (decor.id, base(&world.map, decor) + vec2(4.0, -LAMP_UP)))
+        .collect()
+}
+
+/// Whether `decor` may show in `view`.
+pub fn may_show(map: &Map, decor: &Decor, view: Rect) -> bool {
+    let base = base(map, decor);
+    Rect::new(base.x - 8.0, base.y - 32.0, 48.0, 40.0).overlaps(view)
+}
+
+/// The sprite of a good set down, and where its origin goes from the base.
+fn sprite(good: Good) -> (&'static str, Vec2) {
+    match good {
+        Good::Birdhouse => ("birdhouse_post", Vec2::ZERO),
+        Good::Stool => ("stool", Vec2::ZERO),
+        Good::Posts => ("fence_post", Vec2::ZERO),
+        Good::Bench => ("bench", Vec2::ZERO),
+        Good::Chair => ("chair", Vec2::ZERO),
+        Good::Table => ("table", Vec2::ZERO),
+        Good::Lamp => ("lamp", vec2(4.0, 0.0)),
+        Good::Planter => ("planter", Vec2::ZERO),
+        Good::Picnic => ("picnic", Vec2::ZERO),
+        Good::Signpost => ("signpost", Vec2::ZERO),
+        Good::Mailbox => ("mailbox", Vec2::ZERO),
+    }
+}
+
+/// Whether fence posts stand in `cell`.
+fn posts_in(world: &World, cell: Cell) -> bool {
+    (world.yard.placed.iter()).any(|decor| decor.good == Good::Posts && decor.cell == cell)
+}
+
+/// A decoration, among the figures: its sprite, the rails to the fence posts
+/// east of fence posts, and a bird on a birdhouse it visits.
+pub fn draw(world: &World, index: usize, d: &mut DrawList) {
+    let decor = &world.yard.placed[index];
+    let base = base(&world.map, decor);
+    let (name, at) = sprite(decor.good);
+    d.sprite(name, base + at).tag(DECOR_TAG, decor.id);
+    if decor.good == Good::Posts && posts_in(world, Cell::new(decor.cell.col + 1, decor.cell.row)) {
+        d.sprite("fence_rail", base).tag(DECOR_TAG, decor.id);
+    }
+    if perched(world, decor) {
+        d.sprite("bird", perch_at(&world.map, decor)).tag(PERCH_TAG, decor.id);
+    }
+}
+
+/// The logger sitting, facing down, at `feet`.
+pub fn draw_sitting(feet: Vec2, d: &mut DrawList) {
+    d.sprite("logger", feet).frame(SIT_FRAME).tag(crate::PLAYER_TAG, 0);
+}
+
+/// The decorations' shadows in `view`, drawn with the other shadows.
+pub fn draw_shadows(world: &World, view: Rect, d: &mut DrawList) {
+    for decor in world.yard.placed.iter().filter(|decor| may_show(&world.map, decor, view)) {
+        let (name, at) = sprite(decor.good);
+        d.sprite(name, base(&world.map, decor) + at + SHADOW)
+            .blend(Blend::Darker)
+            .tag(DECOR_SHADOW_TAG, decor.id);
+    }
+}
+
+/// The ghost of where the armful's good would stand, a shade lighter on the
+/// ground, under the figures.
+pub fn draw_ground(world: &World, d: &mut DrawList) {
+    let Some(spot) = spot(world) else { return };
+    for &cell in &spot.cells {
+        d.rect(world.map.cell_rect(cell), Color::WHITE).blend(Blend::Lighter).tag(GHOST_TAG, 0);
+    }
+}
+
+/// The ghost's corners round its cells, cream, or barn red where it may not
+/// stand, over the figures, as planting's are.
+pub fn draw_ghost(world: &World, d: &mut DrawList) {
+    let Some(spot) = spot(world) else { return };
+    let first = world.map.cell_rect(spot.cells[0]);
+    let last = world.map.cell_rect(spot.cells[spot.cells.len() - 1]);
+    let rect = Rect::new(first.x, first.y, last.right() - first.x, last.bottom() - first.y);
+    let color = if spot.refused.is_some() { BLOCKED_COLOR } else { CLEAR_COLOR };
+    let corner = planting::CORNER;
+    let (left, top) = (rect.x, rect.y);
+    let (right, bottom) = (rect.right() - 1.0, rect.bottom() - 1.0);
+    for (x, y, across, down) in [
+        (left, top, 1.0, 1.0),
+        (right, top, -1.0, 1.0),
+        (left, bottom, 1.0, -1.0),
+        (right, bottom, -1.0, -1.0),
+    ] {
+        let arm_x = if across > 0.0 { x } else { x - corner + 1.0 };
+        let arm_y = if down > 0.0 { y } else { y - corner + 1.0 };
+        d.rect(Rect::new(arm_x, y, corner, 1.0), color).tag(GHOST_TAG, 0);
+        d.rect(Rect::new(x, arm_y, 1.0, corner), color).tag(GHOST_TAG, 0);
+    }
+}
+
+/// Each decoration stands on its own cells, each of the solid kind of the
+/// ground under it, and every such cell of the homestead is one's; a press
+/// only with empty hands; and the logger sits only at home with empty hands,
+/// on a seat there is.
+pub fn check(world: &World) -> Result<(), String> {
+    let map = &world.map;
+    let mut taken: Vec<Cell> = Vec::new();
+    for decor in &world.yard.placed {
+        let cells = decor.cells();
+        if cells.len() != decor.under.len() {
+            return Err(format!("decoration {} has {} cells and {} grounds", decor.id, cells.len(), decor.under.len()));
+        }
+        for (cell, ground) in cells.iter().zip(&decor.under) {
+            if map.kind(*cell) != Some(ground.solid()) {
+                return Err(format!(
+                    "decoration {} is on cell {cell}, which is {:?}, not {}",
+                    decor.id,
+                    map.kind(*cell),
+                    ground.solid()
+                ));
+            }
+            if taken.contains(cell) {
+                return Err(format!("decoration {} shares cell {cell}", decor.id));
+            }
+            taken.push(*cell);
+        }
+    }
+    let solid = SOLID_KINDS.iter().map(|kind| crate::trees::count_kind(map, kind)).sum::<usize>();
+    if solid != taken.len() {
+        return Err(format!("the homestead has {solid} decoration cells and its decorations {}", taken.len()));
+    }
+    if world.yard.press.is_some() && crate::haul::hands_full(world) {
+        return Err("a press at a decoration with full hands".to_string());
+    }
+    if let Some(seat) = world.yard.seat {
+        let Some(decor) = world.yard.placed.iter().find(|decor| decor.id == seat.decor) else {
+            return Err(format!("sitting on decoration {}, which is not there", seat.decor));
+        };
+        if seat.place >= decor.good.seats() {
+            return Err(format!("sitting on seat {} of a {:?}", seat.place, decor.good));
+        }
+        if crate::haul::hands_full(world) || town::here(world) {
+            return Err("sitting with full hands or in town".to_string());
+        }
+    }
+    Ok(())
+}

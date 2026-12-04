@@ -169,6 +169,9 @@ fn keys(world: &World) -> Vec<Hint> {
         }
         return hints;
     }
+    if crate::decor::seated(world) {
+        return vec![key("X", "get up")];
+    }
     if let Some(cut) = world.cut {
         let mut hints = Vec::new();
         if bucking::piece_at(&world.trunks, cut.line, cut.mark).is_some() {
@@ -225,6 +228,17 @@ fn keys(world: &World) -> Vec<Hint> {
             });
         } else if truck::can_load(world) {
             hints.push(load_truck(world));
+        } else if crate::decor::can_add(world) {
+            hints.push(key("Z", "pick up"));
+        }
+        if let Some(spot) = crate::decor::spot(world)
+            && !warehouse::in_zone(world)
+            && !crate::decor::can_add(world)
+        {
+            hints.push(match spot.refused {
+                None => key("X", "set down"),
+                Some(why) => note(set_down_refused(why)),
+            });
         }
         road(world, &mut hints);
         if hints.is_empty() {
@@ -279,6 +293,12 @@ fn keys(world: &World) -> Vec<Hint> {
         } else {
             hints.push(note("too heavy to lift"));
         }
+    }
+    if let Some(index) = crate::decor::faced(world) {
+        if world.yard.placed[index].good.seats() > 0 {
+            hints.push(key("Z", "sit"));
+        }
+        hints.push(key("hold Z", "pick up"));
     }
     if truck::can_board(world) || crate::tractor::can_board(world) {
         hints.push(key("Z", "drive"));
@@ -340,6 +360,21 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     road(world, &mut hints);
     hints
+}
+
+/// Why a good carried would not stand where its ghost shows (D70).
+fn set_down_refused(why: crate::decor::Refusal) -> &'static str {
+    use crate::decor::Refusal;
+    match why {
+        Refusal::Ground => "not on this ground",
+        Refusal::Taken { .. } => "cell taken",
+        Refusal::KeepClear => "keep this clear",
+        Refusal::Stump => "stump in the way",
+        Refusal::Trunk { .. } => "wood in the way",
+        Refusal::Cow => "cow in the way",
+        Refusal::Truck => "vehicle in the way",
+        Refusal::Animal => "animal in the way",
+    }
 }
 
 /// In the tractor, the keys of what it carries on each end (D58, D60, D64),

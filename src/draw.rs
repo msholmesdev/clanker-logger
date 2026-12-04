@@ -16,7 +16,7 @@
 use engine::prelude::*;
 
 use crate::{
-    World, animals, bucking, camera, clock, cow, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
+    World, animals, bucking, camera, clock, cow, decor, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
     barn, grapple, smoke, station, town, tractor, trailer, trees, truck, truck_trailer, warehouse, water, wood,
 };
 
@@ -48,6 +48,8 @@ enum Thing {
     StationSign,
     StationHouse,
     StationCar,
+    /// A good set down on the homestead (D70): an index into its decorations.
+    Decor(usize),
 }
 
 /// The whole frame.
@@ -69,7 +71,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     ground(world, view, d);
     let things = things(world, view);
     figures(world, &things, d);
-    if hidden(world, &things) {
+    if !decor::seated(world) && hidden(world, &things) {
         player::draw_cap(&world.player, &world.tuning.player, d);
     }
     felling::draw(world, d);
@@ -78,6 +80,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     trailer::draw_over(world, d);
     grapple::draw_over(world, d);
     planting::draw_ghost(world, d);
+    decor::draw_ghost(world, d);
     animals::draw_flying(world, view, d);
     smoke::draw(world, d);
     clock::draw_lights(world, d);
@@ -99,6 +102,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     station::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
     planting::draw_shadows(world, view, d);
+    decor::draw_shadows(world, view, d);
     wood::draw_shadows(&world.trunks, &world.map, view, d);
     cow::draw_shadow(world, d);
     truck::draw_shadow(world, d);
@@ -107,7 +111,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     trailer::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
-    if !truck::riding(world) {
+    if !truck::riding(world) && !decor::seated(world) {
         player::draw_shadow(&world.player, d);
     }
     wood::draw(&world.trunks, &world.map, view, d);
@@ -120,6 +124,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     felling::draw_ground(world, d);
     haul::draw_ground(world, d);
     planting::draw_ground(world, d);
+    decor::draw_ground(world, d);
 }
 
 /// The standing sprites that may show in `view`, each with the y of its foot,
@@ -176,7 +181,14 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
         things.push((house, Thing::StationHouse));
         things.push((car, Thing::StationCar));
     }
-    if !truck::riding(world) {
+    for (index, placed) in world.yard.placed.iter().enumerate() {
+        if decor::may_show(&world.map, placed, view) {
+            things.push((decor::base(&world.map, placed).y as i32, Thing::Decor(index)));
+        }
+    }
+    if let Some((_, foot)) = decor::sitting(world) {
+        things.push((foot, Thing::Player));
+    } else if !truck::riding(world) {
         things.push((world.player.feet().y as i32, Thing::Player));
     }
     for (index, (foot, at, ..)) in rail::drawables(world).into_iter().enumerate() {
@@ -230,6 +242,12 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::StationSign => station::draw_sign(world, d),
             Thing::StationHouse => station::draw_house(world, d),
             Thing::StationCar => station::draw_car(world, d),
+            Thing::Decor(index) => decor::draw(world, index, d),
+            Thing::Player if decor::seated(world) => {
+                if let Some((feet, _)) = decor::sitting(world) {
+                    decor::draw_sitting(feet, d);
+                }
+            }
             Thing::Player => {
                 player::draw_tool(&world.player, true, d);
                 haul::draw_load(world, true, d);

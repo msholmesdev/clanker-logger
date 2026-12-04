@@ -363,10 +363,11 @@ fn every_item_is_described_in_the_lines_the_panel_has() {
 }
 
 #[test]
-fn every_shop_tab_fits_its_rows_over_the_description() {
-    // The most rows any store's shop lists, with everything on sale, stay above the rule.
+fn every_shop_tab_fits_the_rows_it_shows_over_the_description() {
+    // The most rows any store's shop shows at once, with everything on sale,
+    // stay above the rule; the rest scroll (D70).
     for store in [Store::Warehouse, Store::Farm, Store::Hardware, Store::Garage] {
-        let rows = Item::ALL.iter().filter(|item| item.store() == Some(store)).count();
+        let rows = Item::ALL.iter().filter(|item| item.store() == Some(store)).count().min(logger::menu::ROWS_SHOWN);
         let bottom = ROWS_Y + ROW_H * (rows - 1) as f32 + 8.0;
         assert!(bottom < ABOUT_RULE_Y, "{store:?}'s {rows} rows reach {bottom}");
     }
