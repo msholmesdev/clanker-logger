@@ -147,6 +147,9 @@ pub fn priced(start: &str) -> Tuning {
     tuning.shop.grinder_price = 1000;
     tuning.shop.workshop_price = 500;
     tuning.workshop.shelf = 12;
+    tuning.shop.rack_price = 150;
+    tuning.workshop.rack = 12;
+    tuning.workshop.rack_half_meters = 3;
     tuning.workshop.birdhouse = logger::workshop::Recipe { pay: 15, strokes: 5 };
     tuning.workshop.stool = logger::workshop::Recipe { pay: 30, strokes: 6 };
     tuning.workshop.posts = logger::workshop::Recipe { pay: 40, strokes: 5 };

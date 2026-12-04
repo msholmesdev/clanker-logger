@@ -95,6 +95,9 @@ fn keys(world: &World) -> Vec<Hint> {
                 let length = crate::bucking::meters_text(world.tuning.shop.barn_half_meters);
                 note(&format!("need {short} more {length} m pine"))
             }
+            Offer::LotBlocked if menu::picked_item(world) == Some(crate::Item::Workshop) => {
+                note("lean-to spot not clear")
+            }
             Offer::LotBlocked => note("barn lot not clear"),
             Offer::Owned => note("owned"),
             Offer::Sleep => key("Z", "sleep"),
@@ -182,7 +185,7 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(truck) = truck::driven(world) {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) && !truck.empty() {
-            hints.push(unload(world, truck.load.len() + truck.goods.len()));
+            hints.push(unload(world, &truck.load, truck.goods.len()));
         }
         if truck::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
@@ -230,7 +233,7 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(piece) = &world.carry {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
-            hints.push(deliver(world));
+            hints.push(deliver(world, piece.half_meters));
         } else if truck::can_load(world) {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
             hints.push(if truck::full(world) {
@@ -280,7 +283,7 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     match cow::offer(world) {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
-        Some(cow::Offer::Deliver) => hints.push(deliver(world)),
+        Some(cow::Offer::Deliver) => hints.push(deliver_put(world)),
         None => {}
     }
     match river::offer(world) {
@@ -288,8 +291,8 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(river::Offer::Poor(short)) => hints.push(note(&format!("bridge: short ${short}"))),
         None => {}
     }
-    if menu::can_open(world) {
-        hints.push(key("Z", "warehouse"));
+    if let Some(store) = menu::at_hand(world) {
+        hints.push(key("Z", store.sign()));
     }
     if planting::chop_target(world).is_some() {
         hints.push(key("Z", "chop sapling"));
@@ -356,7 +359,7 @@ fn grapple_hints(world: &World, hints: &mut Vec<Hint>) {
     let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
     hints.push(match offer {
         Offer::Grip(_) => key("Z", "grip"),
-        Offer::Stock => deliver(world),
+        Offer::Stock => deliver(world, held),
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
@@ -383,7 +386,8 @@ fn trailer_hints(world: &World, hints: &mut Vec<Hint>) {
         return;
     }
     if count > 0 && crate::trailer::in_zone(world) {
-        hints.push(unload(world, count));
+        let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
+        hints.push(unload(world, load, 0));
     } else if crate::trailer::target(world).is_some() {
         hints.push(if crate::trailer::full(world) {
             note(&format!("trailer full {count}/{capacity}"))
@@ -430,24 +434,32 @@ fn road(world: &World, hints: &mut Vec<Hint>) {
 
 /// The hint for `a` in the drop zone with wood to deliver: the stock's count,
 /// or that it is full.
-fn deliver(world: &World) -> Hint {
-    let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
-    if stock as u32 >= capacity {
-        note(&format!("stock full {stock}/{capacity}"))
+fn deliver(world: &World, half_meters: u32) -> Hint {
+    let (piled, capacity) = (warehouse::piled(world), warehouse::capacity(world));
+    let (racked, slots) = (warehouse::racked(world).len() as u32, warehouse::rack_slots(world));
+    if !warehouse::fits(world, half_meters) {
+        note(&format!("stock full {piled}/{capacity}"))
+    } else if racked < slots && warehouse::rackable(world, half_meters) {
+        key("Z", &format!("rack {racked}/{slots}"))
     } else {
-        key("Z", &format!("deliver {stock}/{capacity}"))
+        key("Z", &format!("deliver {piled}/{capacity}"))
     }
+}
+
+/// The hint for `a` in the drop zone with the piece carried, or the sled's log.
+fn deliver_put(world: &World) -> Hint {
+    deliver(world, haul::put_piece(world).map_or(0, |piece| piece.half_meters))
 }
 
 /// The hint for `a` in the drop zone, driving with `count` pieces on the bed:
 /// what the stock takes of them, or that it is full.
-fn unload(world: &World, count: usize) -> Hint {
-    let (stock, capacity) = (world.stock.len(), warehouse::capacity(world));
-    let room = (capacity as usize).saturating_sub(stock);
-    if room == 0 {
-        note(&format!("stock full {stock}/{capacity}"))
+fn unload(world: &World, pieces: &[crate::Piece], goods: usize) -> Hint {
+    let taken = warehouse::would_take(world, pieces);
+    if taken == 0 && goods == 0 {
+        let (piled, capacity) = (warehouse::piled(world), warehouse::capacity(world));
+        note(&format!("stock full {piled}/{capacity}"))
     } else {
-        key("Z", &format!("unload {}", count.min(room)))
+        key("Z", &format!("unload {}", taken + goods))
     }
 }
 

@@ -16,7 +16,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::wood::{self, Look};
-use crate::{Armful, Event, Facing, Good, Item, Species, World, haul, shop};
+use crate::{Armful, Event, Facing, Good, Item, Piece, Species, World, haul, shop};
 
 /// The tags of the drop zone's outline and of each piece of the woodpile, by
 /// the piece's id.
@@ -58,6 +58,81 @@ pub struct WarehouseTuning {
 pub fn capacity(world: &World) -> u32 {
     let more = if shop::owned(world, Item::Capacity) { world.tuning.shop.capacity_add } else { 0 };
     world.tuning.warehouse.capacity + more
+}
+
+/// Pieces the offcut rack holds (D69): none till it is bought.
+pub fn rack_slots(world: &World) -> u32 {
+    if shop::owned(world, Item::Rack) { world.tuning.workshop.rack } else { 0 }
+}
+
+/// Whether a piece this long is short enough for the offcut rack.
+pub fn rackable(world: &World, half_meters: u32) -> bool {
+    half_meters <= world.tuning.workshop.rack_half_meters
+}
+
+/// The pieces in the offcut rack: the first short pieces in stock, as many as
+/// it holds. The rest of the stock is the woodpile.
+pub fn racked(world: &World) -> Vec<&Piece> {
+    let slots = rack_slots(world) as usize;
+    (world.stock.iter()).filter(|piece| rackable(world, piece.half_meters)).take(slots).collect()
+}
+
+/// How many pieces lie on the woodpile, the stock but what is racked; its
+/// `capacity` is what it holds.
+pub fn piled(world: &World) -> u32 {
+    world.stock.len() as u32 - racked(world).len() as u32
+}
+
+/// The room left in stock: in the offcut rack, for short pieces, and on the
+/// woodpile, for any (D69). A short piece takes the rack's room first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    pub rack: u32,
+    pub pile: u32,
+}
+
+impl Room {
+    /// Takes room for a piece this long, if there is any; returns whether
+    /// there was.
+    pub fn admit(&mut self, world: &World, half_meters: u32) -> bool {
+        if self.rack > 0 && rackable(world, half_meters) {
+            self.rack -= 1;
+        } else if self.pile > 0 {
+            self.pile -= 1;
+        } else {
+            return false;
+        }
+        true
+    }
+}
+
+/// The room left in stock now.
+pub fn room(world: &World) -> Room {
+    Room {
+        rack: rack_slots(world) - racked(world).len() as u32,
+        pile: capacity(world).saturating_sub(piled(world)),
+    }
+}
+
+/// Whether the stock takes a piece this long.
+pub fn fits(world: &World, half_meters: u32) -> bool {
+    room(world).admit(world, half_meters)
+}
+
+/// How many of `pieces` the stock would take, in order, each where it fits.
+pub fn would_take(world: &World, pieces: &[Piece]) -> usize {
+    let mut room = room(world);
+    pieces.iter().filter(|piece| room.admit(world, piece.half_meters)).count()
+}
+
+/// Puts `pieces` into stock in order, each that fits; returns those that do
+/// not, in order.
+pub fn take_in(world: &mut World, pieces: Vec<Piece>) -> Vec<Piece> {
+    let mut room = room(world);
+    let (taken, left): (Vec<Piece>, Vec<Piece>) =
+        pieces.into_iter().partition(|piece| room.admit(world, piece.half_meters));
+    world.stock.extend(taken);
+    left
 }
 
 /// The drop zone's box in the world.
@@ -209,15 +284,17 @@ pub fn shelve(world: &mut World, events: &mut Vec<Event>) {
 }
 
 /// Puts the piece carried, or else the log on the sled of a cow being led, into
-/// stock, or refuses it when the stock is full; goods in the arms go back on
+/// stock, or refuses it when it has no room for it (`fits`); goods in the arms go back on
 /// the shelf.
 pub fn deliver(world: &mut World, events: &mut Vec<Event>) {
     if world.arms.is_some() {
         shelve(world, events);
         return;
     }
-    let Some(id) = crate::haul::put_piece(world).map(|piece| piece.id) else { return };
-    if world.stock.len() as u32 >= capacity(world) {
+    let Some((id, half_meters)) = crate::haul::put_piece(world).map(|piece| (piece.id, piece.half_meters)) else {
+        return;
+    };
+    if !fits(world, half_meters) {
         events.push(Event::StockFull { piece: id });
         return;
     }
@@ -262,7 +339,9 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
 /// lying across, butts to the left, stacked upward in stacks of `PILE_ROWS`.
 pub fn draw_pile(world: &World, d: &mut DrawList) {
     let base = world.warehouse_base() + PILE_AT;
-    for (index, piece) in world.stock.iter().enumerate() {
+    let racked: Vec<u32> = racked(world).iter().map(|piece| piece.id).collect();
+    let pile = world.stock.iter().filter(|piece| !racked.contains(&piece.id));
+    for (index, piece) in pile.enumerate() {
         let stack = (index / PILE_ROWS) as f32;
         let row = (index % PILE_ROWS) as f32;
         let butt = base + vec2(stack * PILE_GAP, -row * PILE_STEP);
@@ -270,11 +349,12 @@ pub fn draw_pile(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The stock holds no more than its capacity.
+/// The woodpile holds no more than its capacity, besides what the offcut rack
+/// holds.
 pub fn check(world: &World) -> Result<(), String> {
-    let capacity = capacity(world);
-    if world.stock.len() as u32 > capacity {
-        return Err(format!("{} pieces in stock, over its {capacity}", world.stock.len()));
+    let (capacity, piled) = (capacity(world), piled(world));
+    if piled > capacity {
+        return Err(format!("{piled} pieces on the woodpile, over its {capacity}"));
     }
     Ok(())
 }

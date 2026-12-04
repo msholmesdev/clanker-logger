@@ -64,6 +64,7 @@ truck_price = 1000       # the small truck (D39): between the bow saw and the ch
 bridge_price = 2000   # the bridge's repair (D47), paid at its sign: after the chainsaw
 grinder_price = 1000    # the stump grinder (D49), at the hardware store: tidiness, a money sink
 workshop_price = 500    # the workshop (D53), a lean-to on the warehouse that makes goods
+rack_price = 150        # the offcut rack (D69), in the workshop's menu
 barn_price = 1500       # the barn (D56), in the warehouse's menu, with timber from stock:
 barn_pieces = 12         #   pieces of pine it takes,
 barn_half_meters = 8    #   each 4 m long
@@ -74,6 +75,8 @@ processor_price = 2000  # the processor (D60), likewise
 
 [workshop]
 shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time
+rack = 12               # pieces the offcut rack holds (D69), besides the woodpile; its sprite has room for 12
+rack_half_meters = 3    # the longest piece it takes, in half meters: 1.5 m, shorter than any order asks for
 # Each good's pay at the general store and its work, in strokes of the best
 # cutting tool (0.4 s with the axe, half that with the bow saw, a quarter with
 # the chainsaw). Its pieces are in src/workshop.rs.

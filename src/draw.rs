@@ -88,6 +88,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     d.tiles(&world.map).tag("map", 0);
     water::draw(world, &world.map, view, d);
     warehouse::draw_zone(world, d);
+    crate::workshop::draw_zone(world, d);
     warehouse::draw_shadow(world, d);
     barn::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);

@@ -244,6 +244,8 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     if crate::river::repaired(&world) {
         crate::river::repair(&mut world);
     }
+    // The workshop's lean-to, on its cells (D69).
+    crate::workshop::raise(&mut world);
     // A save is made at a morning, so a barn bought stands built (D56).
     if crate::barn::owned(&world) {
         crate::barn::raise(&mut world);

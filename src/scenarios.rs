@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 56] = [
+pub const STARTS: [&str; 58] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -50,6 +50,8 @@ pub const STARTS: [&str; 56] = [
     "maple",
     "bridge",
     "workshop",
+    "bench",
+    "rack",
     "selling",
     "square",
     "town_night",
@@ -260,6 +262,19 @@ pub fn build(world: &mut World, name: &str) {
                     crown: false,
                 })
                 .collect();
+        }
+        // `workshop` in the zone at the lean-to's bench (D69), facing it.
+        "bench" => {
+            build(world, "workshop");
+            let feet = crate::workshop::zone(world).center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
+        // `bench` with the offcut rack bought (D69): `WORKSHOP_STOCK`'s pieces
+        // of 1.5 m and less are in it.
+        "rack" => {
+            build(world, "bench");
+            world.bought.push(Item::Rack);
         }
         // `at_warehouse` with the barn's timber (D56) added to the stock, the
         // tuning's `barn_pieces` of 4 m pine, and its price in money.

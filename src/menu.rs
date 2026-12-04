@@ -22,10 +22,11 @@
 //! asked for it; and the Drive tab, the town's stops and home, `a` driving
 //! there.
 //!
-//! Once the workshop is owned (D53) the warehouse's menu has a Make tab between
-//! the stock and the shop, a row for each good: holding `a` on one works it
-//! (`workshop::work`), its progress a bar on its row, and its foot says what it
-//! takes and how full the shelf is.
+//! Once the workshop is owned (D53) it has a menu of its own (D69), opened
+//! with `a` in the zone at its bench as the warehouse's is at the door: its
+//! Make tab, a row for each good, holding `a` on one working it
+//! (`workshop::work`), its progress a bar on its row, its foot saying what it
+//! takes and how full the shelf is; and its Shop tab, the offcut rack.
 //!
 //! On the shop's tab, the item picked is described at the panel's foot, under
 //! a rule, in a line or two (`about`, D48), so the player knows what it does
@@ -87,7 +88,7 @@ pub enum Tab {
     Stock,
     /// The wood, to sell as scrap.
     Scrap,
-    /// The workshop's goods (D53), once it is owned.
+    /// The workshop's goods (D53), in its own menu (D69).
     Make,
     Shop,
     Sleep,
@@ -102,9 +103,8 @@ pub enum Tab {
 }
 
 impl Tab {
-    /// The warehouse's tabs from left to right, Make among them once the
-    /// workshop is owned.
-    pub const ALL: [Tab; 6] = [Tab::Orders, Tab::Stock, Tab::Scrap, Tab::Make, Tab::Shop, Tab::Sleep];
+    /// The warehouse's tabs from left to right.
+    pub const ALL: [Tab; 5] = [Tab::Orders, Tab::Stock, Tab::Scrap, Tab::Shop, Tab::Sleep];
 
     /// The tab `way` to the right of this one among `tabs`, round the ends.
     pub fn turned(self, tabs: &[Tab], way: i32) -> Tab {
@@ -114,13 +114,9 @@ impl Tab {
     }
 }
 
-/// The tabs of the menu open, or of the warehouse's with none: its store's,
-/// Make only once the workshop is owned.
+/// The tabs of the menu open, or of the warehouse's with none: its store's.
 pub fn open_tabs(world: &World) -> Vec<Tab> {
-    let owned = workshop::owned(world);
-    (store(world).tabs().iter().copied())
-        .filter(|&tab| tab != Tab::Make || owned)
-        .collect()
+    store(world).tabs().to_vec()
 }
 
 /// The menu, while it is open.
@@ -136,6 +132,12 @@ pub struct Menu {
     /// Steps of work on the good picked on the Make tab (D53); 0 with none.
     #[serde(default)]
     pub work: u32,
+}
+
+/// The item on the shop's row picked, with the menu open there.
+pub fn picked_item(world: &World) -> Option<Item> {
+    let menu = world.menu.filter(|menu| menu.tab == Tab::Shop)?;
+    shop::for_sale(world, menu.store).get(menu.row as usize).copied()
 }
 
 /// Whose menu is open, the warehouse's when none is.
@@ -242,6 +244,7 @@ pub fn offer(world: &World) -> Offer {
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
                 0 if item == Item::Barn && crate::barn::short(world) > 0 => Offer::Timber(crate::barn::short(world)),
                 0 if item == Item::Barn && crate::barn::blocker(world).is_some() => Offer::LotBlocked,
+                0 if item == Item::Workshop && workshop::blocker(world).is_some() => Offer::LotBlocked,
                 0 => Offer::Buy,
                 short => Offer::Poor(short),
             },
@@ -282,9 +285,22 @@ pub fn offer(world: &World) -> Offer {
     }
 }
 
-/// Whether a fresh press of `a` would open the menu: in the drop zone, with
-/// empty hands, no tree in reach, no piece at hand, and no cow to lead or sled
-/// to unload first.
+/// Whether a fresh press of `a` would open a menu, and whose: the warehouse's
+/// in the drop zone, the workshop's in the zone at its bench (D69).
+pub fn at_hand(world: &World) -> Option<Store> {
+    if !can_open(world) {
+        return None;
+    }
+    if warehouse::in_zone(world) {
+        Some(Store::Warehouse)
+    } else {
+        workshop::in_zone(world).then_some(Store::Workshop)
+    }
+}
+
+/// Whether a fresh press of `a` would open a menu: in the drop zone or the
+/// zone at the workshop's bench, with empty hands, no tree in reach, no piece
+/// at hand, and no cow to lead or sled to unload first.
 pub fn can_open(world: &World) -> bool {
     world.menu.is_none()
         && !crate::town::here(world)
@@ -292,7 +308,7 @@ pub fn can_open(world: &World) -> bool {
         && world.cut.is_none()
         && world.press.is_none()
         && world.player.chop.is_none()
-        && warehouse::in_zone(world)
+        && (warehouse::in_zone(world) || workshop::in_zone(world))
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
         && !crate::truck::riding(world)
@@ -304,13 +320,14 @@ pub fn can_open(world: &World) -> bool {
 /// Opens the menu on a fresh press of `a` where it can open, after felling and
 /// lifting have had the press. Returns whether it opened.
 pub fn open(world: &mut World, input: &Input) -> bool {
-    if !input.newly_pressed(&world.prev_input).a || !can_open(world) {
+    if !input.newly_pressed(&world.prev_input).a {
         return false;
     }
+    let Some(store) = at_hand(world) else { return false };
     world.menu = Some(Menu {
-        tab: Tab::Orders,
+        tab: store.tabs()[0],
         row: 0,
-        store: Store::Warehouse,
+        store,
         work: 0,
     });
     world.player.walk = 0;
@@ -578,8 +595,8 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
 
 /// The description of the item picked on the shop's tab, wrapped to the
 /// panel's columns; on the Make tab, what the good picked takes and how full
-/// the shelf is (D53); on the Stock tab, how full the stock and the shelf are
-/// (D59); none on another tab or with the menu shut.
+/// the shelf is (D53); on the Stock tab, how full the woodpile, the offcut
+/// rack (D69) and the shelf are (D59); none on another tab or with the menu shut.
 pub fn about(world: &World) -> Vec<String> {
     let Some(menu) = world.menu else { return Vec::new() };
     if let Some(good) = workshop::picked(world) {
@@ -587,12 +604,20 @@ pub fn about(world: &World) -> Vec<String> {
         return vec![format!("Takes {}.", good.takes()), shelf];
     }
     if menu.tab == Tab::Stock {
-        let wood = format!("Wood {}/{}", world.stock.len(), warehouse::capacity(world));
+        let to = if warehouse::truck_at_door(world) { "Onto the truck at the door." } else { "Taken out in your arms." };
+        let wood = format!("Wood {}/{}", warehouse::piled(world), warehouse::capacity(world));
+        // With the offcut rack (D69), the goods go to the second line.
+        let slots = warehouse::rack_slots(world);
+        if slots > 0 {
+            let rack = format!("{wood}, rack {}/{slots}.", warehouse::racked(world).len());
+            let to = if warehouse::truck_at_door(world) { "onto the truck." } else { "out in your arms." };
+            let goods = format!("Goods {}/{}, {to}", world.goods.len(), world.tuning.workshop.shelf);
+            return vec![rack, goods];
+        }
         let mut about = wood;
         if workshop::owned(world) {
             about = format!("{about}, goods {}/{}", world.goods.len(), world.tuning.workshop.shelf);
         }
-        let to = if warehouse::truck_at_door(world) { "Onto the truck at the door." } else { "Taken out in your arms." };
         return vec![format!("{about}."), to.to_string()];
     }
     if menu.tab == Tab::Asks {
@@ -636,9 +661,7 @@ pub fn title(world: &World) -> Vec<Part> {
     ]
 }
 
-/// The tabs' runs, the open one in the keys' yellow: the stock's with how full
-/// it is, and Make closer to its neighbors once the workshop is owned. A
-/// shopfront's one tab is what it has for sale, and the general store's what
+/// The tabs' runs, the open one in the keys' yellow. A shopfront's one tab is what it has for sale, and the general store's what
 /// it buys.
 pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
     match store(world) {
@@ -647,6 +670,10 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
         Store::Board => {
             let taken = format!("Asks, {}/{} taken", world.quests.taken.len(), quests::MAX_TAKEN);
             return vec![part(0, taken, KEY_COLOR)];
+        }
+        Store::Workshop => {
+            let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
+            return vec![part(0, "Make", color(Tab::Make)), part(6, "Shop", color(Tab::Shop))];
         }
         Store::Truck => {
             let loads = world.truck.as_ref().map_or(0, crate::truck::loads);
@@ -657,16 +684,6 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
         _ => return vec![part(0, "For sale", KEY_COLOR)],
     }
     let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
-    if workshop::owned(world) {
-        return vec![
-            part(0, "Orders", color(Tab::Orders)),
-            part(7, "Stock", color(Tab::Stock)),
-            part(13, "Scrap", color(Tab::Scrap)),
-            part(19, "Make", color(Tab::Make)),
-            part(24, "Shop", color(Tab::Shop)),
-            part(29, "Sleep", color(Tab::Sleep)),
-        ];
-    }
     vec![
         part(0, "Orders", color(Tab::Orders)),
         part(8, "Stock", color(Tab::Stock)),
@@ -749,7 +766,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// under way, and its row is one its tab has.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(menu) = world.menu else { return Ok(()) };
-    let carrying = menu.store == Store::Warehouse && crate::haul::hands_full(world);
+    let carrying = menu.store.at_home() && crate::haul::hands_full(world);
     if carrying || world.cut.is_some() || world.press.is_some() {
         return Err("the menu is open while carrying, cutting or pressing at a piece".to_string());
     }

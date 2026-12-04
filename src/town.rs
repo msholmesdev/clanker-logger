@@ -157,6 +157,9 @@ pub enum Store {
     Board,
     /// The truck in town (D59), whose menu is its bed and where it drives.
     Truck,
+    /// The workshop at home (D69), whose menu is what it makes and its shop,
+    /// opened in the zone at its bench.
+    Workshop,
 }
 
 impl Store {
@@ -173,7 +176,13 @@ impl Store {
             Store::Goods => "goods",
             Store::Board => crate::folk::BOARD,
             Store::Truck => errand::TRUCK_IN,
+            Store::Workshop => "warehouse",
         }
+    }
+
+    /// Whether it is at home, the warehouse or the workshop, not in town.
+    pub fn at_home(self) -> bool {
+        matches!(self, Store::Warehouse | Store::Workshop)
     }
 
     /// Its name at the top of its menu.
@@ -186,6 +195,7 @@ impl Store {
             Store::Goods => "GOODS",
             Store::Board => "NOTICES",
             Store::Truck => "TRUCK",
+            Store::Workshop => "WORKSHOP",
         }
     }
 
@@ -199,18 +209,20 @@ impl Store {
             Store::Goods => "GOODS",
             Store::Board => "read",
             Store::Truck => "truck",
+            Store::Workshop => "workshop",
         }
     }
 
-    /// Every tab its menu may have: the warehouse's, its Make tab once the
-    /// workshop is owned (`menu::tabs`); a shopfront's one, its shop, and the
-    /// general store's, what it buys.
+    /// Every tab its menu has: the warehouse's; the workshop's, what it makes
+    /// and its shop (D69); a shopfront's one, its shop, and the general
+    /// store's, what it buys.
     pub fn tabs(self) -> &'static [Tab] {
         match self {
             Store::Warehouse => &Tab::ALL,
             Store::Goods => &[Tab::Sell],
             Store::Board => &[Tab::Asks],
             Store::Truck => &[Tab::Bed, Tab::Drive],
+            Store::Workshop => &[Tab::Make, Tab::Shop],
             _ => &[Tab::Shop],
         }
     }
@@ -225,6 +237,7 @@ impl Store {
             Store::Goods => "goods",
             Store::Board => "board",
             Store::Truck => "truck_side",
+            Store::Workshop => "workshop",
         }
     }
 }
@@ -891,7 +904,7 @@ pub fn check(world: &World) -> Result<(), String> {
         return Err(format!("the trip's fade is at {trip}, past its {}", 2 * world.tuning.town.fade_steps()));
     }
     if let Some(menu) = world.menu {
-        if (menu.store == Store::Warehouse) == here(world) {
+        if menu.store.at_home() == here(world) {
             return Err(format!("the {:?}'s menu is open with the logger at {:?}", menu.store, world.town.place));
         }
         if !menu.store.tabs().contains(&menu.tab) {
