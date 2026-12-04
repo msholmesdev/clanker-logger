@@ -51,6 +51,12 @@ pub struct WorkshopTuning {
     pub bench: Recipe,
     pub chair: Recipe,
     pub table: Recipe,
+    /// The decorations for the homestead (D70).
+    pub lamp: Recipe,
+    pub planter: Recipe,
+    pub picnic: Recipe,
+    pub signpost: Recipe,
+    pub mailbox: Recipe,
 }
 
 /// Something the workshop makes.
@@ -63,11 +69,30 @@ pub enum Good {
     Bench,
     Chair,
     Table,
+    /// The decorations made for the homestead (D70): a lamp post, lit at
+    /// night, a planter of flowers, a picnic table, a signpost and a mailbox.
+    Lamp,
+    Planter,
+    Picnic,
+    Signpost,
+    Mailbox,
 }
 
 impl Good {
     /// Every good, in the order the Make tab lists them.
-    pub const ALL: [Good; 6] = [Good::Birdhouse, Good::Stool, Good::Posts, Good::Bench, Good::Chair, Good::Table];
+    pub const ALL: [Good; 11] = [
+        Good::Birdhouse,
+        Good::Stool,
+        Good::Posts,
+        Good::Bench,
+        Good::Chair,
+        Good::Table,
+        Good::Lamp,
+        Good::Planter,
+        Good::Picnic,
+        Good::Signpost,
+        Good::Mailbox,
+    ];
 
     /// Its name in the menus.
     pub fn name(self) -> &'static str {
@@ -78,6 +103,11 @@ impl Good {
             Good::Bench => "Bench",
             Good::Chair => "Chair",
             Good::Table => "Table",
+            Good::Lamp => "Lamp post",
+            Good::Planter => "Planter",
+            Good::Picnic => "Picnic table",
+            Good::Signpost => "Signpost",
+            Good::Mailbox => "Mailbox",
         }
     }
 
@@ -99,6 +129,11 @@ impl Good {
             Good::Bench => &[(4, 2)],
             Good::Chair => &[(2, 2)],
             Good::Table => &[(4, 2), (2, 1)],
+            Good::Lamp => &[(4, 1), (1, 1)],
+            Good::Planter => &[(2, 2)],
+            Good::Picnic => &[(4, 3)],
+            Good::Signpost => &[(3, 1), (1, 1)],
+            Good::Mailbox => &[(2, 1), (1, 1)],
         }
     }
 
@@ -107,8 +142,27 @@ impl Good {
     pub fn armful(self) -> u32 {
         match self {
             Good::Birdhouse | Good::Posts => 3,
-            Good::Stool => 2,
-            Good::Bench | Good::Chair | Good::Table => 1,
+            Good::Stool | Good::Signpost | Good::Mailbox => 2,
+            Good::Bench | Good::Chair | Good::Table | Good::Lamp | Good::Planter | Good::Picnic => 1,
+        }
+    }
+
+    /// The cells it takes set down on the homestead (D70), across and down.
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            Good::Bench | Good::Table | Good::Planter => (2, 1),
+            Good::Picnic => (3, 2),
+            _ => (1, 1),
+        }
+    }
+
+    /// How many sit on it at once, side by side; 0 for what is not a seat.
+    pub fn seats(self) -> u32 {
+        match self {
+            Good::Stool | Good::Chair => 1,
+            Good::Bench => 2,
+            Good::Picnic => 3,
+            _ => 0,
         }
     }
 
@@ -140,6 +194,11 @@ impl Good {
             Good::Bench => tuning.bench,
             Good::Chair => tuning.chair,
             Good::Table => tuning.table,
+            Good::Lamp => tuning.lamp,
+            Good::Planter => tuning.planter,
+            Good::Picnic => tuning.picnic,
+            Good::Signpost => tuning.signpost,
+            Good::Mailbox => tuning.mailbox,
         }
     }
 

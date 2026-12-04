@@ -10,7 +10,8 @@
 //! repair is among what was bought, and a load lays its deck again; so is the
 //! barn (D56), which a load raises built, the tractor on its apron with the
 //! attachment it carried (D60), the trailer behind it if it was on, with its
-//! logs (D58), or the grapple's log in its jaws.
+//! logs (D58), or the grapple's log in its jaws; and the goods set down on
+//! the homestead (D70), standing where they were.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -88,6 +89,8 @@ pub struct Kept {
     pub goods: Vec<Good>,
     /// The townsfolk's asks taken and done (D55).
     pub quests: Quests,
+    /// The goods set down on the homestead (D70).
+    pub decor: Vec<crate::decor::Decor>,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -117,6 +120,7 @@ impl Default for Kept {
             known: Vec::new(),
             goods: Vec::new(),
             quests: Quests::default(),
+            decor: Vec::new(),
             next_id: 0,
         }
     }
@@ -176,6 +180,7 @@ pub fn kept(world: &World) -> Kept {
         known: world.known.clone(),
         goods: world.goods.clone(),
         quests: world.quests.clone(),
+        decor: world.yard.placed.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -227,6 +232,13 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.planted = kept.planted;
     world.stumps = kept.stumps;
     world.trunks = kept.trunks;
+    // The goods set down, on their cells again (D70).
+    for decor in &kept.decor {
+        for (cell, ground) in decor.cells().into_iter().zip(&decor.under) {
+            world.map.set(cell, ground.solid());
+        }
+    }
+    world.yard.placed = kept.decor;
 
     world.clock.day = kept.day.max(1);
     world.money = kept.money;

@@ -16,7 +16,8 @@
 //! `armful`, light, so they walk at the usual pace. `a` in the drop zone puts
 //! it back on the shelf, `a` at the truck loads it onto the bed as one load,
 //! and in town it is sold at the general store or handed to whoever asked for
-//! it. It is never set down on the ground: `b` is refused.
+//! it. At home `b` sets one down to stand there (D70, `decor`), and `a` at
+//! one of the same good picks it up into the armful; in town `b` is refused.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -191,17 +192,22 @@ pub fn lift(world: &mut World, index: usize, events: &mut Vec<Event>) {
 
 /// One step with full hands: a fresh `a` in the drop zone delivers the piece
 /// or puts the goods back on the shelf, `a` at the truck loads them onto its
-/// bed, and a fresh `b` puts the piece down; the goods are not set down, and
-/// `b` is refused. The logger walks on either way.
+/// bed, `a` at a decoration of the good carried adds it to the armful, and a
+/// fresh `b` puts the piece down, or sets a good down (D70). The logger walks
+/// on either way.
 pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.a && warehouse::in_zone(world) {
         warehouse::deliver(world, events);
     } else if pressed.a && truck::can_load(world) {
         truck::load(world, events);
+    } else if pressed.a && crate::decor::can_add(world) {
+        if let Some(index) = crate::decor::faced(world) {
+            crate::decor::pick_up(world, index, events);
+        }
     } else if pressed.b {
         match world.arms {
-            Some(arms) => events.push(Event::SetDownRefused { good: arms.good }),
+            Some(_) => crate::decor::put_down(world, events),
             None => put_down(world, events),
         }
     }

@@ -320,6 +320,13 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         }
         return;
     }
+    // The lamp posts set down on the homestead (D70), as the square's lamps.
+    for (id, lamp) in crate::decor::lamps(world) {
+        d.light(lamp, tuning.window_radius * 1.5, scale(tuning.window_color, bright))
+            .bands(3)
+            .dither()
+            .tag(crate::decor::LAMP_LIGHT_TAG, id);
+    }
     for (index, window) in WINDOWS.iter().enumerate() {
         d.light(world.warehouse_base() + *window, tuning.window_radius, scale(tuning.window_color, bright))
             .bands(3)

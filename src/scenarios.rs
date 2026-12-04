@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 56] = [
+pub const STARTS: [&str; 58] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -50,6 +50,8 @@ pub const STARTS: [&str; 56] = [
     "maple",
     "bridge",
     "workshop",
+    "decorating",
+    "yard",
     "selling",
     "square",
     "town_night",
@@ -68,6 +70,34 @@ pub const STARTS: [&str; 56] = [
     "town_truck",
     "truck_parked",
 ];
+
+/// The open block `decorating` and `yard` find near the start (D70), in
+/// cells across and down.
+pub const YARD_BLOCK: (u32, u32) = (14, 9);
+
+/// The goods `yard` sets down in that block, each with its bottom-left cell
+/// from the block's top-left: a picnic table, a bench, a lamp post and a
+/// birdhouse, then a planter, a stool, a chair, a signpost and a mailbox, and
+/// a fence of four posts along the bottom.
+pub const YARD: &[(Good, u32, u32)] = &[
+    (Good::Picnic, 1, 2),
+    (Good::Bench, 6, 2),
+    (Good::Lamp, 9, 2),
+    (Good::Birdhouse, 11, 2),
+    (Good::Planter, 1, 5),
+    (Good::Stool, 4, 5),
+    (Good::Chair, 6, 5),
+    (Good::Signpost, 9, 5),
+    (Good::Mailbox, 11, 5),
+    (Good::Posts, 1, 8),
+    (Good::Posts, 2, 8),
+    (Good::Posts, 3, 8),
+    (Good::Posts, 4, 8),
+];
+
+/// The cell the logger stands in, at its top, in `decorating` and `yard`,
+/// from the block's top-left: below the bench.
+pub const YARD_STAND: (u32, u32) = (6, 3);
 
 /// The pieces `workshop` puts in stock, as half meters: pine offcuts of 0.5,
 /// 0.5, 1, 1.5, 1.5, 2 and 2 m, which make each of the pine goods once (D53).
@@ -260,6 +290,30 @@ pub fn build(world: &mut World, name: &str) {
                     crown: false,
                 })
                 .collect();
+        }
+        // Near the start with the workshop and a bench in the arms, facing up
+        // into the open block `yard_block` finds, with room for every good
+        // (D70).
+        "decorating" => {
+            world.bought.push(Item::Workshop);
+            let block = yard_block(world).expect("a block of grass for the yard");
+            // Their body against the top of the cell, as walking up to the
+            // bench leaves them, so it is in reach.
+            let cell = world.map.cell_rect(Cell::new(block.col + YARD_STAND.0, block.row + YARD_STAND.1));
+            world.player = Player::standing_at((cell.center().x as i32, cell.y as i32 + BODY_H));
+            world.player.facing = Facing::Up;
+            world.arms = Some(crate::Armful { good: Good::Bench, count: 1 });
+        }
+        // That with every good set down in the block, `YARD`, the arms empty,
+        // the logger in front of the bench, facing it.
+        "yard" => {
+            build(world, "decorating");
+            world.arms = None;
+            let block = yard_block(world).expect("a block of grass for the yard");
+            for &(good, col, row) in YARD {
+                let corner = Cell::new(block.col + col, block.row + row);
+                set_down(world, good, corner);
+            }
         }
         // `at_warehouse` with the barn's timber (D56) added to the stock, the
         // tuning's `barn_pieces` of 4 m pine, and its price in money.
@@ -785,6 +839,41 @@ pub fn stand_by(world: &World, index: usize, toward: Facing) -> Player {
 pub fn can_stand(world: &World, player: &Player) -> bool {
     let rect = player.body.rect();
     map_rect(&world.map).contains_rect(rect) && !world.map.blocks(rect)
+}
+
+/// The top-left of the block of `YARD_BLOCK` cells nearest the start whose
+/// every cell, and the row above it, takes a decoration (D70).
+pub fn yard_block(world: &World) -> Option<Cell> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let (w, h) = YARD_BLOCK;
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    let mut corners: Vec<Cell> = (1..world.map.height().saturating_sub(h))
+        .flat_map(|row| (0..world.map.width().saturating_sub(w)).map(move |col| Cell::new(col, row)))
+        .filter(|cell| distance(*cell) < 40 * 40)
+        .collect();
+    corners.sort_by_key(|&cell| (distance(cell), cell.row, cell.col));
+    corners.into_iter().find(|&corner| {
+        let cells: Vec<Cell> = (corner.row - 1..corner.row + h)
+            .flat_map(|row| (corner.col..corner.col + w).map(move |col| Cell::new(col, row)))
+            .collect();
+        crate::decor::refusal(world, &cells).is_none()
+    })
+}
+
+/// Sets `good` down with its bottom-left at `corner`, which must take it, as
+/// if from the arms.
+pub fn set_down(world: &mut World, good: Good, corner: Cell) {
+    let held = world.arms.replace(crate::Armful { good, count: 1 });
+    let cells = crate::decor::cells_from(corner, good.size());
+    let refused = crate::decor::refusal(world, &cells);
+    assert!(refused.is_none(), "{good:?} at {corner}: {refused:?}");
+    let spot = crate::decor::Spot { corner, cells, refused };
+    crate::decor::place(world, &spot, &mut Vec::new());
+    world.arms = held;
 }
 
 /// Whether no standing tree but the one at `trunk`, within 2 rows below their

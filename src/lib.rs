@@ -20,10 +20,12 @@
 //! any log, and its processor, which cuts at the mark at once (D60). Logs and
 //! goods go to town in the logger's arms, one piece or an armful at a time, or
 //! on the truck's bed, which drives there along the town's street to the stop
-//! picked (D59, `errand`).
+//! picked (D59, `errand`). The workshop's goods, and its decorations, a lamp
+//! post, a planter, a picnic table, a signpost and a mailbox, are set down on
+//! the homestead to stand there (D70, `decor`).
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
-//! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
+//! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `decor`, `cow`, `warehouse`, `orders`,
 //! `truck`, `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
@@ -37,6 +39,7 @@ pub mod bucking;
 pub mod camera;
 pub mod clock;
 pub mod cow;
+pub mod decor;
 pub mod draw;
 pub mod errand;
 pub mod event;
@@ -198,6 +201,10 @@ pub struct World {
     /// The townsfolk's asks taken and done (D55).
     #[serde(default)]
     pub quests: quests::Quests,
+    /// The goods set down on the homestead, and the logger sitting on one
+    /// (D70).
+    #[serde(default)]
+    pub yard: decor::Yard,
     /// The warehouse's menu, while it is open.
     pub menu: Option<Menu>,
     /// The map screen, while it is open (D52); the world stands still.
@@ -313,6 +320,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/town.sprites"),
         },
         AssetFile {
+            name: "decor.sprites",
+            bytes: include_bytes!("../assets/decor.sprites"),
+        },
+        AssetFile {
             name: "folk.sprites",
             bytes: include_bytes!("../assets/folk.sprites"),
         },
@@ -415,6 +426,7 @@ impl Game for World {
             bought: Vec::new(),
             goods: Vec::new(),
             quests: quests::Quests::default(),
+            yard: decor::Yard::default(),
             menu: None,
             overview: None,
             cow: None,
@@ -470,6 +482,8 @@ impl Game for World {
             true
         } else if in_town {
             town::press(self, input, events)
+        } else if decor::seated(self) {
+            decor::step_seated(self, input, events)
         } else if self.cut.is_some() && tractor::driving(self) {
             processor::step(self, input, events)
         } else if self.cut.is_some() {
@@ -486,6 +500,7 @@ impl Game for World {
         } else {
             felling::step(self, input, events)
                 || haul::step(self, input, events)
+                || decor::press(self, input, events)
                 || truck::press(self, input, events)
                 || tractor::press(self, input, events)
                 || trailer::press(self, input, events)
@@ -513,6 +528,7 @@ impl Game for World {
         folk::step(self);
         // The line keeps to the clock, which stands still through sleep's fade.
         if !asleep {
+            decor::step(self, events);
             rail::step(self, events);
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
@@ -535,6 +551,7 @@ impl Game for World {
         trees::check(&self.trees, &self.map)?;
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
+        decor::check(self)?;
         grinding::check(self)?;
         wood::check(&self.trunks, &self.map)?;
         tools::check(&self.tuning.tools)?;

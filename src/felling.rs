@@ -190,8 +190,8 @@ pub fn nearest_in(map: &Map, reach: Rect, middle: Vec2, facing: Facing, wanted: 
 
 /// Whether `a` is free for a sapling, a stump or planting (D31, D49): empty
 /// hands, on foot, no menu, cut mode or press under way, and nothing else at
-/// hand that takes `a` first: a tree, a piece, the cow, the truck, the bridge's
-/// sign or the warehouse's menu.
+/// hand that takes `a` first: a tree, a piece, a decoration (D70), the cow,
+/// the truck, the bridge's sign or the warehouse's menu.
 pub fn hands_free(world: &World) -> bool {
     world.menu.is_none()
         && world.carry.is_none()
@@ -199,6 +199,8 @@ pub fn hands_free(world: &World) -> bool {
         && world.press.is_none()
         && target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
+        && world.yard.press.is_none()
+        && crate::decor::faced(world).is_none()
         && !crate::truck::riding(world)
         && !crate::truck::can_board(world)
         && !crate::tractor::can_board(world)

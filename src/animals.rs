@@ -413,6 +413,22 @@ pub fn add(world: &mut World, kind: Kind, at: Vec2) -> u32 {
     id
 }
 
+/// A bird that sat on a birdhouse at `at` (D70), startled into the air by
+/// the logger at `from`: a bird of the wildlife from now on, heard as any
+/// startled bird is.
+pub fn flush(world: &mut World, at: Vec2, from: Vec2, events: &mut Vec<Event>) {
+    let id = add(world, Kind::Bird, at);
+    let ear = ear(world);
+    events.push(Event::Startled { animal: id, kind: Kind::Bird });
+    let World { wildlife, map, tuning, .. } = world;
+    let Wildlife { rng, animals, .. } = wildlife;
+    let Some(animal) = animals.iter_mut().find(|animal| animal.id == id) else { return };
+    if in_hearing(ear, at) {
+        events.push(call(Some(id), Voice::Alarm, at, rng));
+    }
+    startle(animal, from, tuning.animals.of(Kind::Bird), map, rng);
+}
+
 /// Steps of a stand between wanders.
 fn rest(rng: &mut Rng, tuning: &KindTuning) -> u32 {
     let [lo, hi] = tuning.rest;
@@ -429,13 +445,16 @@ struct Fright {
     reach: Option<f32>,
 }
 
-/// The things that may startle an animal this step: the logger, a blow of a
-/// tool or a crash at their feet among the step's `fresh` events, and the
-/// train's nearest point to each animal.
+/// The things that may startle an animal this step: the logger, but sitting
+/// still on a seat (D70), a blow of a tool or a crash at their feet among the
+/// step's `fresh` events, and the train's nearest point to each animal.
 fn frights(world: &World, fresh: &[Event]) -> Vec<Fright> {
     let feet = world.player.feet();
     let loud = world.tuning.animals.loud;
-    let mut frights = vec![Fright { from: feet, reach: None }];
+    let mut frights = Vec::new();
+    if !crate::decor::seated(world) {
+        frights.push(Fright { from: feet, reach: None });
+    }
     for event in fresh {
         let reach = match event {
             Event::TreeFelled { .. } => loud * 1.5,
