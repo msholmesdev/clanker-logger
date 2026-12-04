@@ -55,6 +55,10 @@ maple_scrap_per_m = 8
 cow_price = 500         # the cow and its sled (D27)
 capacity_price = 150    # the bigger warehouse
 capacity_add = 6        # pieces of stock it adds
+capacity_2_price = 600  # the second bigger warehouse (D68), on sale once the first is owned
+capacity_2_add = 12     #   pieces of stock it adds: 30 in all
+capacity_3_price = 1500 # the third (D68), on sale once the second is owned
+capacity_3_add = 18     #   pieces of stock it adds: 48 in all
 saplings_price = 25     # a bundle of pine saplings (D31)
 saplings_bundle = 5     # saplings in a bundle
 bow_saw_price = 300     # the bow saw, which cuts at the mark in half the axe's time (D34)
@@ -72,6 +76,7 @@ grapple_price = 1500    # the grapple (D60), at the garage once the tractor is o
 processor_price = 2000  # the processor (D60), likewise
 tractor_grinder_price = 1500  # the tractor's stump grinder (D64), likewise
 station_price = 4000    # the rail station (D66), paid at the sign on its site
+truck_trailer_price = 800 # the truck's small trailer (D67), at the garage once the truck is owned
 
 [workshop]
 shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time
@@ -93,7 +98,9 @@ walk_frame_steps = 10   # steps each frame of the cow's walk shows
 
 [truck]
 speed = 120.0           # pixels a second along x or y on any ground, and along each on a diagonal (D43): 2 a step
-capacity = 6            # pieces the bed holds, loaded by hand
+capacity = 6            # loads the bed holds: pieces, or armfuls of goods
+trailer_capacity = 6    # loads its small trailer adds, once bought (D67)
+trailer_gap = 24        # px of the truck's path between its middle and the small trailer's
 bed_half_meters = 12    # the longest piece the bed takes from the grapple (D60): 6 m, no whole trunk
 
 [tractor]

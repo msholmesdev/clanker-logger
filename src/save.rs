@@ -293,6 +293,9 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         truck.load = kept.truck;
         truck.goods = kept.truck_goods;
     }
+    // Its small trailer, if bought, hitched behind it again (D67).
+    world.truck_trailer = None;
+    crate::truck_trailer::step(&mut world);
     world.tractor = None;
     crate::tractor::arrive(&mut world);
     if let Some(ends) = kept.ends {

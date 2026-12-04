@@ -129,7 +129,7 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
 #[test]
 fn the_menu_works_with_the_buttons_alone() {
     // Open, fill the first order, sell the piece left as scrap, buy the bigger
-    // warehouse, try saplings, close: the bigger warehouse priced within reach.
+    // warehouse, try the next one (D68), close: the bigger warehouse priced within reach.
     let mut tuning = priced("at_warehouse");
     tuning.shop.capacity_price = 90;
     let start = World::new(1, tuning.clone());
@@ -150,7 +150,7 @@ fn the_menu_works_with_the_buttons_alone() {
             Event::OrderFilled { order, pay: 90, money: 90 },
             Event::ScrapSold { piece: butt, pay: 4, money: 94 },
             Event::Bought { item: Item::Capacity, price: 90, money: 4 },
-            Event::PurchaseRefused { item: Item::Saplings, price: 25, money: 4 },
+            Event::PurchaseRefused { item: Item::Capacity2, price: 600, money: 4 },
         ]
     );
     let world = runner.into_state();
@@ -242,6 +242,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
         lines(&world)[2..],
         [
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
+            format!("{:<2}{:<22}{}", "", "Warehouse II +12", "$600"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
             format!("{:<2}{:<22}{}", "", "Workshop", "$500"),
             format!("{:<2}{:<22}{}", "", "Barn", "$1500"),

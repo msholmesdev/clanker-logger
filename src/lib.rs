@@ -25,7 +25,7 @@
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `station`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `truck_trailer` (its small trailer, D67), `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `station`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -68,6 +68,7 @@ pub mod grapple;
 pub mod processor;
 pub mod trees;
 pub mod truck;
+pub mod truck_trailer;
 pub mod warehouse;
 pub mod water;
 pub mod wood;
@@ -100,6 +101,7 @@ pub use trailer::{Trailer, TrailerTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
+pub use truck_trailer::TruckTrailer;
 pub use warehouse::{WAREHOUSE_SHADOW, WAREHOUSE_SHADOW_TAG, WAREHOUSE_TAG, WarehouseTuning};
 pub use wood::{Piece, Trunk};
 pub use workshop::{Good, WorkshopTuning};
@@ -211,6 +213,10 @@ pub struct World {
     pub cow: Option<Cow>,
     /// The small truck, once bought (D39).
     pub truck: Option<Truck>,
+    /// The truck's small trailer, once bought, while the truck is at home
+    /// (D67); in town it stands behind the truck on the street.
+    #[serde(default)]
+    pub truck_trailer: Option<TruckTrailer>,
     /// The barn, once bought: a site till the next morning (D56).
     #[serde(default)]
     pub barn: Option<Barn>,
@@ -426,6 +432,7 @@ impl Game for World {
             overview: None,
             cow: None,
             truck: None,
+            truck_trailer: None,
             barn: None,
             tractor: None,
             trailer: None,
@@ -442,6 +449,7 @@ impl Game for World {
         scenarios::build(&mut world, &start);
         cow::arrive(&mut world);
         truck::arrive(&mut world);
+        truck_trailer::step(&mut world);
         tractor::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), town::map(&world));
@@ -519,6 +527,7 @@ impl Game for World {
         }
         cow::step(self);
         trailer::step(self);
+        truck_trailer::step(self);
         folk::step(self);
         // The line keeps to the clock, which stands still through sleep's fade.
         if !asleep {
@@ -559,6 +568,7 @@ impl Game for World {
         overview::check(self)?;
         cow::check(self)?;
         truck::check(self)?;
+        truck_trailer::check(self)?;
         barn::check(self)?;
         tractor::check(self)?;
         trailer::check(self)?;

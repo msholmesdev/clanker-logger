@@ -299,8 +299,9 @@ pub fn at_hand(world: &World) -> bool {
     if !parked(world) || !town::here(world) {
         return false;
     }
-    let Some(rect) = rect(world) else { return false };
-    rect.overlaps(world.player.body.rect()) || rect.overlaps(crate::felling::reach(&world.player))
+    let rects = rect(world).into_iter().chain(crate::truck_trailer::town_rect(world));
+    let (body, reach) = (world.player.body.rect(), crate::felling::reach(&world.player));
+    rects.into_iter().any(|rect| rect.overlaps(body) || rect.overlaps(reach))
 }
 
 /// A fresh `a` at the parked truck in town: with full hands it loads what they
@@ -573,7 +574,8 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
             break;
         }
         let next = (moved.at.0 + way, moved.at.1);
-        if someone_in(world, truck::footprint(next, moved.facing)) {
+        let trailer = crate::truck_trailer::town_rect_at(world, next, moved.facing);
+        if someone_in(world, truck::footprint(next, moved.facing)) || trailer.is_some_and(|rect| someone_in(world, rect)) {
             moved.beat = BEAT_START;
             break;
         }
@@ -640,13 +642,27 @@ pub fn foot(world: &World) -> Option<i32> {
     rect(world).map(|rect| rect.bottom() as i32)
 }
 
-/// The truck's shadow in town, among the town's shadows.
+/// The truck's shadow in town, among the town's shadows, and its small
+/// trailer's with the drawbar between them, low on the ground (D67).
 pub fn draw_shadow(world: &World, d: &mut DrawList) {
     let (Some(errand), Some(middle)) = (errand(world), middle(world)) else { return };
     d.sprite(truck::sprite(errand.facing), middle + truck::SHADOW)
         .flip_x(errand.facing == Facing::Left)
         .blend(Blend::Darker)
         .tag(truck::TRUCK_SHADOW_TAG, 0);
+    let Some(((x, y), facing)) = crate::truck_trailer::in_town(world) else { return };
+    crate::truck_trailer::draw_shadow_at(vec2(x as f32, y as f32), facing, d);
+    let (trailer, truck) = (crate::truck_trailer::town_rect(world), rect(world));
+    if let (Some(trailer), Some(truck)) = (trailer, truck) {
+        crate::truck_trailer::draw_hitch(trailer, facing, truck, errand.facing, d);
+    }
+}
+
+/// The truck's small trailer in town among its figures, with the loads past
+/// the bed's (D67).
+pub fn draw_trailer(world: &World, d: &mut DrawList) {
+    let (Some(truck), Some(((x, y), facing))) = (&world.truck, crate::truck_trailer::in_town(world)) else { return };
+    crate::truck_trailer::draw_at(world, truck, vec2(x as f32, y as f32), facing, d);
 }
 
 /// The truck in town among its figures, with its bed's load.
@@ -660,7 +676,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         facing: errand.facing,
         ..truck.clone()
     };
-    truck::draw_load(&shown, middle, d);
+    truck::draw_bed(&truck::on_bed(world, &shown), middle, &truck::TRUCK_BED, d);
 }
 
 /// The truck is in town only with the logger there or on the trip; it keeps
@@ -687,6 +703,10 @@ pub fn check(world: &World) -> Result<(), String> {
     }
     if !truck.driven && world.player.body.rect().overlaps(truck::footprint(errand.at, errand.facing)) {
         return Err("the logger stands in the parked truck".to_string());
+    }
+    let trailer = crate::truck_trailer::town_rect(world);
+    if !truck.driven && trailer.is_some_and(|rect| world.player.body.rect().overlaps(rect)) {
+        return Err("the logger stands in the parked truck's trailer".to_string());
     }
     Ok(())
 }

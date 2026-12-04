@@ -225,12 +225,13 @@ pub fn put_spot(world: &World) -> Option<Trunk> {
 
 /// What keeps the piece carried from lying at `put_spot`, if anything: what
 /// would block a fall there, but for the logger, who walks over it, and the
-/// truck (D39), the tractor and its trailer (D56, D58).
+/// truck and its trailer (D39, D67), the tractor and its trailer (D56, D58).
 pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
     let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters);
     let cells = trunk.cells(&world.map);
     (felling::blocker(&world.map, &cells, count, &world.trunks, None))
         .or_else(|| truck::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
+        .or_else(|| crate::truck_trailer::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
         .or_else(|| crate::tractor::in_the_way(world, &cells).map(|cell| Blocker::Tractor { cell }))
         .or_else(|| crate::trailer::in_the_way(world, &cells).map(|cell| Blocker::Trailer { cell }))
 }

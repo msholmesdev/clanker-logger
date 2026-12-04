@@ -784,6 +784,7 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
 pub fn fences(world: &World) -> Vec<Rect> {
     let mut fences: Vec<Rect> = (world.town.folk.iter()).filter(|folk| folk.about()).map(Folk::body).collect();
     fences.extend(crate::errand::rect(world));
+    fences.extend(crate::truck_trailer::town_rect(world));
     fences
 }
 
@@ -816,8 +817,9 @@ pub fn step(world: &mut World) {
     let speed = world.tuning.town.folk_speed.round().max(0.0) as u32;
     let logger = (town::here(world) && !town::traveling(world) && !crate::truck::driving(world))
         .then(|| world.player.body.rect());
-    // What they wait for and go round: the logger, and the truck (D59).
-    let truck = crate::errand::rect(world);
+    // What they wait for and go round: the logger, and the truck (D59) and
+    // its trailer (D67).
+    let truck = crate::errand::rect(world).into_iter().chain(crate::truck_trailer::town_rect(world));
     let blockers: Vec<Rect> = logger.into_iter().chain(truck).collect();
     let listening = world.town.talk.map(|talk| talk.who);
     let me = world.player.feet();

@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 60] = [
+pub const STARTS: [&str; 63] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -42,6 +42,9 @@ pub const STARTS: [&str; 60] = [
     "truck_owned",
     "driving",
     "truck_loaded",
+    "truck_trailer",
+    "trailer_loaded",
+    "stockpile",
     "fork",
     "river",
     "west_road",
@@ -98,6 +101,21 @@ pub const TOWN_BED: [crate::Armful; 2] = [
         count: 1,
     },
 ];
+
+/// The lengths in half meters of the pieces `trailer_loaded` has on the
+/// truck (D67): twelve, from 2 to 4 m.
+pub const TRAILER_LOAD: [u32; 12] = [4, 6, 6, 8, 5, 6, 4, 8, 6, 6, 7, 8];
+
+/// A fresh piece of pine `half_meters` long, from no tree, for a start.
+fn pine(world: &mut World, half_meters: u32) -> Piece {
+    Piece {
+        id: world.ids.next_id(),
+        species: Species::Pine,
+        tree: 0,
+        half_meters,
+        crown: false,
+    }
+}
 
 /// The money `town` starts with: enough for everything the town sells.
 pub const TOWN_MONEY: u32 = 3000;
@@ -504,6 +522,33 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "driving");
             if let Some(truck) = world.truck.as_mut() {
                 truck.load = pieces;
+            }
+        }
+        // `driving` with the truck's small trailer bought, hitched behind it
+        // (D67).
+        "truck_trailer" => {
+            build(world, "driving");
+            world.bought.push(Item::TruckTrailer);
+            crate::truck_trailer::step(world);
+        }
+        // That, with `TRAILER_LOAD` on the truck: six pieces on the bed and six
+        // on the trailer.
+        "trailer_loaded" => {
+            build(world, "truck_trailer");
+            let pieces: Vec<Piece> = (TRAILER_LOAD.into_iter()).map(|half_meters| pine(world, half_meters)).collect();
+            if let Some(truck) = world.truck.as_mut() {
+                truck.load = pieces;
+            }
+        }
+        // `at_warehouse` with all three bigger warehouses bought (D68) and the
+        // stock full: 48 pieces, from 2 to 4 m.
+        "stockpile" => {
+            build(world, "at_warehouse");
+            world.bought.extend([Item::Capacity, Item::Capacity2, Item::Capacity3]);
+            world.stock.clear();
+            for k in 0..warehouse::capacity(world) {
+                let piece = pine(world, 4 + k % 5);
+                world.stock.push(piece);
             }
         }
         // At the fork of the wider map (D40), east of the near woods, facing

@@ -1,13 +1,15 @@
 //! The shop (D5, D26): a purchase takes its price from the money and is owned
 //! from then on; one without the money is refused; the bigger warehouse adds to
-//! the stock's capacity.
+//! the stock's capacity, and a second and a third after it (D68), the pile
+//! drawn on both sides of the warehouse.
 
 mod common;
 
 use common::{A, press, priced};
 use engine::prelude::*;
 use logger::shop::{buy, owned};
-use logger::warehouse::{PILE_TAG, capacity};
+use logger::warehouse::{PILE_TAG, capacity, pile_spot};
+use logger::{Store, barn, shop};
 use logger::{Event, Item, World};
 
 #[test]
@@ -55,6 +57,76 @@ fn the_bigger_warehouse_holds_more_stock() {
     piled.sort_unstable();
     piled.dedup();
     assert_eq!(piled.len(), 13);
+}
+
+#[test]
+fn each_bigger_warehouse_is_sold_once_the_one_before_it_is_owned_up_to_48() {
+    let mut world = World::new(1, priced("at_warehouse"));
+    let listed = |world: &World| -> Vec<Item> {
+        (shop::for_sale(world, Store::Warehouse).into_iter())
+            .filter(|item| matches!(item, Item::Capacity | Item::Capacity2 | Item::Capacity3))
+            .collect()
+    };
+    assert_eq!(listed(&world), [Item::Capacity]);
+    world.money = 2250;
+    // Out of turn, the next is not sold.
+    assert!(!buy(&mut world, Item::Capacity2, &mut Vec::new()));
+    assert_eq!(world.money, 2250);
+    for (item, price, holds, next) in [
+        (Item::Capacity, 150, 18, vec![Item::Capacity, Item::Capacity2]),
+        (Item::Capacity2, 600, 30, vec![Item::Capacity, Item::Capacity2, Item::Capacity3]),
+        (Item::Capacity3, 1500, 48, vec![Item::Capacity, Item::Capacity2, Item::Capacity3]),
+    ] {
+        let mut events = Vec::new();
+        let money = world.money;
+        assert!(buy(&mut world, item, &mut events));
+        assert_eq!(events, [Event::Bought { item, price, money: money - price }]);
+        assert_eq!(capacity(&world), holds);
+        assert_eq!(listed(&world), next);
+        world.check_invariants().unwrap();
+    }
+    assert_eq!(Item::Capacity2.name(&world.tuning.shop), "Warehouse II +12");
+    assert_eq!(Item::Capacity3.about(&world.tuning), "The stock holds 18 more pieces.");
+    // A save keeps them.
+    let kept = logger::save::kept(&world);
+    let loaded = logger::save::load(1, priced("clearing"), &Save::of(&kept)).expect("the save loads");
+    assert_eq!(capacity(&loaded), 48);
+}
+
+#[test]
+fn a_stock_of_48_piles_east_of_the_warehouse_and_then_west_of_it_clear_of_the_barn() {
+    let mut tuning = priced("stockpile");
+    tuning.start = "stockpile".to_string();
+    let mut world = World::new(1, tuning);
+    assert_eq!((capacity(&world), world.stock.len()), (48, 48));
+    // Every piece is drawn.
+    let list = common::draw_list(&world);
+    let mut piled: Vec<u32> = list.tagged(PILE_TAG).filter_map(|c| c.tag).map(|tag| tag.id).collect();
+    piled.sort_unstable();
+    piled.dedup();
+    assert_eq!(piled.len(), 48);
+    // Six stacks of eight: the first three east of the warehouse as the
+    // smaller stock's are, the rest west of it, past the lean-to; no two
+    // pieces in one place.
+    let spots: Vec<Vec2> = (0..48).map(|index| pile_spot(&world, index)).collect();
+    assert!(spots[..24].iter().all(|spot| spot.x > 0.0));
+    assert!(spots[24..].iter().all(|spot| spot.x + 16.0 <= logger::workshop::LEAN_TO_AT.x));
+    for (k, a) in spots.iter().enumerate() {
+        assert!(spots[k + 1..].iter().all(|b| a != b), "two pieces at {a:?}");
+    }
+    // Twelve pieces lie as the bigger warehouse's first twelve did.
+    let small = World::new(1, priced("at_warehouse"));
+    for index in 0..12 {
+        assert_eq!(pile_spot(&small, index), logger::warehouse::PILE_AT + vec2((index / 6) as f32 * 20.0, -((index % 6) as f32) * 4.0));
+    }
+    // With the barn on its lot, no 4 m piece of the pile lies on it.
+    world.barn = Some(logger::Barn { built: true });
+    let lot = barn::lot(&world);
+    let base = world.warehouse_base();
+    for spot in spots {
+        let piece = Rect::new(base.x + spot.x, base.y + spot.y - 2.0, 16.0, 2.0);
+        assert!(!piece.overlaps(lot), "a piece at {spot:?} on the barn's lot {lot:?}");
+    }
 }
 
 #[test]

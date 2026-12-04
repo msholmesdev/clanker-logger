@@ -795,6 +795,7 @@ Turned down: F and E, which the engine does not pass to a game and is read-only 
 - Like the glints, nothing is kept: all from a hash of the cell and the clock's `time`, flat rects drawn after the tiles under every shadow, so a frame draws the same every time and a save holds nothing new. The pond, the homestead's and the town's, gets neither.
 
 Turned down: a displacement of the river's rows, which would wobble the banks and the bridge as D51 found; moving the water's tiles, which the engine's ground cannot; swells on the pond, which the designer wanted left still; splashes on the downstream side too, where the glints already show.
+
 ## D66. The rail station: bought at its sign, a flatcar the northbound train takes home
 
 **Decided** (2026-12-03) by the designer, at "lets add the train station". D7 had the station Decided as a late purchase that ships wood back, and *Proposed* that it moves logs only, on a schedule, from a flatcar loaded before the train comes. Asked four questions, the designer took each of the agent's proposals: bought at a sign on its site for $4,000; every northbound train stops if the car has logs and brings them into stock as it passes the homestead's crossing; any log onto the car, every way in; what the stock has no room for sells as scrap. Built as M15 on branch `m15-station`, in its own worktree, beside the sessions in the main one; numbered D66 when merged after their D61 to D65.
@@ -807,3 +808,23 @@ Turned down: a displacement of the river's rows, which would wobble the banks an
 
 Turned down: the station in a town store, which takes the place out of buying it; money and timber with the station standing the next morning, as the barn does, which the barn already does; a button to seal the car, which turns the train's coming into a menu; every train stopping, which halves the wait and the choice D7 wanted ("one more tree, or let it go?"); the load turning up the next morning, which loses the train seen carrying it; the rest left on the car or the stock let over its capacity when it is full, which either strands logs far from home or makes the bigger warehouse matter less; a siding joined to the line by a switch, which the rail code's one straight track does not have, so the siding stands apart with a buffer at each end, for the designer to judge.
 
+## D67. The truck's small trailer
+
+**Decided** (2026-12-03) by the designer: "we need to maybe add another small trailer. so the truck can hold 2 stacks of 6 instead of 1 stack for cut wood." Asked, they chose a trailer drawn behind the truck over a bigger bed, and took the agent's proposal for what it carries and where it is sold.
+
+- **A trailer, not a bigger bed.** It is drawn behind the truck and follows its path at home as the tractor's trailer follows the tractor's (D58): `trailer_gap` (24) pixels back along the trail of the truck's middle, its box no wider or longer than the truck's whichever way either faces, so it is on open ground wherever the truck has been and never snags (D41). It blocks a fall, a put-down and a sapling as the truck does, and the train waits for it. The logger walks through it at home, as through the truck.
+- **The truck's bed made longer.** It holds `trailer_capacity` (6) more loads, pieces or armfuls of goods, so the truck holds 12; the loads past the bed's six are drawn on it. Everything that loads or unloads the truck (by hand, from stock at the door, the grapple, the drop zone, the Bed tab in town) works on the twelve as one, and `a` at the trailer with a piece or goods loads the truck as `a` at the truck does.
+- **Hitched for good.** Bought, it is hitched behind the truck, wherever the truck stands; there is no unhitching. A save keeps its loads with the truck's bed, and a load hitches it again.
+- **To town too.** The truck keeps to the town's straight street (D59), so there the trailer stands the gap behind it along the street, solid as the parked truck is: the logger and the townsfolk go round it, and the truck waits for anyone in the trailer's way too. Coming home, it is hitched behind the truck at the west road's end, as far back as the road leaves room.
+- **Sold at the garage**, $800 (*a first guess*), once the truck is owned.
+
+Turned down: a bigger bed with no trailer, simpler but no new thing to see; a trailer for pieces only, which would leave goods at six; unhitching and parking it, which nothing yet needs; a trailer that turns on its own drawbar, where following the truck's trail is what keeps it from snagging.
+
+## D68. Two more bigger warehouses
+
+**Decided** (2026-12-03) by the designer: "we also should allow 1-2 more upgrades for warehouse size so you can spend more time stockpiling before going through orders." Asked, they took the agent's proposal of two more.
+
+- **In turn.** The warehouse's shop sells the second bigger warehouse, +12 for $600 (30 pieces in all), once the first (+6, $150, D26) is owned, and the third, +18 for $1,500 (48 in all), once the second is. The prices are *first guesses*.
+- **The woodpile goes round.** The stock showed as stacks of six right of the warehouse, and a fourth stack would run onto the barn's lot (D56). The first three stacks stay where they were; the next go on the warehouse's west side, past the lean-to (D53), up to six stacks, and each stack holds eight once the stock holds 48. The westmost stack lies partly under a pine at the yard's edge.
+
+Turned down: one bigger step to 36, and smaller ones to 24 and 36; taller stacks from the start, which would change the look of a small stock.

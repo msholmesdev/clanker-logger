@@ -46,6 +46,14 @@ pub const PILE_STEP: f32 = 4.0;
 pub const PILE_AT: Vec2 = vec2(52.0, -4.0);
 /// How far right of a stack the next one starts.
 pub const PILE_GAP: f32 = 20.0;
+/// Stacks east of the warehouse, short of the barn's lot; the stacks past them
+/// go on its west side, past the lean-to, up to `PILE_STACKS` in all (D68).
+pub const PILE_EAST: usize = 3;
+pub const PILE_STACKS: usize = 6;
+/// The butt of the bottom piece of the first stack west of the warehouse,
+/// from its base, a 4 m piece clear of the lean-to; the next lies `PILE_GAP`
+/// further west.
+pub const PILE_WEST_AT: Vec2 = vec2(-28.0, -4.0);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,7 +64,13 @@ pub struct WarehouseTuning {
 
 /// Pieces the stock holds now.
 pub fn capacity(world: &World) -> u32 {
-    let more = if shop::owned(world, Item::Capacity) { world.tuning.shop.capacity_add } else { 0 };
+    let shop = &world.tuning.shop;
+    let adds = [
+        (Item::Capacity, shop.capacity_add),
+        (Item::Capacity2, shop.capacity_2_add),
+        (Item::Capacity3, shop.capacity_3_add),
+    ];
+    let more: u32 = (adds.into_iter()).filter(|&(item, _)| shop::owned(world, item)).map(|(_, add)| add).sum();
     world.tuning.warehouse.capacity + more
 }
 
@@ -258,14 +272,32 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
     crate::workshop::draw_shadow(world, d);
 }
 
+/// Pieces in a stack of the woodpile: `PILE_ROWS`, or more where the stock
+/// holds more than `PILE_STACKS` of them (D68).
+pub fn pile_rows(world: &World) -> usize {
+    PILE_ROWS.max((capacity(world) as usize).div_ceil(PILE_STACKS))
+}
+
+/// Where the piece at `index` of the stock lies in the woodpile, its butt
+/// from the warehouse's base: up the stacks east of the warehouse, then those
+/// west of it.
+pub fn pile_spot(world: &World, index: usize) -> Vec2 {
+    let rows = pile_rows(world);
+    let (stack, row) = (index / rows, (index % rows) as f32);
+    let up = vec2(0.0, -row * PILE_STEP);
+    if stack < PILE_EAST {
+        PILE_AT + vec2(stack as f32 * PILE_GAP, 0.0) + up
+    } else {
+        PILE_WEST_AT - vec2((stack - PILE_EAST) as f32 * PILE_GAP, 0.0) + up
+    }
+}
+
 /// The stock as a woodpile beside the warehouse, flat on the ground: each piece
-/// lying across, butts to the left, stacked upward in stacks of `PILE_ROWS`.
+/// lying across, butts to the left, stacked upward, at `pile_spot`.
 pub fn draw_pile(world: &World, d: &mut DrawList) {
-    let base = world.warehouse_base() + PILE_AT;
+    let base = world.warehouse_base();
     for (index, piece) in world.stock.iter().enumerate() {
-        let stack = (index / PILE_ROWS) as f32;
-        let row = (index % PILE_ROWS) as f32;
-        let butt = base + vec2(stack * PILE_GAP, -row * PILE_STEP);
+        let butt = base + pile_spot(world, index);
         wood::draw_log(&Look::of(piece), butt, Facing::Right, (PILE_TAG, piece.id), d);
     }
 }
