@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.8 · 2026-12-04
+
+## Gameplay
+
 - Maple pays four times what pine does, $40 a meter, so the trip over the river is worth it.
 - Once you have brought maple home, the board keeps three maple orders beside its three pine ones, so whichever wood you bring has orders waiting.
 - The river moves: low swells ride east with the current, rising and falling as they go, and the water splashes against the ford's stones, the bridge and the trestle. The pond stays still.
@@ -20,7 +28,7 @@ v0.3, dated today, and commits nothing. -->
 - The workshop's goods sell for much more: a bench is $100, fence posts $75, a chair $200 and a table $500, and the townsfolk's asks for goods pay more to match.
 - The rail station: for $4,000 at the sign on its site, far south on the line over the river, a depot and a flatcar on a siding. Load up to 6 logs on the car, whole trunks too, by hand, from the sled, the trailer, the grapple or the truck, and the next train north stops for them and brings them into stock as it passes your crossing. What the stock has no room for sells as scrap.
 - The garage sells a small trailer for the truck once you own it. It hitches on behind and holds 6 more loads, so the truck carries 12, to town too.
-- The warehouse shop sells two more bigger warehouses, one after the other: +12 and then +18, for up to 48 pieces in stock. The woodpile carries on round the west side of the warehouse.
+- The warehouse shop sells two more bigger warehouses, one after the other: +12 and then +18, for up to 48 pieces in stock. The woodpile carries on round the west side of the warehouse, behind the workshop.
 - Decorate your homestead: carry the workshop's goods out of the warehouse and press X to set one down where its outline shows, on grass, dirt or gravel. Hold Z at one to pick it back up.
 - Sit on a stool, chair, bench or picnic table you've set down with a tap of Z; the animals stay calm while you sit. Birds visit birdhouses by day, and lamp posts light up at night.
 - The workshop makes five new decorations: a lamp post, a planter of flowers, a picnic table, a signpost and a mailbox.
