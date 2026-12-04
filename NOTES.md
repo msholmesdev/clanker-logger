@@ -11,13 +11,18 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
-- The train no longer drops the station's logs into the warehouse: buying the station clears a log deck beside the tracks by the crossing, where the train stops and lays them, up to 32, for you to bring the rest of the way. While the deck is full, trains leave the logs on the station's car.
-- Pressing X at the trailer rolls all its logs off at once, side by side, instead of one at a time.
-- Logs too heavy to carry now come out of the warehouse: onto the truck, the tractor's grapple, the trailer or the cow's sled at the door, or else set out on the ground just south of it.
-
 ## Interface
 
 ## Fixes
+
+# v0.10 · 2026-12-04
+
+## Gameplay
+
+- The river now flows west. Buy the mill at its sign on the river's far east bank and put logs into its chute; they float down the river to a boom and a new log landing below the barn, with a road cut down to it from the yard. The landing holds 32 logs, and logs wait at the boom until there's room.
+- The train no longer drops the station's logs into the warehouse: buying the station clears a log deck beside the tracks by the crossing, where the train stops and lays them, up to 32, for you to bring the rest of the way. While the deck is full, trains leave the logs on the station's car.
+- Pressing X at the trailer rolls all its logs off at once, side by side, instead of one at a time.
+- Logs too heavy to carry now come out of the warehouse: onto the truck, the tractor's grapple, the trailer or the cow's sled at the door, or else set out on the ground just south of it.
 
 # v0.9 · 2026-12-04
 
