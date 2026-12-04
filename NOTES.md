@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The rail station: for $4,000 at the sign on its site, far south on the line over the river, a depot and a flatcar on a siding. Load up to 6 logs on the car, whole trunks too, by hand, from the sled, the trailer, the grapple or the truck, and the next train north stops for them and brings them into stock as it passes your crossing. What the stock has no room for sells as scrap.
+
 ## Interface
 
 ## Fixes

@@ -119,6 +119,17 @@ pub struct Train {
     pub pull: u32,
     /// Whether it is stopped for something on the track.
     pub held: bool,
+    /// The logs it took at the station, on its last car, until its tail
+    /// passes the crossing (D66).
+    #[serde(default)]
+    pub cargo: Vec<crate::Piece>,
+    /// Whether it has passed the station, or stopped there and taken the
+    /// car's logs.
+    #[serde(default)]
+    pub called: bool,
+    /// Steps it has stood at the station.
+    #[serde(default)]
+    pub dwell: u32,
 }
 
 /// The line's state.
@@ -185,8 +196,9 @@ pub fn parts(train: &Train, map: &Map, tuning: &RailTuning) -> Vec<(Rect, &'stat
     let south = train.heading == Facing::Down;
     let mut parts = Vec::new();
     let mut from = 0;
-    for (len, name) in std::iter::once((ENGINE_LEN, "engine"))
-        .chain((0..tuning.cars).map(|_| (CAR_LEN, "flatcar")))
+    let last = tuning.cars.saturating_sub(1);
+    let car = |index: u32| if index == last && !train.cargo.is_empty() { "flatcar_empty" } else { "flatcar" };
+    for (len, name) in std::iter::once((ENGINE_LEN, "engine")).chain((0..tuning.cars).map(|index| (CAR_LEN, car(index))))
     {
         let y = if south { whole.bottom() as i32 - from - len } else { whole.y as i32 + from };
         parts.push((Rect::new(whole.x, y as f32, WIDTH as f32, len as f32), name));
@@ -273,6 +285,9 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
             moved: 0,
             pull: 0,
             held: false,
+            cargo: Vec::new(),
+            called: false,
+            dwell: 0,
         });
         rail.next = heading.back();
         rail.until = RailTuning::steps(tuning.every);
@@ -303,6 +318,10 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     let area = map_rect(&world.map);
     let at = crossing(&world.map);
     let ring = ring_distance(&world.map, tuning);
+    let stop = crate::station::stop_nose(world);
+    let loaded = crate::station::load(world) > 0;
+    let wait = RailTuning::steps(world.tuning.station.wait);
+    let mut ship = false;
     let Some(train) = &mut world.rail.train else { return };
     let south = train.heading == Facing::Down;
     if train.rang.is_none() && to_crossing(train, &world.map) <= ring {
@@ -337,7 +356,35 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
             }
         })
         .min();
-    let free = room.map_or(i32::MAX, |room| room - tuning.stop_gap.round() as i32);
+    let blocked = room.map_or(i32::MAX, |room| room - tuning.stop_gap.round() as i32);
+    // A northbound train stops at the station for the logs on its car (D66),
+    // its last car beside the station's, and passes it once it has them or if
+    // it comes to the station with the car bare.
+    let calling = if south || train.called {
+        None
+    } else {
+        match stop {
+            Some(stop) if train.nose >= stop && loaded => Some(train.nose - stop),
+            Some(stop) => {
+                train.called = train.nose < stop;
+                None
+            }
+            None => None,
+        }
+    };
+    let free = blocked.min(calling.unwrap_or(i32::MAX));
+    if calling == Some(0) && blocked > 0 {
+        if train.dwell == 0 {
+            let x = track(&world.map).center().x;
+            events.push(Event::TrainCalled { x, y: train.nose as f32 });
+        }
+        train.dwell += 1;
+        if train.dwell >= wait {
+            ship = true;
+            train.called = true;
+            train.pull = RailTuning::steps(tuning.pull_away);
+        }
+    }
     let (full, slow) = (RailTuning::px_a_step(tuning.speed), RailTuning::px_a_step(tuning.slow_speed));
     let want = if free <= tuning.slow_within.round() as i32 || train.pull > 0 { slow } else { full };
     let moved = want.min(free.max(0));
@@ -345,7 +392,7 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
         train.pull = RailTuning::steps(tuning.pull_away);
     }
     train.pull = train.pull.saturating_sub(1);
-    if moved == 0 && !train.held {
+    if moved == 0 && !train.held && blocked <= 0 {
         train.held = true;
         let x = track(&world.map).center().x;
         events.push(Event::TrainHeld { x, y: train.nose as f32 });
@@ -355,10 +402,18 @@ fn run(world: &mut World, tuning: &RailTuning, events: &mut Vec<Event>) {
     train.moved = moved;
     train.nose += if south { moved } else { -moved };
     let tail = if south { (train.nose - len) as f32 - at.y } else { at.y - (train.nose + len) as f32 };
+    let was_past = train.past;
     train.past |= train.rang.is_some() && tail > CLEAR;
+    let home = train.past && !was_past && !train.cargo.is_empty();
     let gone = if south { train.nose - len >= area.bottom() as i32 } else { train.nose + len <= area.y as i32 };
+    let heading = train.heading;
+    if ship {
+        crate::station::ship(world, events);
+    }
+    if home {
+        crate::station::arrive(world, events);
+    }
     if gone {
-        let heading = train.heading;
         world.rail.train = None;
         events.push(Event::TrainPassed { heading });
     }
@@ -430,10 +485,19 @@ pub fn signal_frame(rail: &Rail, index: usize) -> u32 {
     if index.is_multiple_of(2) { lit } else { 3 - lit }
 }
 
-/// One of `drawables`.
+/// One of `drawables`, and the station's logs over the last car that
+/// carries them (D66).
 pub fn draw_one(world: &World, index: usize, d: &mut DrawList) {
     let (_, at, name, frame, (kind, id)) = drawables(world)[index];
     d.sprite(name, at).frame(frame).tag(kind, id);
+    if let Some(train) = &world.rail.train
+        && kind == TRAIN_TAG
+        && id == world.tuning.rail.cars
+        && !train.cargo.is_empty()
+    {
+        let car = Rect::new(at.x, at.y, WIDTH as f32, CAR_LEN as f32);
+        crate::station::draw_logs(&train.cargo, car, d);
+    }
 }
 
 /// The track and the train's box, in the debug layer.

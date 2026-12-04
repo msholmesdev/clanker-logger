@@ -20,11 +20,12 @@
 //! any log, and its processor, which cuts at the mark at once (D60). Logs and
 //! goods go to town in the logger's arms, one piece or an armful at a time, or
 //! on the truck's bed, which drives there along the town's street to the stop
-//! picked (D59, `errand`).
+//! picked (D59, `errand`). A rail station on its site far south on the line
+//! (D66) ships the logs loaded on its flatcar home on the northbound train.
 //!
 //! Each system is a module with its types, its step and its draw: `animals`, `player`,
 //! `trees`, `tools`, `felling`, `wood`, `bucking`, `haul`, `cow`, `warehouse`, `orders`,
-//! `truck`, `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
+//! `truck`, `errand` (the truck in town), `barn`, `tractor`, `trailer`, `grapple`, `processor`, `shop`, `station`, `workshop`, `town`, `river`, `planting`, `menu`, `overview` (the map screen), `rail`, `smoke`, `clock`, `sound`, `camera`, `hud`
 //! (the hint bar), `save` (what a save keeps, D29), and `scenarios`, the starts
 //! that tests and `sim` begin from; `draw` puts their drawing in order. Its
 //! tuning is `tuning.toml`, its asset files are in `assets/`, and its tests are
@@ -54,6 +55,7 @@ pub mod river;
 pub mod save;
 pub mod scenarios;
 pub mod shop;
+pub mod station;
 pub mod smoke;
 pub mod sound;
 pub mod tools;
@@ -87,6 +89,7 @@ pub use orders::{Order, OrdersTuning};
 pub use overview::Overview;
 pub use planting::{PlantingTuning, Sapling};
 pub use shop::{Item, ShopTuning};
+pub use station::{Station, StationTuning};
 pub use player::{Facing, PLAYER_TAG, Player, PlayerTuning};
 pub use rail::{Rail, RailTuning, Train};
 pub use save::Kept;
@@ -134,6 +137,7 @@ pub struct Tuning {
     pub hud: HudTuning,
     pub town: TownTuning,
     pub workshop: WorkshopTuning,
+    pub station: StationTuning,
 }
 
 impl Default for Tuning {
@@ -217,6 +221,9 @@ pub struct World {
     /// in the barn, empty.
     #[serde(default)]
     pub trailer: Option<Trailer>,
+    /// The rail station, once bought, and the logs on its car (D66).
+    #[serde(default)]
+    pub station: Option<Station>,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -422,6 +429,7 @@ impl Game for World {
             barn: None,
             tractor: None,
             trailer: None,
+            station: None,
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -491,6 +499,7 @@ impl Game for World {
                 || trailer::press(self, input, events)
                 || cow::press(self, input, events)
                 || river::press(self, input, events)
+                || station::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
@@ -555,6 +564,7 @@ impl Game for World {
         trailer::check(self)?;
         rail::check(self)?;
         river::check(self)?;
+        station::check(self)?;
         clock::check(self)?;
         animals::check(self)?;
         camera::check(self.camera, town::map(self))

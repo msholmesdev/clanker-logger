@@ -188,6 +188,10 @@ LOGGING_ROAD = [(182, 128), (180, 138), (168, 148), (150, 156), (130, 164), (110
 SPUR = [(180, 138), (204, 146), (228, 152), (242, 158)]
 FORD_TRAIL = [(151, 128), (150, 140), (151, 158)]
 SITES = [((92, 180), (14, 10), "Z"), ((242, 158), (12, 10), "Q")]
+# The station's pad (D66): the cells between its site and the line's ballast,
+# cleared to dirt, so the siding the station lays stands beside the line. The
+# first and last column and row, inclusive.
+STATION_PAD = ((82, 175), (84, 184))
 
 
 def lay_out(core):
@@ -221,6 +225,10 @@ def lay_out(core):
         clearing(middle, size)
     for middle, size, _ in SITES:
         clearing(middle, size)
+    (c0, r0), (c1, r1) = STATION_PAD
+    for row in range(r0, r1 + 1):
+        for col in range(c0, c1 + 1):
+            put(col, row, DIRT, clear=0)
     for col, row in path(TRAIL) + path(FORD_TRAIL):
         put(col, row, DIRT, clear=0)
 

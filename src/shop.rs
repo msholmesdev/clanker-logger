@@ -11,7 +11,9 @@
 //! west road's end for the logger to bring home. The barn (D56) takes timber
 //! from stock as well as money, and is refused short of it or with its lot not
 //! clear; the garage sells the tractor once the barn stands, and the trailer
-//! once the tractor is owned (D58), kept in the barn.
+//! once the tractor is owned (D58), kept in the barn. The rail station (D66)
+//! is paid for at the sign on its site, as the bridge's repair is, and
+//! refused with anything on its cells.
 
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +51,9 @@ pub enum Item {
     Grapple,
     /// The processor (D60), the tractor's, which cuts at the mark at once.
     Processor,
+    /// The rail station (D66), paid at the sign on its site, not in a menu,
+    /// which ships logs home by train.
+    Station,
 }
 
 impl Item {
@@ -86,6 +91,7 @@ impl Item {
             Item::Trailer => tuning.trailer_price,
             Item::Grapple => tuning.grapple_price,
             Item::Processor => tuning.processor_price,
+            Item::Station => tuning.station_price,
         }
     }
 
@@ -106,6 +112,7 @@ impl Item {
             Item::Trailer => "Log trailer".to_string(),
             Item::Grapple => "Log grapple".to_string(),
             Item::Processor => "Processor head".to_string(),
+            Item::Station => "Rail station".to_string(),
         }
     }
 
@@ -142,17 +149,22 @@ impl Item {
             ),
             Item::Grapple => "Carries any log in its jaws, to stock, the truck or the ground.".to_string(),
             Item::Processor => "Cuts a log at the mark you slide, in a moment.".to_string(),
+            Item::Station => format!(
+                "Load {} logs on its flatcar. The train north takes them home.",
+                tuning.station.capacity
+            ),
         }
     }
 
-    /// Who sells it (D46); none for the bridge, paid for at its sign (D47).
+    /// Who sells it (D46); none for the bridge and the station, paid for at
+    /// their signs (D47, D66).
     pub fn store(self) -> Option<Store> {
         match self {
             Item::Capacity | Item::Saplings | Item::Workshop | Item::Barn => Some(Store::Warehouse),
             Item::Cow => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck | Item::Tractor | Item::Trailer | Item::Grapple | Item::Processor => Some(Store::Garage),
-            Item::Bridge => None,
+            Item::Bridge | Item::Station => None,
         }
     }
 
@@ -197,6 +209,8 @@ pub struct ShopTuning {
     /// tractor is owned (D60).
     pub grapple_price: u32,
     pub processor_price: u32,
+    /// The price of the rail station, paid at its sign (D66).
+    pub station_price: u32,
 }
 
 /// Whether `item` has been bought.
@@ -252,6 +266,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
             return false;
         }
     }
+    if item == Item::Station
+        && let Some(by) = crate::station::blocker(world)
+    {
+        events.push(Event::LotBlocked { item, by });
+        return false;
+    }
     world.money -= price;
     if item.once() {
         world.bought.push(item);
@@ -262,6 +282,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
         Item::Bridge => crate::river::repair(world),
+        Item::Station => crate::station::build(world),
         Item::Barn => crate::barn::start(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),
         _ => {}

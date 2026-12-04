@@ -71,6 +71,7 @@ tractor_price = 3000    # the tractor (D56), at the garage once the barn stands
 trailer_price = 1000    # the trailer (D58), at the garage once the tractor is owned
 grapple_price = 1500    # the grapple (D60), at the garage once the tractor is owned
 processor_price = 2000  # the processor (D60), likewise
+station_price = 4000    # the rail station (D66), paid at the sign on its site
 
 [workshop]
 shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time
@@ -170,3 +171,7 @@ hints = true            # the bar along the bottom naming what the keys do now (
 [town]
 fade = 0.5              # seconds the trip to town or home fades out, and then in (D46)
 folk_speed = 30.0       # the townsfolk's stroll in whole pixels a second (D54): half the logger's walk
+
+[station]
+capacity = 6            # logs the station's flatcar takes, of any length (D66)
+wait = 3.0              # seconds a northbound train waits at the station to take them

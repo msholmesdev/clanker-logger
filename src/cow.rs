@@ -279,7 +279,8 @@ pub fn offer(world: &World) -> Option<Offer> {
         return None;
     }
     if cow.led {
-        return (cow.load.is_some() && warehouse::in_zone(world)).then_some(Offer::Deliver);
+        let zone = warehouse::in_zone(world) || crate::station::in_zone(world);
+        return (cow.load.is_some() && zone).then_some(Offer::Deliver);
     }
     let touch = cow.touch();
     let at_hand = touch.overlaps(world.player.body.rect()) || touch.overlaps(felling::reach(&world.player));
@@ -294,6 +295,10 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.a {
         match offer(world) {
+            Some(Offer::Deliver) if crate::station::in_zone(world) => {
+                crate::station::load_piece(world, events);
+                return true;
+            }
             Some(Offer::Deliver) => {
                 warehouse::deliver(world, events);
                 return true;

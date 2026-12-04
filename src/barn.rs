@@ -156,6 +156,12 @@ pub fn raise(world: &mut World) {
         world.map.set(cell, BUILDING_KIND);
     }
     world.stumps.retain(|stump| !cells.contains(&stump.cell));
+    move_animals(world);
+}
+
+/// Moves each animal standing where there is no room for it now, a building
+/// raised under it, to the nearest room, or sends it away.
+pub fn move_animals(world: &mut World) {
     let mut animals = std::mem::take(&mut world.wildlife.animals);
     animals.retain_mut(|animal| {
         if animal.flying()

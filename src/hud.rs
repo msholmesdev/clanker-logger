@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Tab, World, bucking, cow, felling, haul, river, town, truck, warehouse};
+use crate::{Tab, World, bucking, cow, felling, haul, river, station, town, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -183,13 +183,15 @@ fn keys(world: &World) -> Vec<Hint> {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) && !truck.empty() {
             hints.push(unload(world, truck.load.len() + truck.goods.len()));
+        } else if station::in_zone(world) && !truck.load.is_empty() {
+            hints.push(unload_car(world, truck.load.len()));
         }
         if truck::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
-        if !truck.empty() && !warehouse::in_zone(world) {
+        if !truck.empty() && !warehouse::in_zone(world) && !station::in_zone(world) {
             hints.push(note(&format!("load {}/{}", truck::loads(truck), world.tuning.truck.capacity)));
         }
         road(world, &mut hints);
@@ -231,6 +233,8 @@ fn keys(world: &World) -> Vec<Hint> {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) {
             hints.push(deliver(world));
+        } else if station::in_zone(world) {
+            hints.push(load_car(world));
         } else if truck::can_load(world) {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
             hints.push(if truck::full(world) {
@@ -280,6 +284,7 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     match cow::offer(world) {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
+        Some(cow::Offer::Deliver) if station::in_zone(world) => hints.push(load_car(world)),
         Some(cow::Offer::Deliver) => hints.push(deliver(world)),
         None => {}
     }
@@ -287,6 +292,15 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(river::Offer::Repair(price)) => hints.push(key("Z", &format!("fix bridge ${price}"))),
         Some(river::Offer::Poor(short)) => hints.push(note(&format!("bridge: short ${short}"))),
         None => {}
+    }
+    match station::offer(world) {
+        Some(station::Offer::Buy(price)) => hints.push(key("Z", &format!("buy station ${price}"))),
+        Some(station::Offer::Poor(short)) => hints.push(note(&format!("station: short ${short}"))),
+        None => {}
+    }
+    if station::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {
+        hints.push(note(&format!("car {}/{}", station::load(world), station::capacity(world))));
+        hints.push(train_due(world));
     }
     if menu::can_open(world) {
         hints.push(key("Z", "warehouse"));
@@ -357,6 +371,7 @@ fn grapple_hints(world: &World, hints: &mut Vec<Hint>) {
     hints.push(match offer {
         Offer::Grip(_) => key("Z", "grip"),
         Offer::Stock => deliver(world),
+        Offer::Car => load_car(world),
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), world.tuning.truck.capacity);
@@ -382,7 +397,9 @@ fn trailer_hints(world: &World, hints: &mut Vec<Hint>) {
     if trailer.is_none() {
         return;
     }
-    if count > 0 && crate::trailer::in_zone(world) {
+    if count > 0 && crate::trailer::at_car(world) {
+        hints.push(unload_car(world, count));
+    } else if count > 0 && crate::trailer::in_zone(world) {
         hints.push(unload(world, count));
     } else if crate::trailer::target(world).is_some() {
         hints.push(if crate::trailer::full(world) {
@@ -448,6 +465,37 @@ fn unload(world: &World, count: usize) -> Hint {
         note(&format!("stock full {stock}/{capacity}"))
     } else {
         key("Z", &format!("unload {}", count.min(room)))
+    }
+}
+
+/// The hint for `a` in the station's loading zone with a log to load: the
+/// car's load, or that it is full (D66).
+fn load_car(world: &World) -> Hint {
+    let (load, capacity) = (station::load(world), station::capacity(world));
+    if station::room(world) == 0 {
+        note(&format!("car full {load}/{capacity}"))
+    } else {
+        key("Z", &format!("load car {load}/{capacity}"))
+    }
+}
+
+/// The hint for `a` in the station's loading zone, driving with `count` logs:
+/// what the car takes of them, or that it is full.
+fn unload_car(world: &World, count: usize) -> Hint {
+    let room = station::room(world);
+    if room == 0 {
+        let (load, capacity) = (station::load(world), station::capacity(world));
+        note(&format!("car full {load}/{capacity}"))
+    } else {
+        key("Z", &format!("load car {}", count.min(room)))
+    }
+}
+
+/// When the next train north comes for the car's logs.
+fn train_due(world: &World) -> Hint {
+    match station::due(world) {
+        0 => note("train coming"),
+        steps => note(&format!("train {}", station::clock_text(steps))),
     }
 }
 

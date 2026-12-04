@@ -330,6 +330,17 @@ pub fn in_zone(world: &World) -> bool {
     warehouse::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
+/// Whether a part of the trailer, or the tractor's middle, is in the rail
+/// station's loading zone (D66).
+pub fn at_car(world: &World) -> bool {
+    let Some(trailer) = &world.trailer else { return false };
+    if world.station.is_none() {
+        return false;
+    }
+    let zone = crate::station::zone(&world.map);
+    crate::station::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
+}
+
 /// The trailer's part of a step in the tractor, after `b` and the barn's
 /// swap: hitched, a fresh `a` in the drop zone unloads, and `a` held at a log
 /// in reach winches it on. Returns whether the tractor stands still this
@@ -339,7 +350,16 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
     if !hitched(world) {
         return false;
     }
-    if pressed.a && in_zone(world) && world.trailer.as_ref().is_some_and(|trailer| !trailer.load.is_empty()) {
+    let loaded = world.trailer.as_ref().is_some_and(|trailer| !trailer.load.is_empty());
+    if pressed.a && loaded && at_car(world) {
+        let mut load = world.trailer.as_mut().map(|trailer| std::mem::take(&mut trailer.load)).unwrap_or_default();
+        crate::station::take(world, &mut load, events);
+        if let Some(trailer) = world.trailer.as_mut() {
+            trailer.load = load;
+        }
+        return true;
+    }
+    if pressed.a && loaded && in_zone(world) {
         unload(world, events);
         return true;
     }
