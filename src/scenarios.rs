@@ -6,11 +6,11 @@ use engine::prelude::*;
 use crate::player::{BODY_H, BODY_W};
 use crate::{
     Facing, Good, Item, Menu, Order, Piece, Player, Species, Tab, World, animals, barn, bucking, cow, felling,
-    haul, map_rect, planting, rail, river, town, tractor, truck, warehouse, wood,
+    haul, map_rect, planting, rail, river, station, town, tractor, truck, warehouse, wood,
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 57] = [
+pub const STARTS: [&str; 60] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -49,6 +49,9 @@ pub const STARTS: [&str; 57] = [
     "ford",
     "maple",
     "bridge",
+    "station",
+    "station_built",
+    "station_loaded",
     "workshop",
     "selling",
     "square",
@@ -105,6 +108,9 @@ pub const SQUARE_SECONDS: u32 = 150;
 
 /// Where `bridge` stands the logger's feet from the bridge's sign's foot.
 pub const BRIDGE_SIGN_BESIDE: (i32, i32) = (12, 2);
+
+/// How far below the station's sign's foot the logger stands to buy it (D66).
+pub const STATION_SIGN_BELOW: i32 = 8;
 
 /// The orders `at_warehouse` puts on the board, as counts and half meters: 3 of
 /// 3 m, which its stock fills, 2 of 2 m, of which it holds one, and 2 of 4 m.
@@ -654,6 +660,41 @@ pub fn build(world: &mut World, name: &str) {
             world.player = Player::standing_at((foot.x as i32 + dx, foot.y as i32 + dy));
             world.player.facing = Facing::Left;
             world.money = Item::Bridge.price(&world.tuning.shop);
+        }
+        // Below the rail station's sign on its site, facing up at it, with
+        // its price (D66).
+        "station" => {
+            let foot = station::sign(&world.map).expect("the map has the station's site");
+            world.player = Player::standing_at((foot.x as i32, foot.y as i32 + STATION_SIGN_BELOW));
+            world.player.facing = Facing::Up;
+            world.money = Item::Station.price(&world.tuning.shop);
+        }
+        // `carrying`'s 3 m piece in the station's loading zone, the station
+        // bought, facing the car on its siding.
+        "station_built" => {
+            build(world, "carrying");
+            world.bought.push(Item::Station);
+            station::build(world);
+            let zone = station::zone(&world.map).center();
+            world.player = Player::standing_at((zone.x as i32, zone.y as i32));
+            world.player.facing = Facing::Left;
+        }
+        // The station bought, the four pieces of `pieces` on its car, the
+        // logger in the loading zone with empty hands, and a train running
+        // north due in a second.
+        "station_loaded" => {
+            build(world, "pieces");
+            world.bought.push(Item::Station);
+            station::build(world);
+            let pieces: Vec<Piece> = world.trunks.drain(..).map(|trunk| Piece::of(&trunk)).collect();
+            if let Some(car) = world.station.as_mut() {
+                car.car = pieces;
+            }
+            let zone = station::zone(&world.map).center();
+            world.player = Player::standing_at((zone.x as i32, zone.y as i32));
+            world.player.facing = Facing::Left;
+            world.rail.until = TRAIN_DUE_IN;
+            world.rail.next = Facing::Up;
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

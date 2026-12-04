@@ -17,7 +17,7 @@ use engine::prelude::*;
 
 use crate::{
     World, animals, bucking, camera, clock, cow, felling, folk, haul, hud, menu, overview, planting, player, rail, river,
-    barn, grapple, smoke, town, tractor, trailer, trees, truck, warehouse, water, wood,
+    barn, grapple, smoke, station, town, tractor, trailer, trees, truck, warehouse, water, wood,
 };
 
 /// A sprite of the world, sorted with the rest by the y of its foot.
@@ -42,6 +42,10 @@ enum Thing {
     Rail(usize),
     /// The sign at the broken bridge (D47).
     Sign,
+    /// The rail station's sign, depot and car on its siding (D66).
+    StationSign,
+    StationHouse,
+    StationCar,
 }
 
 /// The whole frame.
@@ -90,6 +94,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     warehouse::draw_zone(world, d);
     warehouse::draw_shadow(world, d);
     barn::draw_shadow(world, d);
+    station::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
     planting::draw_shadows(world, view, d);
     wood::draw_shadows(&world.trunks, &world.map, view, d);
@@ -104,6 +109,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     }
     wood::draw(&world.trunks, &world.map, view, d);
     warehouse::draw_pile(world, d);
+    station::draw_ground(world, d);
     cow::draw_ground(world, d);
     trailer::draw_ground(world, d);
     grapple::draw_ground(world, d);
@@ -156,6 +162,13 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     if let Some(foot) = river::sign_foot(world) {
         things.push((foot, Thing::Sign));
     }
+    if let Some(foot) = station::sign_foot(world) {
+        things.push((foot, Thing::StationSign));
+    }
+    if let Some((house, car)) = station::feet(world) {
+        things.push((house, Thing::StationHouse));
+        things.push((car, Thing::StationCar));
+    }
     if !truck::riding(world) {
         things.push((world.player.feet().y as i32, Thing::Player));
     }
@@ -206,6 +219,9 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Sign => river::draw_sign(world, d),
+            Thing::StationSign => station::draw_sign(world, d),
+            Thing::StationHouse => station::draw_house(world, d),
+            Thing::StationCar => station::draw_car(world, d),
             Thing::Player => {
                 player::draw_tool(&world.player, true, d);
                 haul::draw_load(world, true, d);

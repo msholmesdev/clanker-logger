@@ -50,7 +50,8 @@ pub fn at(event: &Event) -> Option<(f32, f32)> {
         Event::Called { x, y, .. }
         | Event::TrainDue { x, y, .. }
         | Event::Bell { x, y }
-        | Event::TrainHeld { x, y } => Some((x, y)),
+        | Event::TrainHeld { x, y }
+        | Event::TrainCalled { x, y } => Some((x, y)),
         _ => None,
     }
 }
@@ -91,12 +92,15 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Winched { .. } => "bed",
         Event::RolledOff { .. } => "thud",
         Event::GotOut => "door",
-        Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } => "bed",
+        Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } | Event::CarLoaded { .. } => "bed",
+        Event::Shipped { .. } => "thud",
+        Event::ShipmentIn { .. } => "stack",
         Event::FellRefused { .. }
         | Event::LiftRefused { .. }
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }
         | Event::TruckFull { .. }
+        | Event::CarFull { .. }
         | Event::TrailerFull { .. }
         | Event::SwapRefused { .. }
         | Event::BedTooShort { .. }
@@ -117,7 +121,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::LeadTaken { moo } => MOOS[(*moo as usize).clamp(1, MOOS.len()) - 1],
         Event::LeadDropped => "let_go",
         Event::TrainDue { .. } | Event::Bell { .. } => "bell",
-        Event::TrainHeld { .. } => "whistle",
+        Event::TrainHeld { .. } | Event::TrainCalled { .. } => "whistle",
         Event::Slept { .. } => "sleep",
         Event::Talked { .. } => "talk",
         Event::ReadBoard | Event::QuestTaken { .. } => "paper",

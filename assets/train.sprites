@@ -193,3 +193,70 @@ uu.o.xx
 ...o...
 ...o...
 ..ooo..
+
+# A flatcar with an empty plank deck (D66), as the flatcar of logs: the
+# station's car on its siding, and the train's last car when it carries the
+# logs loaded there, drawn over it. Frame 0 runs south, frame 1 north. Its
+# origin is its top-left corner.
+sprite flatcar_empty
+shade topleft
+outline ramp k
+.oooooooooo.
+oppppppppppo
+onmnnmnnmnmo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+pjjjjjjjjjjp
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+piiiiiiiiiip
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+onmnnmnnmnmo
+oppppppppppo
+.oooooooooo.
+.....oo.....
+
+.....oo.....
+.oooooooooo.
+oppppppppppo
+onmnnmnnmnmo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+piiiiiiiiiip
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+pjjjjjjjjjjp
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+oiiiiiiiiiio
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+ojjjjjjjjjjo
+onmnnmnnmnmo
+oppppppppppo
+.oooooooooo.

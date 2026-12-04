@@ -36,6 +36,9 @@ pub enum Offer {
     Grip(usize),
     /// Put the log held into stock, in the drop zone.
     Stock,
+    /// Put the log held on the rail station's flatcar, in its loading zone
+    /// (D66).
+    Car,
     /// Put the log held on the truck's bed, the truck in reach.
     Truck,
     /// Set the log held down beyond the grapple's end.
@@ -100,7 +103,9 @@ pub fn offer(world: &World) -> Option<Offer> {
     if held(world).is_none() {
         return target(world).map(Offer::Grip);
     }
-    Some(if warehouse::in_zone(world) {
+    Some(if crate::station::in_zone(world) {
+        Offer::Car
+    } else if warehouse::in_zone(world) {
         Offer::Stock
     } else if truck_at(world) {
         Offer::Truck
@@ -131,6 +136,13 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     match offer(world) {
         Some(Offer::Grip(index)) => grip(world, index, events),
         Some(Offer::Stock) => stock(world, events),
+        Some(Offer::Car) => {
+            let mut held: Vec<Piece> = world.tractor.as_mut().and_then(|tractor| tractor.jaws.take()).into_iter().collect();
+            crate::station::take(world, &mut held, events);
+            if let Some(tractor) = world.tractor.as_mut() {
+                tractor.jaws = held.pop();
+            }
+        }
         Some(Offer::Truck) => load_truck(world, events),
         Some(Offer::SetDown) => set_down(world, events),
         None => return false,

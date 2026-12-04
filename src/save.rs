@@ -10,7 +10,9 @@
 //! repair is among what was bought, and a load lays its deck again; so is the
 //! barn (D56), which a load raises built, the tractor on its apron with the
 //! attachments it carried on each end (D60, D64), the trailer behind it if it
-//! was on, with its logs (D58), and the grapple's log in its jaws.
+//! was on, with its logs (D58), and the grapple's log in its jaws; and the
+//! rail station (D66), which a load stands on its site with the logs on its
+//! car.
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -91,6 +93,9 @@ pub struct Kept {
     pub goods: Vec<Good>,
     /// The townsfolk's asks taken and done (D55).
     pub quests: Quests,
+    /// The logs on the rail station's flatcar (D66); the station itself is
+    /// among what was bought.
+    pub station: Vec<Piece>,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -121,6 +126,7 @@ impl Default for Kept {
             known: Vec::new(),
             goods: Vec::new(),
             quests: Quests::default(),
+            station: Vec::new(),
             next_id: 0,
         }
     }
@@ -194,6 +200,7 @@ pub fn kept(world: &World) -> Kept {
         known: world.known.clone(),
         goods: world.goods.clone(),
         quests: world.quests.clone(),
+        station: world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default(),
         next_id: world.ids.count(),
     }
 }
@@ -261,6 +268,13 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.town.day = world.clock.day;
     if crate::river::repaired(&world) {
         crate::river::repair(&mut world);
+    }
+    // The rail station stands with the logs on its car (D66).
+    if crate::station::owned(&world) {
+        crate::station::build(&mut world);
+        if let Some(station) = world.station.as_mut() {
+            station.car = kept.station;
+        }
     }
     // A save is made at a morning, so a barn bought stands built (D56).
     if crate::barn::owned(&world) {
@@ -330,6 +344,7 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     kept.truck.iter_mut().for_each(piece);
     kept.trailer.iter_mut().flatten().for_each(piece);
     kept.jaws.iter_mut().for_each(piece);
+    kept.station.iter_mut().for_each(piece);
     for order in &mut kept.orders {
         order.id = id(order.id);
     }

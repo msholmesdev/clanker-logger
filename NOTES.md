@@ -18,6 +18,7 @@ v0.3, dated today, and commits nothing. -->
 - The garage sells a stump grinder for the tractor, $1,500: back up or drive to a stump and hold its key, and the stump is gone in half a second.
 - The log trailer takes 4 logs.
 - The workshop's goods sell for much more: a bench is $100, fence posts $75, a chair $200 and a table $500, and the townsfolk's asks for goods pay more to match.
+- The rail station: for $4,000 at the sign on its site, far south on the line over the river, a depot and a flatcar on a siding. Load up to 6 logs on the car, whole trunks too, by hand, from the sled, the trailer, the grapple or the truck, and the next train north stops for them and brings them into stock as it passes your crossing. What the stock has no room for sells as scrap.
 
 ## Interface
 

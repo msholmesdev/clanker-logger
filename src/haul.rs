@@ -197,6 +197,8 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let pressed = input.newly_pressed(&world.prev_input);
     if pressed.a && warehouse::in_zone(world) {
         warehouse::deliver(world, events);
+    } else if pressed.a && crate::station::in_zone(world) && world.carry.is_some() {
+        crate::station::load_piece(world, events);
     } else if pressed.a && truck::can_load(world) {
         truck::load(world, events);
     } else if pressed.b {
@@ -330,6 +332,8 @@ pub fn check(world: &World) -> Result<(), String> {
     ids.extend(world.truck.iter().flat_map(|truck| truck.load.iter()).map(|piece| piece.id));
     ids.extend(world.trailer.iter().flat_map(|trailer| trailer.load.iter()).map(|piece| piece.id));
     ids.extend(world.tractor.iter().filter_map(|tractor| tractor.jaws.as_ref()).map(|piece| piece.id));
+    ids.extend(world.station.iter().flat_map(|station| station.car.iter()).map(|piece| piece.id));
+    ids.extend(world.rail.train.iter().flat_map(|train| train.cargo.iter()).map(|piece| piece.id));
     ids.sort_unstable();
     if let Some(pair) = ids.windows(2).find(|pair| pair[0] == pair[1]) {
         return Err(format!("two pieces have the id {}", pair[0]));

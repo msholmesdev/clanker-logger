@@ -149,6 +149,26 @@ pub enum Event {
     TruckFull { piece: u32 },
     /// `pieces` went from the truck's bed into stock, which now holds `stock`.
     Unloaded { pieces: u32, stock: u32 },
+    /// Logs went onto the station's flatcar, `piece` the first of them; it
+    /// holds `load` now (D66).
+    CarLoaded { piece: u32, load: u32 },
+    /// The station's flatcar is full, and log `piece` stays where it was.
+    CarFull { piece: u32 },
+    /// A northbound train stopped at the station for the logs on its car,
+    /// its nose at `x`, `y`, and whistled.
+    TrainCalled { x: f32, y: f32 },
+    /// The train took `pieces` logs off the station's car.
+    Shipped { pieces: u32 },
+    /// The train's `pieces` logs came home: into stock, which holds `stock`
+    /// now, and `scrapped` of them, with no room, sold as scrap for `pay`,
+    /// leaving `money`.
+    ShipmentIn {
+        pieces: u32,
+        stock: u32,
+        scrapped: u32,
+        pay: u32,
+        money: u32,
+    },
     /// A train running `heading` is due: the signals flash and the track closes,
     /// and the bell rings at the crossing, at `x`, `y` (D38).
     TrainDue { heading: Facing, x: f32, y: f32 },
