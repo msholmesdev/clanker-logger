@@ -245,16 +245,15 @@ fn a_lamp_post_is_lit_from_dusk_to_dawn() {
 
 #[test]
 fn the_workshop_makes_the_decorations_and_its_tab_scrolls() {
-    let mut world = world_at("workshop");
+    let mut world = world_at("bench");
     for good in [Good::Lamp, Good::Planter, Good::Picnic, Good::Signpost, Good::Mailbox] {
         assert!(workshop::on_offer(&world).contains(&good), "{good:?}");
         assert!(good.recipe(&world.tuning.workshop).pay > 0);
     }
-    // Open on the Make tab, the last row: the mailbox, from 1 m and 0.5 m.
+    // The workshop's menu at its bench opens on the Make tab (D69); the last
+    // row is the mailbox, from 1 m and 0.5 m.
     press(&mut world, A);
-    while world.menu.is_some_and(|menu| menu.tab != Tab::Make) {
-        press(&mut world, common::RIGHT);
-    }
+    assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Make));
     let rows = workshop::on_offer(&world).len();
     assert!(rows > menu::ROWS_SHOWN);
     for _ in 1..rows {

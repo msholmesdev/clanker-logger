@@ -983,35 +983,75 @@ kkkkkkkkkkkk
 ..ki....ik..
 ..ki....ik..
 
-# The workshop (D53), a lean-to on the warehouse's west wall once bought: a
-# corrugated roof at the top of the wall over the yard, a post, and a
-# workbench with a birdhouse on it. Its base is 8 px west of the warehouse's.
+# The workshop (D53), a lean-to on the warehouse's west wall once bought, 32
+# by 28: a corrugated roof stepping down westward from the wall, open in front
+# on a dark plank back wall, a post at its west end, and a workbench with a
+# birdhouse on it. Its origin is its bottom-left corner, on the bottom-left of
+# its footprint of 4 by 2 cells west of the warehouse's.
 sprite workshop
-origin 0 22
+origin 0 28
 shade topleft
 outline ramp k
-qqqqqqqqqqqqqqqqqqqqqqqqqqqq
-pppopppopppopppopppopppopppo
-pppopppopppopppopppopppopppo
-pppopppopppopppopppopppopppo
-oooooooooooooooooooooooooooo
-.hj.........................
-.hj.........................
-.hj.........................
-.hj.........................
-.hj.........................
-.hj.....xx..................
-.hj....xvvx.................
-.hj....jkkj..........jjj....
-.hj..njjjjjjjjjjjjjjjjjn....
-.hj..iiiiiiiiiiiiiiiiiii....
-.hj...hh.............hh.....
-.hj...hh..jnnj.......hh.....
-.hj...hhhhhhhhhhhhhhhhh.....
-.hj...hh..jiij.......hh.....
-.hj...hh.............hh.....
-.hj...hh.............hh.....
-.hj...hh.............hh.....
+........................qqqqqqqq
+................qqqqqqqqpppppppp
+........qqqqqqqqpppppppppppppppp
+qqqqqqqqoooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppp
+oooooooooooooooooooooooooooooooo
+ppppppppppppppppooooooookkkkkkkk
+ppppppppooooooookkkkkkkkhhkhhhhk
+ooooooookkkkkkkkkhhhhkhhhhkhhhhk
+hjkkkkkkhhhkhhhhkhhhhkxxhhkhhhhk
+hjhhhhkhhhhkhhhhkhhhhxvvxhkhhhhk
+hjhhhhkhhhhkhhhhkhhhhjkkjhkhhhhk
+hjhhhhkhhhhkhhhhkhhhhjnnjhkhhhhk
+hjhhhhkhhhhkhhhhkhnnnnnnnnnnnnhk
+hjhhhhkhhhhkhhhhkhjjjjjjjjjjjjhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjhhhhkhhhhkhhhhkhhjjjjjjjjjjhhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjhhhhkhhhhkhhhhkhhjjkhhhhkjjhhk
+hjllllllllllllllllllllllllllllll
+hjllllllllllllllllllllllllllllll
+
+# The offcut rack (D69), under the lean-to's roof west of the bench once
+# bought: 14 by 12, a frame of light wood twelve log ends fill. Its origin is
+# its bottom-left corner.
+sprite offcut_rack
+origin 0 12
+shade topleft
+outline ramp k
+nnnnnnnnnnnnnn
+j............j
+j............j
+j............j
+j............j
+j............j
+j............j
+j............j
+j............j
+j............j
+nnnnnnnnnnnnnn
+j............j
+
+# A piece's end in the offcut rack, 3 by 3, its origin its top-left: frame 0
+# pine, its pale face in light bark, frame 1 maple, in grey bark.
+sprite offcut_end
+origin 0 0
+ini
+nwn
+ini
+
+oqo
+qwq
+oqo
 
 # The barn (D56), 48 by 48, on its lot east of the woodpile: a red shingle
 # roof over plank walls, a big double door braced with an X on each leaf, and

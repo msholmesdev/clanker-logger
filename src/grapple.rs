@@ -159,10 +159,10 @@ fn grip(world: &mut World, index: usize, events: &mut Vec<Event>) {
     }
 }
 
-/// Puts the log held into stock, or refuses it when the stock is full.
+/// Puts the log held into stock, or refuses it when it has no room for it.
 fn stock(world: &mut World, events: &mut Vec<Event>) {
-    let Some(id) = held(world).map(|piece| piece.id) else { return };
-    if world.stock.len() as u32 >= warehouse::capacity(world) {
+    let Some((id, half_meters)) = held(world).map(|piece| (piece.id, piece.half_meters)) else { return };
+    if !warehouse::fits(world, half_meters) {
         events.push(Event::StockFull { piece: id });
         return;
     }

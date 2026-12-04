@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 65] = [
+pub const STARTS: [&str; 67] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -58,6 +58,8 @@ pub const STARTS: [&str; 65] = [
     "workshop",
     "decorating",
     "yard",
+    "bench",
+    "rack",
     "selling",
     "square",
     "town_night",
@@ -340,6 +342,19 @@ pub fn build(world: &mut World, name: &str) {
                 set_down(world, good, corner);
             }
         }
+        // `workshop` in the zone at the lean-to's bench (D69), facing it.
+        "bench" => {
+            build(world, "workshop");
+            let feet = crate::workshop::zone(world).center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
+        // `bench` with the offcut rack bought (D69): `WORKSHOP_STOCK`'s pieces
+        // of 1.5 m and less are in it.
+        "rack" => {
+            build(world, "bench");
+            world.bought.push(Item::Rack);
+        }
         // `at_warehouse` with the barn's timber (D56) added to the stock, the
         // tuning's `barn_pieces` of 4 m pine, and its price in money.
         "barn_ready" => {
@@ -594,11 +609,12 @@ pub fn build(world: &mut World, name: &str) {
                 truck.load = pieces;
             }
         }
-        // `at_warehouse` with all three bigger warehouses bought (D68) and the
-        // stock full: 48 pieces, from 2 to 4 m.
+        // `at_warehouse` with all three bigger warehouses bought (D68), the
+        // workshop standing (D69) and the stock full: 48 pieces, from 2 to 4 m.
         "stockpile" => {
             build(world, "at_warehouse");
-            world.bought.extend([Item::Capacity, Item::Capacity2, Item::Capacity3]);
+            world.bought.extend([Item::Capacity, Item::Capacity2, Item::Capacity3, Item::Workshop]);
+            crate::workshop::raise(world);
             world.stock.clear();
             for k in 0..warehouse::capacity(world) {
                 let piece = pine(world, 4 + k % 5);

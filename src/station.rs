@@ -297,16 +297,11 @@ pub fn deliver(world: &mut World, cargo: Vec<Piece>, events: &mut Vec<Event>) {
         return;
     }
     let pieces = cargo.len() as u32;
-    let room = (warehouse::capacity(world) as usize).saturating_sub(world.stock.len());
-    let (mut scrapped, mut pay) = (0, 0);
-    for (index, piece) in cargo.into_iter().enumerate() {
-        if index < room {
-            world.stock.push(piece);
-        } else {
-            scrapped += 1;
-            pay += world.tuning.orders.scrap(piece.species, piece.half_meters);
-        }
-    }
+    // Into stock as every way in goes, a short piece into the offcut rack
+    // first (D69); what fits nowhere sells as scrap.
+    let left = warehouse::take_in(world, cargo);
+    let scrapped = left.len() as u32;
+    let pay: u32 = left.iter().map(|piece| world.tuning.orders.scrap(piece.species, piece.half_meters)).sum();
     world.money = world.money.saturating_add(pay);
     events.push(Event::ShipmentIn {
         pieces,

@@ -139,11 +139,14 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_four() {
     // Every item is sold by one of them, the chainsaw once the bow saw is
     // owned, the tractor once the barn stands (D56) and the trailer once the
     // tractor is owned (D58), each bigger warehouse once the one before it
-    // is, and the truck's trailer once the truck is (D67, D68).
+    // is, the truck's trailer once the truck is (D67, D68), and the rack once
+    // the workshop is (D69).
     let mut owner = world.clone();
-    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck]);
+    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop]);
     owner.barn = Some(logger::Barn { built: true });
-    let sold: usize = [Store::Warehouse, Store::Farm, Store::Hardware, Store::Garage]
+    // The workshop's own menu sells its offcut rack (D69).
+    assert_eq!(for_sale(&owner, Store::Workshop), [Item::Rack]);
+    let sold: usize = [Store::Warehouse, Store::Workshop, Store::Farm, Store::Hardware, Store::Garage]
         .into_iter()
         .map(|store| for_sale(&owner, store).len())
         .sum();

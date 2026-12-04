@@ -460,6 +460,7 @@ impl Game for World {
         };
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
+        workshop::raise(&mut world);
         cow::arrive(&mut world);
         truck::arrive(&mut world);
         truck_trailer::step(&mut world);

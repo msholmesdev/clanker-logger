@@ -4,7 +4,9 @@
 //! there is money (D31); in town, the farm sells the cow and its sled, the
 //! hardware store the bow saw and the chainsaw (D34), and the garage the small
 //! truck (D39), and the hardware store the stump grinder too (D49). The
-//! warehouse sells the workshop too (D53), a lean-to that makes goods. All but
+//! warehouse sells the workshop too (D53), a lean-to that makes goods, raised
+//! on its cells against the warehouse's west wall, refused like the barn with
+//! something on them (D69); the workshop's own menu sells its offcut rack. All but
 //! saplings are bought once. A purchase without the money
 //! is refused. The chainsaw is on sale only once the bow saw is owned: till
 //! then its seller does not list it. The cow and the truck, bought, wait at the
@@ -66,17 +68,21 @@ pub enum Item {
     /// The rail station (D66), paid at the sign on its site, not in a menu,
     /// which ships logs home by train.
     Station,
+    /// The offcut rack (D69), the workshop's, which holds short pieces apart
+    /// from the woodpile.
+    Rack,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 17] = [
+    pub const ALL: [Item; 18] = [
         Item::Cow,
         Item::Capacity,
         Item::Capacity2,
         Item::Capacity3,
         Item::Saplings,
         Item::Workshop,
+        Item::Rack,
         Item::Barn,
         Item::BowSaw,
         Item::Truck,
@@ -112,6 +118,7 @@ impl Item {
             Item::Processor => tuning.processor_price,
             Item::TractorGrinder => tuning.tractor_grinder_price,
             Item::Station => tuning.station_price,
+            Item::Rack => tuning.rack_price,
         }
     }
 
@@ -137,6 +144,7 @@ impl Item {
             Item::Processor => "Processor head".to_string(),
             Item::TractorGrinder => "Tractor grinder".to_string(),
             Item::Station => "Rail station".to_string(),
+            Item::Rack => "Offcut rack".to_string(),
         }
     }
 
@@ -184,6 +192,11 @@ impl Item {
                 "Load {} logs on its flatcar. The train north takes them home.",
                 tuning.station.capacity
             ),
+            Item::Rack => format!(
+                "Holds {} pieces of {} m or less, besides the woodpile.",
+                tuning.workshop.rack,
+                crate::bucking::meters_text(tuning.workshop.rack_half_meters)
+            ),
         }
     }
 
@@ -203,6 +216,7 @@ impl Item {
             | Item::Grapple
             | Item::Processor
             | Item::TractorGrinder => Some(Store::Garage),
+            Item::Rack => Some(Store::Workshop),
             Item::Bridge | Item::Station => None,
         }
     }
@@ -238,8 +252,9 @@ pub struct ShopTuning {
     pub bridge_price: u32,
     /// The price of the stump grinder (D49).
     pub grinder_price: u32,
-    /// The price of the workshop (D53).
+    /// The price of the workshop (D53), and of its offcut rack (D69).
     pub workshop_price: u32,
+    pub rack_price: u32,
     /// The barn's price, and the timber it takes from stock: pieces of pine,
     /// and their length in half meters (D56).
     pub barn_price: u32,
@@ -281,6 +296,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::TruckTrailer => owned(world, Item::Truck),
         Item::Tractor => crate::barn::built(world),
         Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder => owned(world, Item::Tractor),
+        Item::Rack => owned(world, Item::Workshop),
         _ => true,
     }
 }
@@ -327,6 +343,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         events.push(Event::LotBlocked { item, by });
         return false;
     }
+    if item == Item::Workshop
+        && let Some(by) = crate::workshop::blocker(world)
+    {
+        events.push(Event::LotBlocked { item, by });
+        return false;
+    }
     world.money -= price;
     if item.once() {
         world.bought.push(item);
@@ -339,6 +361,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Bridge => crate::river::repair(world),
         Item::Station => crate::station::build(world),
         Item::Barn => crate::barn::start(world),
+        Item::Workshop => crate::workshop::raise(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),
         _ => {}
     }

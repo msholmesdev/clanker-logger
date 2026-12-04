@@ -430,18 +430,22 @@ fn winch(world: &mut World, index: usize, fresh: bool, events: &mut Vec<Event>) 
     });
 }
 
-/// Puts the logs on the trailer into stock, the oldest first, as many as the
-/// stock has room for; with no room, refuses.
+/// Puts the logs on the trailer into stock, the oldest first, each the stock
+/// has room for; with room for none, refuses.
 pub fn unload(world: &mut World, events: &mut Vec<Event>) {
-    let room = warehouse::capacity(world).saturating_sub(world.stock.len() as u32) as usize;
     let Some(trailer) = world.trailer.as_mut() else { return };
-    let Some(first) = trailer.load.first() else { return };
-    if room == 0 {
-        events.push(Event::StockFull { piece: first.id });
+    let Some(first) = trailer.load.first().map(|piece| piece.id) else { return };
+    let load = std::mem::take(&mut trailer.load);
+    let before = load.len();
+    let left = warehouse::take_in(world, load);
+    let count = before - left.len();
+    if let Some(trailer) = world.trailer.as_mut() {
+        trailer.load = left;
+    }
+    if count == 0 {
+        events.push(Event::StockFull { piece: first });
         return;
     }
-    let count = room.min(trailer.load.len());
-    world.stock.extend(trailer.load.drain(..count));
     events.push(Event::Unloaded {
         pieces: count as u32,
         stock: world.stock.len() as u32,

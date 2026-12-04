@@ -106,11 +106,17 @@ fn a_stock_of_48_piles_east_of_the_warehouse_and_then_west_of_it_clear_of_the_ba
     piled.dedup();
     assert_eq!(piled.len(), 48);
     // Six stacks of eight: the first three east of the warehouse as the
-    // smaller stock's are, the rest west of it, past the lean-to; no two
-    // pieces in one place.
+    // smaller stock's are, the rest west of it, behind the lean-to and clear
+    // of its 32 by 28 sprite (D69); no two pieces in one place.
     let spots: Vec<Vec2> = (0..48).map(|index| pile_spot(&world, index)).collect();
     assert!(spots[..24].iter().all(|spot| spot.x > 0.0));
-    assert!(spots[24..].iter().all(|spot| spot.x + 16.0 <= logger::workshop::LEAN_TO_AT.x));
+    assert!(spots[24..].iter().all(|spot| spot.x < 0.0));
+    let at = logger::workshop::LEAN_TO_AT;
+    let lean_to = Rect::new(at.x, at.y - 28.0, 32.0, 28.0);
+    for spot in &spots[24..] {
+        let piece = Rect::new(spot.x, spot.y - 2.0, 16.0, 2.0);
+        assert!(!piece.overlaps(lean_to), "a piece at {spot:?} on the lean-to {lean_to:?}");
+    }
     for (k, a) in spots.iter().enumerate() {
         assert!(spots[k + 1..].iter().all(|b| a != b), "two pieces at {a:?}");
     }

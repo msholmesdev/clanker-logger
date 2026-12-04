@@ -24,6 +24,8 @@ v0.3, dated today, and commits nothing. -->
 - Decorate your homestead: carry the workshop's goods out of the warehouse and press X to set one down where its outline shows, on grass, dirt or gravel. Hold Z at one to pick it back up.
 - Sit on a stool, chair, bench or picnic table you've set down with a tap of Z; the animals stay calm while you sit. Birds visit birdhouses by day, and lamp posts light up at night.
 - The workshop makes five new decorations: a lamp post, a planter of flowers, a picnic table, a signpost and a mailbox.
+- The workshop's lean-to now stands beside the warehouse, against its west wall, and has its own menu: stand in the outlined spot at its bench and press Z to make goods.
+- An offcut rack for the workshop, $150 in its menu: it holds twelve pieces of 1.5 m or less on top of the woodpile, and short pieces go into it on their own.
 
 ## Interface
 

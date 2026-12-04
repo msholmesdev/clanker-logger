@@ -1,7 +1,9 @@
-//! The workshop (D53): bought at the warehouse, its Make tab, a good worked by
-//! holding `a` with the best cutting tool, made from the stock onto the shelf,
-//! refused short or full, the maple goods once maple is known, an armful taken
-//! to town and sold at the general store, kept in a save, and the lean-to drawn.
+//! The workshop (D53): bought at the warehouse, its lean-to raised west of it
+//! and refused on a spot not clear, its own menu at the bench (D69) and its
+//! Make tab, a good worked by holding `a` with the best cutting tool, made
+//! from the stock onto the shelf, refused short or full, the maple goods once
+//! maple is known, an armful taken to town and sold at the general store, kept
+//! in a save, and the lean-to drawn. The offcut rack (D69) is in `rack.rs`.
 
 mod common;
 
@@ -18,15 +20,13 @@ fn bar(world: &World) -> String {
     line(&hints(world))
 }
 
-/// `start` with the prices the menu's tests count in, after `a` opens the
-/// warehouse's menu and the arrows turn it to the Make tab.
+/// `start` with the prices the menu's tests count in, after `a` at the bench
+/// opens the workshop's menu on its Make tab.
 fn at_make(start: &str) -> World {
     let mut world = World::new(1, priced(start));
     press(&mut world, A);
-    for _ in 0..3 {
-        press(&mut world, RIGHT);
-    }
-    assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Make));
+    let menu = world.menu.expect("the workshop's menu is open");
+    assert_eq!((menu.store, menu.tab), (Store::Workshop, Tab::Make));
     world
 }
 
@@ -46,12 +46,11 @@ fn piece(world: &mut World, species: Species, half_meters: u32) -> Piece {
 }
 
 #[test]
-fn the_workshop_is_bought_at_the_warehouse_and_adds_a_make_tab() {
+fn the_workshop_is_bought_at_the_warehouse_and_opens_its_own_menu_at_the_bench() {
     let mut world = World::new(1, priced("at_warehouse"));
     world.money = 500;
     press(&mut world, A);
-    // No Make tab before it is owned: right from the scrap is the shop.
-    assert_eq!(open_tabs(&world), [Tab::Orders, Tab::Stock, Tab::Scrap, Tab::Shop, Tab::Sleep]);
+    assert_eq!(open_tabs(&world), Tab::ALL);
     for _ in 0..3 {
         press(&mut world, RIGHT);
     }
@@ -63,22 +62,72 @@ fn the_workshop_is_bought_at_the_warehouse_and_adds_a_make_tab() {
     let events = press(&mut world, A);
     assert_eq!(no_calls(events), [Event::Bought { item: Item::Workshop, price: 500, money: 0 }]);
     assert!(workshop::owned(&world));
-    // Now Make sits between the scrap and the shop.
+    // The warehouse's menu keeps its own tabs: Make is the workshop's (D69).
     assert_eq!(open_tabs(&world), Tab::ALL);
-    assert_eq!(
-        lines(&world)[1],
-        format!("{:<7}{:<6}{:<6}{:<5}{:<5}{}", "Orders", "Stock", "Scrap", "Make", "Shop", "Sleep")
-    );
-    press(&mut world, LEFT);
-    assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Make));
+    assert!(!Tab::ALL.contains(&Tab::Make));
+    // The lean-to stands on its cells west of the warehouse, solid.
+    for cell in workshop::cells(&world) {
+        assert_eq!(world.map.kind(cell), Some("building"), "{cell:?}");
+        assert!(cell.col < world.warehouse.col && cell.row <= world.warehouse.row);
+    }
+    press(&mut world, B);
+    // In the zone at the bench, `a` opens the workshop's menu on Make.
+    let bench = workshop::zone(&world).center();
+    let cell = world.map.cell_at(bench).expect("the bench's zone is on the map");
+    common::walk_to(&mut world, cell, &mut |_| {});
+    assert!(workshop::in_zone(&world));
+    assert_eq!(bar(&world), "Z workshop");
+    press(&mut world, A);
+    let menu = world.menu.expect("the workshop's menu is open");
+    assert_eq!((menu.store, menu.tab), (Store::Workshop, Tab::Make));
+    assert_eq!(open_tabs(&world), [Tab::Make, Tab::Shop]);
+    assert_eq!(lines(&world)[0], format!("{:<11}{:<21}{}", "WORKSHOP", "Day 1", "$0"));
+    assert_eq!(lines(&world)[1], format!("{:<6}{}", "Make", "Shop"));
     for line in lines(&world) {
         assert!(line.len() <= menu::COLUMNS, "`{line}`");
     }
+    // Its shop sells the offcut rack.
+    press(&mut world, RIGHT);
+    assert_eq!(lines(&world)[2], format!("{:<2}{:<22}{}", ">", "Offcut rack", "$150"));
+}
+
+#[test]
+fn the_zone_at_the_bench_is_drawn_and_opens_nothing_before_the_workshop() {
+    let world = World::new(1, priced("at_warehouse"));
+    assert_eq!(draw_list(&world).tagged(workshop::ZONE_TAG).count(), 0);
+    let mut world = World::new(1, priced("bench"));
+    assert_eq!(draw_list(&world).tagged(workshop::ZONE_TAG).count(), 1);
+    // Right below the lean-to's front, apart from the drop zone.
+    let (zone, lot) = (workshop::zone(&world), logger::barn::rect_of(&world, &workshop::cells(&world)));
+    assert_eq!(zone.y, lot.bottom());
+    assert!(zone.x >= lot.x && zone.right() <= lot.right());
+    assert!(!zone.overlaps(warehouse::drop_zone(&world.map, world.warehouse)));
+    world.bought.clear();
+    assert!(!workshop::in_zone(&world));
+    assert!(no_calls(press(&mut world, A)).is_empty());
+    assert_eq!(world.menu, None);
+}
+
+#[test]
+fn the_lean_to_is_refused_with_its_spot_not_clear() {
+    let mut world = World::new(1, priced("at_warehouse"));
+    world.money = 500;
+    let cell = workshop::cells(&world)[4];
+    let middle = world.map.cell_rect(cell).center();
+    world.player = logger::Player::standing_at((middle.x as i32, middle.y as i32 + 3));
+    assert_eq!(workshop::blocker(&world), Some(logger::barn::Blocker::Logger));
+    let mut events = Vec::new();
+    assert!(!logger::shop::buy(&mut world, Item::Workshop, &mut events));
+    let refused = Event::LotBlocked { item: Item::Workshop, by: logger::barn::Blocker::Logger };
+    assert_eq!(events, [refused]);
+    assert!(!workshop::owned(&world));
+    assert_eq!(world.money, 500);
+    assert_eq!(world.map.kind(cell), Some("dirt"));
 }
 
 #[test]
 fn the_make_tab_lists_each_good_its_pay_and_whether_the_stock_has_it() {
-    let world = at_make("workshop");
+    let world = at_make("bench");
     // The pine goods, the decorations for the homestead among them (D70); the
     // maple ones wait for maple.
     assert_eq!(
@@ -119,7 +168,7 @@ fn the_make_tab_lists_each_good_its_pay_and_whether_the_stock_has_it() {
 
 #[test]
 fn holding_a_works_a_birdhouse_a_stroke_at_a_time_and_makes_it_from_stock() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     let axe = world.tuning.tools.axe;
     let steps = workshop::work_steps(&world, Good::Birdhouse);
     assert_eq!(steps, 5 * axe.steps);
@@ -151,7 +200,7 @@ fn holding_a_works_a_birdhouse_a_stroke_at_a_time_and_makes_it_from_stock() {
 
 #[test]
 fn let_go_the_work_waits_and_another_row_or_tab_loses_it() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     held(&mut world, A, 30);
     held(&mut world, Input::NONE, 60);
     assert_eq!(world.menu.map(|menu| menu.work), Some(30));
@@ -175,7 +224,7 @@ fn let_go_the_work_waits_and_another_row_or_tab_loses_it() {
 
 #[test]
 fn every_pine_good_is_made_from_the_offcuts_and_each_takes_its_pieces() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     // The offcuts make each of the four goods for town once; the decorations
     // are made in tests/decor.rs.
     for (row, good) in workshop::on_offer(&world).into_iter().take(4).enumerate() {
@@ -206,7 +255,7 @@ fn every_pine_good_is_made_from_the_offcuts_and_each_takes_its_pieces() {
 
 #[test]
 fn a_fresh_press_short_of_wood_or_with_the_shelf_full_is_refused() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     world.stock.clear();
     let events = worked(press(&mut world, A));
     let refused = Event::MakeRefused { good: Good::Birdhouse, why: Refusal::Short(1) };
@@ -235,7 +284,7 @@ fn a_better_saw_makes_a_good_faster_and_is_heard() {
     // 12 strokes: 4.8 s with the axe, half that with the bow saw, a quarter
     // with the chainsaw (D34).
     assert_eq!((axe, saw, chainsaw), (12 * 24, 12 * 12, 12 * 6));
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     world.bought.push(Item::BowSaw);
     let events = worked(held(&mut world, A, 20));
     assert!(events.iter().any(|event| World::sound(event) == Some("saw")), "{events:?}");
@@ -246,7 +295,7 @@ fn a_better_saw_makes_a_good_faster_and_is_heard() {
 
 #[test]
 fn the_maple_goods_are_listed_once_maple_has_reached_stock() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     assert_eq!(menu::row_count(&world, Tab::Make), 9);
     world.known.push(Species::Maple);
     assert_eq!(menu::row_count(&world, Tab::Make), 11);
@@ -273,7 +322,7 @@ fn the_maple_goods_are_listed_once_maple_has_reached_stock() {
 
 #[test]
 fn the_work_is_a_bar_on_its_row_in_the_panel() {
-    let mut world = at_make("workshop");
+    let mut world = at_make("bench");
     let half = workshop::work_steps(&world, Good::Birdhouse) / 2;
     held(&mut world, A, half);
     // The row under way shows its bar in place of its status.
@@ -350,7 +399,7 @@ fn the_shelf_is_kept_in_a_save() {
 }
 
 #[test]
-fn the_lean_to_is_drawn_on_the_warehouse_once_owned() {
+fn the_lean_to_is_drawn_against_the_warehouse_once_owned() {
     let world = World::new(1, priced("at_warehouse"));
     let list = draw_list(&world);
     assert_eq!(list.tagged(LEAN_TO_TAG).count(), 0);
@@ -363,6 +412,29 @@ fn the_lean_to_is_drawn_on_the_warehouse_once_owned() {
     let building = index_of(&list, warehouse::WAREHOUSE_TAG, 0);
     assert!(shadow < building && building < lean_to);
     assert_eq!(lean_to, building + 1);
-    // West of the warehouse's base, against its wall.
+    // West of the warehouse, its last column on the warehouse's first, its
+    // base on the warehouse's (D69).
     assert_eq!(workshop::base(&world), world.warehouse_base() + workshop::LEAN_TO_AT);
+    let at = (list.tagged(LEAN_TO_TAG))
+        .find_map(|command| match command.op {
+            Op::Sprite { pos, .. } => Some(pos),
+            _ => None,
+        })
+        .expect("the lean-to is drawn");
+    // Its sprite is 32 wide, its origin its bottom-left corner.
+    assert_eq!(at.x + 32.0, world.warehouse_base().x + 1.0);
+    assert_eq!(at.y, world.warehouse_base().y);
+    let lot = logger::barn::rect_of(&world, &workshop::cells(&world));
+    assert_eq!(lot.right(), world.warehouse_base().x);
+}
+
+#[test]
+fn a_save_raises_the_lean_to_again() {
+    let world = World::new(1, priced("workshop"));
+    let save = world.save().expect("the game saves");
+    let loaded = World::load(1, priced("clearing"), &save).expect("the save loads");
+    for cell in workshop::cells(&loaded) {
+        assert_eq!(loaded.map.kind(cell), Some("building"));
+    }
+    loaded.check_invariants().unwrap();
 }

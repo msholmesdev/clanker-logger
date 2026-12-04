@@ -79,7 +79,11 @@ pub fn cells(world: &World) -> Vec<Cell> {
 
 /// The lot's box in the world.
 pub fn lot(world: &World) -> Rect {
-    let cells = cells(world);
+    rect_of(world, &cells(world))
+}
+
+/// The box round `cells`, a block of them in reading order.
+pub fn rect_of(world: &World, cells: &[Cell]) -> Rect {
     let first = world.map.cell_rect(cells[0]);
     let last = world.map.cell_rect(cells[cells.len() - 1]);
     Rect::new(first.x, first.y, last.right() - first.x, last.bottom() - first.y)
@@ -137,7 +141,13 @@ pub fn short(world: &World) -> u32 {
 
 /// What keeps the barn off its lot, if anything.
 pub fn blocker(world: &World) -> Option<Blocker> {
-    let lot = lot(world);
+    lot_blocker(world, &cells(world))
+}
+
+/// What keeps a building off `cells`, a block of them in reading order, if
+/// anything: the barn's lot, or the workshop's (D69).
+pub fn lot_blocker(world: &World, cells: &[Cell]) -> Option<Blocker> {
+    let lot = rect_of(world, cells);
     if world.player.body.rect().overlaps(lot) {
         return Some(Blocker::Logger);
     }
@@ -151,7 +161,6 @@ pub fn blocker(world: &World) -> Option<Blocker> {
     if truck.into_iter().chain(tractor).any(|rect| rect.overlaps(lot)) {
         return Some(Blocker::Vehicle);
     }
-    let cells = cells(world);
     for trunk in &world.trunks {
         if trunk.cells(&world.map).iter().any(|cell| cells.contains(cell)) {
             return Some(Blocker::Wood { trunk: trunk.id });
@@ -164,8 +173,14 @@ pub fn blocker(world: &World) -> Option<Blocker> {
 /// it is cleared, and an animal standing there moves to the nearest room off
 /// it, or leaves.
 pub fn raise(world: &mut World) {
-    let cells = cells(world);
-    for &cell in &cells {
+    raise_on(world, &cells(world));
+}
+
+/// Raises a building's walls on `cells`: they become building, a stump on one
+/// is cleared, and an animal standing there moves to the nearest room off
+/// them, or leaves.
+pub fn raise_on(world: &mut World, cells: &[Cell]) {
+    for &cell in cells {
         world.map.set(cell, BUILDING_KIND);
     }
     world.stumps.retain(|stump| !cells.contains(&stump.cell));

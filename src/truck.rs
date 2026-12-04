@@ -358,16 +358,19 @@ pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
 /// into stock and the goods onto the shelf, as much as each has room for;
 /// with no room for any of it, refuses.
 pub fn unload(world: &mut World, events: &mut Vec<Event>) {
-    let room = warehouse::capacity(world).saturating_sub(world.stock.len() as u32) as usize;
     let mut shelf = world.tuning.workshop.shelf.saturating_sub(world.goods.len() as u32);
     let Some(truck) = world.truck.as_mut() else { return };
     let mut moved = false;
-    if let Some(first) = truck.load.first() {
-        if room == 0 {
-            events.push(Event::StockFull { piece: first.id });
+    if let Some(first) = truck.load.first().map(|piece| piece.id) {
+        let load = std::mem::take(&mut truck.load);
+        let before = load.len();
+        let left = warehouse::take_in(world, load);
+        let count = before - left.len();
+        let Some(truck) = world.truck.as_mut() else { return };
+        truck.load = left;
+        if count == 0 {
+            events.push(Event::StockFull { piece: first });
         } else {
-            let count = room.min(truck.load.len());
-            world.stock.extend(truck.load.drain(..count));
             moved = true;
             events.push(Event::Unloaded {
                 pieces: count as u32,
@@ -375,6 +378,7 @@ pub fn unload(world: &mut World, events: &mut Vec<Event>) {
             });
         }
     }
+    let Some(truck) = world.truck.as_mut() else { return };
     let Some(&first) = truck.goods.first() else { return };
     let mut goods = 0;
     for load in &mut truck.goods {

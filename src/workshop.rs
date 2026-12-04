@@ -26,9 +26,35 @@ use crate::{Event, Item, Menu, Species, World, shop, warehouse};
 pub const LEAN_TO_TAG: &str = "workshop";
 pub const LEAN_TO_SHADOW_TAG: &str = "workshop_shadow";
 
-/// Where the lean-to's base is from the warehouse's: its roof overhangs the
-/// yard west of the wall by this much.
-pub const LEAN_TO_AT: Vec2 = vec2(-8.0, 0.0);
+/// The tags of the outline of the zone at the bench, of the offcut rack, and of
+/// each piece's end in it, by the piece's id (D69).
+pub const ZONE_TAG: &str = "workshop_zone";
+pub const RACK_TAG: &str = "offcut_rack";
+pub const RACK_END_TAG: &str = "offcut_end";
+
+/// The lean-to's footprint against the warehouse's west wall (D69): its
+/// bottom-left cell this many cells west of the warehouse's spawn, on its row,
+/// and its size, 4 cells wide and 2 deep. Bought, its cells are building.
+pub const LOT_WEST: u32 = 4;
+pub const SIZE: (u32, u32) = (4, 2);
+
+/// Where the lean-to's sprite goes from the warehouse's base: a pixel east of
+/// its footprint, its last column on the warehouse's first, which is open, so
+/// the two meet.
+pub const LEAN_TO_AT: Vec2 = vec2(-31.0, 0.0);
+
+/// The zone at the bench where `a` opens the workshop's menu (D69): its first
+/// cell this many cells west of the warehouse's spawn and down from it, and its
+/// size in cells, right below the lean-to's front.
+pub const ZONE_CELLS: (u32, u32, u32, u32) = (3, 1, 2, 2);
+
+/// Where the offcut rack's origin goes from the lean-to's, west of the bench,
+/// and its slots: rows of ends `RACK_ACROSS` wide, `RACK_END` apart, from its
+/// top-left inside its frame.
+pub const RACK_AT: Vec2 = vec2(3.0, -1.0);
+pub const RACK_ACROSS: usize = 4;
+pub const RACK_END: f32 = 3.0;
+pub const RACK_INSIDE: Vec2 = vec2(1.0, -11.0);
 
 /// A good's work and pay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +71,10 @@ pub struct Recipe {
 pub struct WorkshopTuning {
     /// Goods the warehouse's shelf holds (D59).
     pub shelf: u32,
+    /// Pieces the offcut rack holds (D69), and the longest it takes, in half
+    /// meters.
+    pub rack: u32,
+    pub rack_half_meters: u32,
     pub birdhouse: Recipe,
     pub stool: Recipe,
     pub posts: Recipe,
@@ -390,11 +420,73 @@ pub fn base(world: &World) -> Vec2 {
     world.warehouse_base() + LEAN_TO_AT
 }
 
-/// The lean-to against the warehouse's west wall, once owned, drawn with the
-/// warehouse.
-pub fn draw(world: &World, d: &mut DrawList) {
+/// The lean-to's cells, in reading order.
+pub fn cells(world: &World) -> Vec<Cell> {
+    let corner = Cell::new(world.warehouse.col - LOT_WEST, world.warehouse.row);
+    let (w, h) = SIZE;
+    let top = corner.row + 1 - h;
+    (top..=corner.row)
+        .flat_map(|row| (corner.col..corner.col + w).map(move |col| Cell::new(col, row)))
+        .collect()
+}
+
+/// What keeps the lean-to off its cells when it is bought, if anything: the
+/// logger, the cow, a vehicle, wood lying there or something solid, as the
+/// barn's lot.
+pub fn blocker(world: &World) -> Option<crate::barn::Blocker> {
+    crate::barn::lot_blocker(world, &cells(world))
+}
+
+/// Raises the lean-to on its cells, once it is owned.
+pub fn raise(world: &mut World) {
     if owned(world) {
-        d.sprite("workshop", base(world)).tag(LEAN_TO_TAG, 0);
+        crate::barn::raise_on(world, &cells(world));
+    }
+}
+
+/// The zone at the bench's box in the world.
+pub fn zone(world: &World) -> Rect {
+    let (west, down, w, h) = ZONE_CELLS;
+    let cell = Cell::new(world.warehouse.col - west, world.warehouse.row + down);
+    let first = world.map.cell_rect(cell);
+    Rect::new(first.x, first.y, first.w * w as f32, first.h * h as f32)
+}
+
+/// Whether the middle of the logger's feet is in the zone at the bench of a
+/// workshop that is owned.
+pub fn in_zone(world: &World) -> bool {
+    owned(world) && zone(world).contains(world.player.body.rect().center())
+}
+
+/// The zone's outline on the ground, as the drop zone's, once owned.
+pub fn draw_zone(world: &World, d: &mut DrawList) {
+    if owned(world) {
+        let zone = zone(world);
+        let inset = warehouse::ZONE_INSET;
+        let outline = Rect::new(zone.x, zone.y + inset, zone.w, zone.h - inset);
+        d.rect_outline(outline, warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
+    }
+}
+
+/// The lean-to against the warehouse's west wall, once owned, drawn with the
+/// warehouse; and the offcut rack under its roof once that is owned, an end
+/// for each piece racked, filling from the bottom row.
+pub fn draw(world: &World, d: &mut DrawList) {
+    if !owned(world) {
+        return;
+    }
+    d.sprite("workshop", base(world)).tag(LEAN_TO_TAG, 0);
+    if !shop::owned(world, Item::Rack) {
+        return;
+    }
+    let rack = base(world) + RACK_AT;
+    d.sprite("offcut_rack", rack).tag(RACK_TAG, 0);
+    let rows = (warehouse::rack_slots(world) as usize).div_ceil(RACK_ACROSS);
+    for (slot, piece) in warehouse::racked(world).into_iter().enumerate() {
+        let (col, row) = (slot % RACK_ACROSS, rows - 1 - slot / RACK_ACROSS);
+        let at = rack + RACK_INSIDE + vec2(col as f32, row as f32) * RACK_END;
+        let frame = u32::from(piece.species == Species::Maple);
+        d.sprite("offcut_end", at).frame(frame).tag(RACK_END_TAG, piece.id);
     }
 }
 

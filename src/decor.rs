@@ -244,8 +244,9 @@ pub fn spot(world: &World) -> Option<Spot> {
 }
 
 /// The boxes kept clear of decorations: the drop zone, the barn's lot and
-/// its apron, the track, the rail station's depot, car and loading zone
-/// (D66), and round the spawns of `KEEP_CLEAR`.
+/// its apron, the track, the workshop's lean-to and the zone at its bench
+/// (D69), the rail station's depot, car and loading zone (D66), and round the
+/// spawns of `KEEP_CLEAR`.
 pub fn kept_clear(world: &World) -> Vec<Rect> {
     let map = &world.map;
     let (w, h) = map.cell_size();
@@ -253,6 +254,8 @@ pub fn kept_clear(world: &World) -> Vec<Rect> {
     let mut rects = vec![warehouse::drop_zone(map, world.warehouse), barn::lot(world), rail::track(map)];
     let (x, y) = barn::apron(world);
     rects.push(Rect::new(x as f32 - 2.5 * w, y as f32 - 1.5 * h, 5.0 * w, 3.0 * h));
+    rects.extend(crate::workshop::cells(world).into_iter().map(|cell| map.cell_rect(cell)));
+    rects.push(crate::workshop::zone(world));
     if crate::station::site(map).is_some() {
         rects.extend(crate::station::solid(map).into_iter().map(|cell| map.cell_rect(cell)));
         rects.push(crate::station::zone(map));
