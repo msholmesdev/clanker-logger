@@ -127,22 +127,25 @@ fn a_piece_carried_goes_to_town_but_the_cow_led_is_refused_once_a_push() {
 }
 
 #[test]
-fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_four() {
+fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     let world = world_at("town");
     use logger::shop::for_sale;
     assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
     assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
-    assert_eq!(for_sale(&world, Store::Warehouse), [Item::Capacity, Item::Saplings, Item::Workshop, Item::Barn]);
+    assert_eq!(
+        for_sale(&world, Store::Warehouse),
+        [Item::Capacity, Item::Saplings, Item::SaplingCrate, Item::Workshop, Item::Barn]
+    );
     // The general store sells nothing: it buys goods (D53).
     assert!(for_sale(&world, Store::Goods).is_empty());
     // Every item is sold by one of them, the chainsaw once the bow saw is
     // owned, the tractor once the barn stands (D56) and the trailer once the
     // tractor is owned (D58), each bigger warehouse once the one before it
-    // is, the truck's trailer once the truck is (D67, D68), and the rack once
-    // the workshop is (D69).
+    // is, the truck's trailer once the truck is (D67, D68), the rack once
+    // the workshop is (D69), and the seed planter once the cow is (D73).
     let mut owner = world.clone();
-    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop]);
+    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop, Item::Cow]);
     owner.barn = Some(logger::Barn { built: true });
     // The workshop's own menu sells its offcut rack (D69).
     assert_eq!(for_sale(&owner, Store::Workshop), [Item::Rack]);
@@ -177,7 +180,8 @@ fn a_at_the_farms_door_opens_its_menu_and_buys_the_cow_which_waits_at_the_roads_
     assert_eq!(world.menu.map(|m| m.tab), Some(Tab::Shop));
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::Cow, price: 500, money: 2500 }]);
-    assert_eq!(bar(&world), "owned  X close");
+    // The seed planter is on sale now the cow is owned (D73): two rows.
+    assert_eq!(bar(&world), "owned  ^v pick  X close");
     // The cow stands at the west road's end on the homestead, not in town.
     let cell = spawn(&world.map, COW_ROAD);
     let rect = world.map.cell_rect(cell);

@@ -182,6 +182,8 @@ pub enum Offer {
     ShelfFull,
     /// Take what is kept on the row into the arms (D59).
     TakeOut,
+    /// Put the saplings in hand back into the warehouse (D73).
+    PutBack,
     /// Put what is kept on the row on the truck's bed at the door (D59).
     LoadBed,
     /// The piece weighs this much, too heavy to lift (D59).
@@ -238,6 +240,8 @@ pub fn offer(world: &World) -> Offer {
             None => Offer::Nothing,
         },
         Tab::Stock => match warehouse::stored(world).get(row) {
+            Some(&(warehouse::Stored::SaplingsInHand, _)) => Offer::PutBack,
+            Some(&(warehouse::Stored::SaplingsKept, _)) => Offer::TakeOut,
             Some(&(what, _)) => match warehouse::take_refusal(world, what) {
                 Some(warehouse::TakeRefusal::TooHeavy(kg)) => Offer::TooHeavy(kg),
                 Some(warehouse::TakeRefusal::BedFull) => Offer::BedFull,
@@ -497,6 +501,12 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 warehouse::Stored::Goods(good) => {
                     let armful = format!("{} at a time", good.armful());
                     vec![part(2, format!("{count} {}", good.name()), TEXT_COLOR), part(16, armful, DIM_COLOR)]
+                }
+                warehouse::Stored::SaplingsKept => {
+                    vec![part(2, format!("{count} saplings"), TEXT_COLOR), part(16, "kept", DIM_COLOR)]
+                }
+                warehouse::Stored::SaplingsInHand => {
+                    vec![part(2, format!("{count} saplings"), TEXT_COLOR), part(16, "in hand", DIM_COLOR)]
                 }
             })
             .collect(),

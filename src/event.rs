@@ -76,6 +76,14 @@ pub enum Event {
     LeadTaken { moo: u32 },
     /// The logger let go of the cow's lead.
     LeadDropped,
+    /// The cow pulls `hitch` now, swapped in the yard (D73).
+    Hitched { hitch: crate::cow::Hitch },
+    /// The swap was refused: log `log` is on the sled.
+    HitchRefused { log: u32 },
+    /// `count` saplings went from the hands into the warehouse (D73).
+    SaplingsStored { count: u32 },
+    /// `count` saplings came out of the warehouse into the hands.
+    SaplingsTaken { count: u32 },
     /// Piece `trunk`, which weighs `kg`, went onto the cow's sled.
     Loaded { trunk: u32, kg: u32 },
     /// The logger got into the truck (D39).

@@ -71,16 +71,22 @@ pub enum Item {
     /// The offcut rack (D69), the workshop's, which holds short pieces apart
     /// from the woodpile.
     Rack,
+    /// The cow's seed planter (D73), hitched in the sled's place.
+    Planter,
+    /// A crate of `sapling_crate` saplings (D73), bought again and again.
+    SaplingCrate,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 18] = [
+    pub const ALL: [Item; 20] = [
         Item::Cow,
+        Item::Planter,
         Item::Capacity,
         Item::Capacity2,
         Item::Capacity3,
         Item::Saplings,
+        Item::SaplingCrate,
         Item::Workshop,
         Item::Rack,
         Item::Barn,
@@ -119,6 +125,8 @@ impl Item {
             Item::TractorGrinder => tuning.tractor_grinder_price,
             Item::Station => tuning.station_price,
             Item::Rack => tuning.rack_price,
+            Item::Planter => tuning.planter_price,
+            Item::SaplingCrate => tuning.sapling_crate_price,
         }
     }
 
@@ -145,6 +153,8 @@ impl Item {
             Item::TractorGrinder => "Tractor grinder".to_string(),
             Item::Station => "Rail station".to_string(),
             Item::Rack => "Offcut rack".to_string(),
+            Item::Planter => "Seed planter".to_string(),
+            Item::SaplingCrate => format!("{} pine saplings", tuning.sapling_crate),
         }
     }
 
@@ -156,10 +166,11 @@ impl Item {
             Item::Capacity => format!("The stock holds {} more pieces.", tuning.shop.capacity_add),
             Item::Capacity2 => format!("The stock holds {} more pieces.", tuning.shop.capacity_2_add),
             Item::Capacity3 => format!("The stock holds {} more pieces.", tuning.shop.capacity_3_add),
-            Item::Saplings => format!(
+            Item::Saplings | Item::SaplingCrate => format!(
                 "Plant them on grass. Each grows into a pine in {} mornings.",
                 tuning.planting.grow_mornings
             ),
+            Item::Planter => "The cow pulls it. Hold Shift to plant a row as you walk.".to_string(),
             Item::BowSaw => "Cuts logs twice as fast as the axe. Trees still need the axe.".to_string(),
             Item::Chainsaw => "Fells trees and cuts logs, both faster than any other tool.".to_string(),
             Item::Truck => format!(
@@ -204,10 +215,14 @@ impl Item {
     /// their signs (D47, D66).
     pub fn store(self) -> Option<Store> {
         match self {
-            Item::Capacity | Item::Capacity2 | Item::Capacity3 | Item::Saplings | Item::Workshop | Item::Barn => {
-                Some(Store::Warehouse)
-            }
-            Item::Cow => Some(Store::Farm),
+            Item::Capacity
+            | Item::Capacity2
+            | Item::Capacity3
+            | Item::Saplings
+            | Item::SaplingCrate
+            | Item::Workshop
+            | Item::Barn => Some(Store::Warehouse),
+            Item::Cow | Item::Planter => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck
             | Item::TruckTrailer
@@ -223,7 +238,16 @@ impl Item {
 
     /// Whether it is bought once and owned, or bought again and again.
     pub fn once(self) -> bool {
-        self != Item::Saplings
+        !matches!(self, Item::Saplings | Item::SaplingCrate)
+    }
+
+    /// The saplings it brings into the hands, if it is saplings.
+    pub fn saplings(self, tuning: &ShopTuning) -> u32 {
+        match self {
+            Item::Saplings => tuning.saplings_bundle,
+            Item::SaplingCrate => tuning.sapling_crate,
+            _ => 0,
+        }
     }
 }
 
@@ -276,6 +300,12 @@ pub struct ShopTuning {
     /// The price of the truck's small trailer, on sale once the truck is owned
     /// (D67).
     pub truck_trailer_price: u32,
+    /// The price of the cow's seed planter, at the farm once the cow is owned
+    /// (D73).
+    pub planter_price: u32,
+    /// The price of a crate of saplings, and the saplings in it (D73).
+    pub sapling_crate_price: u32,
+    pub sapling_crate: u32,
 }
 
 /// Whether `item` has been bought.
@@ -297,6 +327,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::Tractor => crate::barn::built(world),
         Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder => owned(world, Item::Tractor),
         Item::Rack => owned(world, Item::Workshop),
+        Item::Planter => owned(world, Item::Cow),
         _ => true,
     }
 }
@@ -353,7 +384,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     if item.once() {
         world.bought.push(item);
     } else {
-        world.saplings += world.tuning.shop.saplings_bundle;
+        world.saplings += item.saplings(&world.tuning.shop);
     }
     match item {
         Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
@@ -388,6 +419,7 @@ pub fn check(world: &World) -> Result<(), String> {
         (Item::Capacity2, Item::Capacity),
         (Item::Capacity3, Item::Capacity2),
         (Item::TruckTrailer, Item::Truck),
+        (Item::Planter, Item::Cow),
     ] {
         if owned(world, item) && !owned(world, before) {
             return Err(format!("{item:?} is owned without {before:?}"));

@@ -170,22 +170,53 @@ pub fn truck_at_door(world: &World) -> bool {
     (world.truck.as_ref()).is_some_and(|truck| truck.errand.is_none() && !truck.driven && truck.rect().overlaps(zone))
 }
 
-/// What the Stock tab takes out: a piece of a kind, or goods.
+/// What the Stock tab takes out: a piece of a kind, or goods; or the
+/// saplings, kept or in hand (D73).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stored {
     /// A piece of a species and length in half meters.
     Wood(Species, u32),
     /// Goods off the shelf.
     Goods(Good),
+    /// The saplings kept in the warehouse, all taken out into the hands.
+    SaplingsKept,
+    /// The saplings in the logger's hands, all put back into the warehouse.
+    SaplingsInHand,
 }
 
-/// The Stock tab's rows: the wood by kind, then the goods by kind, each with how
-/// many.
+/// The Stock tab's rows: the wood by kind, then the goods by kind, then the
+/// saplings kept and in hand, each with how many.
 pub fn stored(world: &World) -> Vec<(Stored, u32)> {
     let wood = (crate::orders::kinds(&world.stock).into_iter())
         .map(|(species, half_meters, count)| (Stored::Wood(species, half_meters), count));
     let goods = (crate::workshop::kinds(&world.goods).into_iter()).map(|(good, count)| (Stored::Goods(good), count));
-    wood.chain(goods).collect()
+    let saplings = [
+        (Stored::SaplingsKept, world.saplings_kept),
+        (Stored::SaplingsInHand, world.saplings),
+    ]
+    .into_iter()
+    .filter(|&(_, count)| count > 0);
+    wood.chain(goods).chain(saplings).collect()
+}
+
+/// Puts the saplings in hand back into the warehouse, or takes those kept out
+/// into the hands, all of them (D73).
+pub fn move_saplings(world: &mut World, what: Stored, events: &mut Vec<Event>) {
+    match what {
+        Stored::SaplingsKept if world.saplings_kept > 0 => {
+            let count = world.saplings_kept;
+            world.saplings += count;
+            world.saplings_kept = 0;
+            events.push(Event::SaplingsTaken { count });
+        }
+        Stored::SaplingsInHand if world.saplings > 0 => {
+            let count = world.saplings;
+            world.saplings_kept += count;
+            world.saplings = 0;
+            events.push(Event::SaplingsStored { count });
+        }
+        _ => {}
+    }
 }
 
 /// Why `what` would not come out now, if it would not.
@@ -201,6 +232,9 @@ pub enum TakeRefusal {
 
 /// Why taking `what` out would be refused, if it would.
 pub fn take_refusal(world: &World, what: Stored) -> Option<TakeRefusal> {
+    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
+        return None;
+    }
     if truck_at_door(world) {
         return crate::truck::full(world).then_some(TakeRefusal::BedFull);
     }
@@ -210,14 +244,20 @@ pub fn take_refusal(world: &World, what: Stored) -> Option<TakeRefusal> {
             let kg = tuning.kg(species, half_meters);
             (kg > tuning.limit_kg).then_some(TakeRefusal::TooHeavy(kg))
         }
-        Stored::Goods(_) => None,
+        Stored::Goods(_) | Stored::SaplingsKept | Stored::SaplingsInHand => None,
     }
 }
 
 /// Takes `what` out of the warehouse: onto the truck's bed at the door, or
 /// into the logger's arms, a piece or as many of the goods as an armful holds;
-/// or refuses. Returns whether it came out into the arms, which shuts the menu.
+/// or refuses; the saplings move between the hands and the warehouse, the
+/// menu staying open (D73). Returns whether it came out into the arms, which
+/// shuts the menu.
 pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
+    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
+        move_saplings(world, what, events);
+        return false;
+    }
     if let Some(why) = take_refusal(world, what) {
         events.push(Event::TakeRefused { why });
         return false;
@@ -271,6 +311,7 @@ pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
                 _ => world.arms = Some(armful),
             }
         }
+        Stored::SaplingsKept | Stored::SaplingsInHand => return false,
     }
     !to_bed
 }

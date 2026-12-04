@@ -116,11 +116,11 @@ fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
         assert_eq!(menu(&world), (tab, 0));
     }
     // The stock has two kinds, 2 m and 3 m, and the shop the warehouse's own
-    // four: the bigger warehouse, saplings, the workshop (D53) and the barn
-    // (D56); the rest are the town's (D46).
+    // five: the bigger warehouse, saplings by the bundle and the crate (D73),
+    // the workshop (D53) and the barn (D56); the rest are the town's (D46).
     assert_eq!(row_count(&world, Tab::Stock), 2);
     assert_eq!(row_count(&world, Tab::Scrap), 2);
-    assert_eq!(row_count(&world, Tab::Shop), 4);
+    assert_eq!(row_count(&world, Tab::Shop), 5);
     // A held arrow moves once.
     held(&mut world, DOWN, 30);
     assert_eq!(menu(&world), (Tab::Orders, 1));
@@ -244,6 +244,7 @@ fn the_menu_reads_as_its_title_tabs_and_rows() {
             format!("{:<2}{:<22}{}", ">", "Bigger warehouse +6", "owned"),
             format!("{:<2}{:<22}{}", "", "Warehouse II +12", "$600"),
             format!("{:<2}{:<22}{}", "", "5 pine saplings", "$25"),
+            format!("{:<2}{:<22}{}", "", "25 pine saplings", "$110"),
             format!("{:<2}{:<22}{}", "", "Workshop", "$500"),
             format!("{:<2}{:<22}{}", "", "Barn", "$1500"),
             "The stock holds 6 more pieces.".to_string(),

@@ -55,9 +55,11 @@ fn the_workshop_is_bought_at_the_warehouse_and_opens_its_own_menu_at_the_bench()
         press(&mut world, RIGHT);
     }
     assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Shop));
-    // It is the shop's third row, after the bigger warehouse and saplings.
-    press(&mut world, common::DOWN);
-    press(&mut world, common::DOWN);
+    // It is the shop's fourth row, after the bigger warehouse and saplings by
+    // the bundle and the crate (D73).
+    for _ in 0..3 {
+        press(&mut world, common::DOWN);
+    }
     assert_eq!(menu::about(&world), ["Makes goods from short pieces in", "stock. Sell them in town."]);
     let events = press(&mut world, A);
     assert_eq!(no_calls(events), [Event::Bought { item: Item::Workshop, price: 500, money: 0 }]);

@@ -72,6 +72,10 @@ pub struct Kept {
     pub trunks: Vec<Trunk>,
     /// The log on the cow's sled.
     pub sled: Option<Piece>,
+    /// What the cow pulls, the sled or the seed planter (D73).
+    pub hitch: cow::Hitch,
+    /// The saplings put back in the warehouse (D73).
+    pub saplings_kept: u32,
     /// The pieces on the truck's bed (D39).
     pub truck: Vec<Piece>,
     /// The logs on the trailer, if it is hitched to the tractor (D58).
@@ -119,6 +123,8 @@ impl Default for Kept {
             planted: Vec::new(),
             trunks: Vec::new(),
             sled: None,
+            hitch: cow::Hitch::Sled,
+            saplings_kept: 0,
             truck: Vec::new(),
             trailer: None,
             attachment: Attachment::Head,
@@ -188,6 +194,8 @@ pub fn kept(world: &World) -> Kept {
         planted: world.planted.clone(),
         trunks: world.trunks.clone(),
         sled: world.cow.as_ref().and_then(|cow| cow.load.clone()),
+        hitch: world.cow.as_ref().map(|cow| cow.hitch).unwrap_or_default(),
+        saplings_kept: world.saplings_kept,
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
         attachment: (world.tractor.as_ref())
@@ -295,10 +303,15 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         world.barn = Some(crate::Barn { built: true });
     }
     world.saplings = kept.saplings;
+    world.saplings_kept = kept.saplings_kept;
     world.cow = None;
     cow::arrive(&mut world);
+    let planter = crate::planter::owned(&world);
     if let Some(cow) = &mut world.cow {
         cow.load = kept.sled;
+        if planter && cow.load.is_none() {
+            cow.hitch = kept.hitch;
+        }
     }
     world.truck = None;
     truck::arrive(&mut world);

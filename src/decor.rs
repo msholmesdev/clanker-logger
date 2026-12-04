@@ -256,6 +256,8 @@ pub fn kept_clear(world: &World) -> Vec<Rect> {
     rects.push(Rect::new(x as f32 - 2.5 * w, y as f32 - 1.5 * h, 5.0 * w, 3.0 * h));
     rects.extend(crate::workshop::cells(world).into_iter().map(|cell| map.cell_rect(cell)));
     rects.push(crate::workshop::zone(world));
+    // Where the one of the cow's sled and planter not hitched waits (D73).
+    rects.extend(crate::planter::spare(world).and_then(|_| crate::planter::spare_touch(world)));
     if crate::station::site(map).is_some() {
         rects.extend(crate::station::solid(map).into_iter().map(|cell| map.cell_rect(cell)));
         rects.push(crate::station::zone(map));

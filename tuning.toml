@@ -61,6 +61,9 @@ capacity_3_price = 1500 # the third (D68), on sale once the second is owned
 capacity_3_add = 18     #   pieces of stock it adds: 48 in all
 saplings_price = 25     # a bundle of pine saplings (D31)
 saplings_bundle = 5     # saplings in a bundle
+sapling_crate_price = 110 # a crate of saplings (D73), for the planter
+sapling_crate = 25      #   saplings in it
+planter_price = 400     # the cow's seed planter (D73), at the farm once the cow is owned
 bow_saw_price = 300     # the bow saw, which cuts at the mark in half the axe's time (D34)
 chainsaw_price = 1200   # the chainsaw, on sale once the bow saw is owned: fells and cuts fastest
 truck_price = 1000       # the small truck (D39): between the bow saw and the chainsaw (D14)
@@ -105,6 +108,7 @@ mailbox = { pay = 45, strokes = 5 }     # pine 1 m and 0.5 m
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)
 sled_gap = 14           # pixels of trail from the cow's feet back to the middle of the sled
 walk_frame_steps = 10   # steps each frame of the cow's walk shows
+spacing = 2             # tree cells along a row from one sapling the planter plants to the next (D73)
 
 [truck]
 speed = 120.0           # pixels a second along x or y on any ground, and along each on a diagonal (D43): 2 a step

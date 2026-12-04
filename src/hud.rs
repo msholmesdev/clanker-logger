@@ -105,6 +105,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Make => key("Z", "make (hold)"),
             Offer::ShelfFull => note("shelf full"),
             Offer::TakeOut => key("Z", "take out"),
+            Offer::PutBack => key("Z", "put back"),
             Offer::LoadBed => key("Z", "load truck"),
             Offer::TooHeavy(_) => note("too heavy to lift"),
             Offer::BedFull => note("truck full"),
@@ -312,6 +313,8 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
         Some(cow::Offer::Deliver) if station::in_zone(world) => hints.push(load_car(world)),
         Some(cow::Offer::Deliver) => hints.push(deliver_put(world)),
+        Some(cow::Offer::Swap(_)) if cow::led_load(world).is_some() => hints.push(note("unload sled to swap")),
+        Some(cow::Offer::Swap(hitch)) => hints.push(key("Z", &format!("hitch {}", hitch.name()))),
         None => {}
     }
     match river::offer(world) {
@@ -361,8 +364,33 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(spot) = crate::trailer::roll_spot(world) {
         hints.push(if haul::put_blocker(world, &spot).is_none() { key("X", "roll off") } else { note("no room to roll off") });
     }
+    planter_hints(world, &mut hints);
     road(world, &mut hints);
     hints
+}
+
+/// Leading the cow with the seed planter (D73): Shift's row first, with how
+/// many saplings are in hand, or that there are none; while a row is planted,
+/// that alone.
+fn planter_hints(world: &World, hints: &mut Vec<Hint>) {
+    let planter = world.cow.as_ref().is_some_and(|cow| cow.led && cow.hitch == cow::Hitch::Planter);
+    if !planter || world.carry.is_some() || world.arms.is_some() {
+        return;
+    }
+    let rowing = world.cow.as_ref().is_some_and(|cow| cow.row.is_some());
+    if rowing {
+        // Planting, only the row: the arrows and the rest wait for Shift.
+        hints.clear();
+        hints.push(note(&format!("planting, {} left", world.saplings)));
+    } else if crate::planter::can_row(world) {
+        hints.insert(0, key("Shift", &format!("row {}", world.saplings)));
+        // The row first; what follows it goes while the bar would overflow.
+        while hints.len() > 1 && line(hints).len() >= COLUMNS {
+            hints.pop();
+        }
+    } else {
+        hints.push(note("no saplings"));
+    }
 }
 
 /// Why a good carried would not stand where its ghost shows (D70).

@@ -109,3 +109,26 @@ jhhhhhhi
 j......i
 j......i
 j......i
+
+# The seed planter (D73), flat on the ground in the sled's place, 8 by 8, its
+# origin its middle: a hopper of young pines between two wheels, pointing right,
+# then pointing down.
+sprite seed_planter
+origin 4 4
+........
+.hhhhhh.
+hjgfgfjh
+hjfgfgjh
+hiiiiiih
+.hhhhhh.
+.ko..ok.
+.ko..ok.
+
+kk.hh.kk
+oohjjhoo
+..hgfh..
+..hfgh..
+..hgfh..
+oohfghoo
+kk.ih.kk
+...hh...

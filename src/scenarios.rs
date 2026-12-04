@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 67] = [
+pub const STARTS: [&str; 69] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -28,6 +28,8 @@ pub const STARTS: [&str; 67] = [
     "cow_owned",
     "leading",
     "hauling",
+    "planter",
+    "planter_yard",
     "train_due",
     "on_track",
     "cow_on_track",
@@ -482,6 +484,30 @@ pub fn build(world: &mut World, name: &str) {
             haul::lift(world, 0, &mut Vec::new());
             assert!(cow::hauling(world), "the trunk goes on the sled");
         }
+        // Leading the cow with the seed planter hitched (D73) and a crate of
+        // saplings in hand, on grass facing east along `ROW` cells of open
+        // grass, found by `row_spot`.
+        "planter" => {
+            world.bought.extend([Item::Cow, Item::Planter]);
+            cow::arrive(world);
+            world.saplings = world.tuning.shop.sapling_crate;
+            world.player = row_spot(world).expect("a row of open grass");
+            lead_behind(world);
+            if let Some(cow) = world.cow.as_mut() {
+                cow.hitch = cow::Hitch::Planter;
+            }
+        }
+        // The cow owned and led and the planter bought, the logger a cell above
+        // the planter where it waits in the yard, facing it, the sled hitched.
+        "planter_yard" => {
+            world.bought.extend([Item::Cow, Item::Planter]);
+            cow::arrive(world);
+            let spare = crate::planter::spare_point(world).expect("the planter's spot");
+            let cell = world.map.cell_at(vec2(spare.0 as f32, spare.1 as f32 - 1.0)).expect("on the map");
+            world.player = Player::on_cell(&world.map, Cell::new(cell.col, cell.row - 1));
+            world.player.facing = Facing::Down;
+            lead_behind(world);
+        }
         // On the track east of the yard, four cells west of the rails, facing
         // them, a train running south due in a second.
         "train_due" => {
@@ -833,6 +859,36 @@ pub const GROVE: u32 = 4;
 /// the cell ahead of them, which takes a sapling, in the open, where a pine
 /// grown there could fall `toward`; and, for `grove`, with the four cells every
 /// other one east of it taking saplings too. Ties go to reading order.
+/// Cells of open grass east of the logger in the `planter` start (D73).
+pub const ROW: u32 = 14;
+
+/// The logger on the cell nearest the map's start with both rows of its tree
+/// cells grass from 5 cells west of it to `ROW` east, facing east: room for the
+/// cow behind and a row ahead with nothing taken.
+pub fn row_spot(world: &World) -> Option<Player> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let grass = |col: u32, row: u32| world.map.kind(Cell::new(col, row)) == Some(crate::trees::GROUND_KIND);
+    let open = |cell: Cell| {
+        let top = cell.row - cell.row % crate::trees::TREE_CELL;
+        cell.col >= 5
+            && (cell.col - 5..=cell.col + ROW)
+                .all(|col| (top..top + crate::trees::TREE_CELL).all(|row| grass(col, row)))
+    };
+    let mut cells: Vec<Cell> = (0..world.map.height().min(80))
+        .flat_map(|row| (0..world.map.width().min(80)).map(move |col| Cell::new(col, row)))
+        .collect();
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    cells.sort_by_key(|&cell| (distance(cell), cell.row, cell.col));
+    let cell = cells.into_iter().find(|&cell| open(cell))?;
+    let mut player = Player::on_cell(&world.map, cell);
+    player.facing = Facing::Right;
+    Some(player)
+}
+
 pub fn plant_spot(world: &World, toward: Facing) -> Option<Player> {
     let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
     let distance = |cell: Cell| {

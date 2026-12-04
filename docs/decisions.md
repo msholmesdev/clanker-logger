@@ -870,3 +870,18 @@ Turned down: a Decorate tab moving a ghost about without carrying, which leaves 
 
 Turned down: a sound of wind, which the designer did not ask for and the sounds have no ambient loop for; wind slowing the logger or moving the smoke faster, which would make it more than a look; saplings and grass tufts swaying, which have no frames for it (the tufts are the map's scatter).
 
+
+## D73. The cow's seed planter, and saplings put back
+
+**Decided** (2026-12-04) by the designer, at "can we add an attachement for the cow that allows you to swap the log pull for a seed planter? also, we need a way to put seeds back in the barn if you don't want ot plant them after buying them. for the cow planter, maybe you hold shift and it starts going straight and auto spaces and plants a you walk. no steering till you let go or something." The agent offered defaults and the designer said "Yes, use defaults".
+
+- **Bought at the farm.** The planter is $400 at the farm in town, on sale once the cow is owned, as the cow's own thing comes from the one who sold the cow. Bought, it waits in the yard.
+- **Swapped in the yard, not at the barn.** The cow comes long before the barn, so whichever of the sled and the planter is not hitched stands at a spot three cells below the cow's spawn (`planter::SPARE`). Leading the cow there, `a` at it swaps them; with a log on the sled it is refused, as the tractor's swap is while it holds a log (D64).
+- **Shift held plants a row.** Leading the cow with the planter and saplings in hand, holding Shift locks the logger to the way they face: they walk straight on, the arrows doing nothing until Shift is let go, at the walk's pace. The planter, at the sled's place on the trail, plants from the saplings in hand. Planting begins only once it reaches where Shift was pressed, so the curve the cow is still walking off puts no sapling off the line.
+- **Every second tree cell.** The planter drops a sapling in the map cell under its middle once it has left it, in every `spacing` (2) tree cells along the row, counted from the last it planted. A cell that takes none (not grass, taken, wood on it, a vehicle) is passed over quietly, with no refusal's sound, and the next tree cell is tried. It stops when Shift is let go, when the saplings in hand run out, or when the logger is held up by something solid. The rows stay a little uneven, each sapling moved by the hash of its cell as the map's pines are (D31).
+- **No snap to the grid.** The agent proposed sliding the logger to the middle of their row as Shift is pressed; a straight walk keeps the planter's middle in one row of cells anyway, so the snap was left out.
+- **Saplings put back.** The warehouse's Stock tab has a row for the saplings in hand, whose `a` puts them all back into the warehouse, and one for those kept there, whose `a` takes them all out into the hands. Saplings kept do not offer `a` on grass; the planter plants only from the hands. The designer said the barn; it is the warehouse, since the saplings are bought there and the barn may not stand yet. There is no selling back.
+- **A crate of 25.** The warehouse's shop sells a crate of 25 saplings for $110 beside the bundle of 5 for $25, since a planter wants many at once.
+- **Kept.** A save keeps which of the two is hitched and the saplings kept in the warehouse; the row under way is not kept.
+
+Turned down: the swap at the barn's apron, which the cow would wait for until the barn is built; refunds for saplings, which would make buying and selling them a loop with nothing in it; steering while planting, which the designer turned down for a straight row.

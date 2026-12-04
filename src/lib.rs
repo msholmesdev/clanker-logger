@@ -52,6 +52,7 @@ pub mod hud;
 pub mod menu;
 pub mod orders;
 pub mod overview;
+pub mod planter;
 pub mod planting;
 pub mod player;
 pub mod rail;
@@ -177,8 +178,11 @@ pub struct World {
     /// The saplings planted and growing, in the order they were planted, each
     /// owning one cell of the tree grid as a tree does.
     pub planted: Vec<Sapling>,
-    /// Saplings bought and not yet planted.
+    /// Saplings bought and not yet planted, in the logger's hands.
     pub saplings: u32,
+    /// Saplings put back in the warehouse (D73), which offer no planting.
+    #[serde(default)]
+    pub saplings_kept: u32,
     /// The felled trunks and the pieces bucked from them, lying on the ground:
     /// in the order the trees fell, each trunk's pieces in order along it.
     pub trunks: Vec<Trunk>,
@@ -430,6 +434,7 @@ impl Game for World {
             stumps: Vec::new(),
             planted: Vec::new(),
             saplings: 0,
+            saplings_kept: 0,
             trunks: Vec::new(),
             cut: None,
             press: None,
@@ -541,10 +546,13 @@ impl Game for World {
         } else if !busy {
             let heavy = haul::heavy(self);
             let (before, fences) = (self.player.body, rail::fences(self));
+            // Shift held with the planter walks straight on (D73).
+            let input = &planter::steer(self, input);
             player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
             self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
         cow::step(self);
+        planter::step(self, events);
         trailer::step(self);
         truck_trailer::step(self);
         folk::step(self);

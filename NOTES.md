@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The farm sells a seed planter for the cow. Swap it for the sled in the yard, then hold Shift while leading the cow to walk a straight row and plant a sapling in every other spot behind you.
+- Saplings you don't want to plant yet can go back in the warehouse from its Stock tab, and come out again the same way.
+- The warehouse sells a crate of 25 saplings.
 - Some days are breezy: gusts sweep west across the woods, the treetops sway a little as they pass, a leaf blows off now and then, and wisps of air drift by.
 
 ## Interface

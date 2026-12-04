@@ -11,13 +11,16 @@
 //! log down in front of them, where the ghost shows, as a piece carried
 //! (`haul::put_down`), and `a` in the drop zone puts it into stock
 //! (`warehouse::deliver`).
+//!
+//! The seed planter (D73) is hitched in the sled's place once bought, swapped
+//! for it in the yard (`planter`): the cow's `hitch` says which is on.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W};
 use crate::wood::{PX_PER_M, Piece};
-use crate::{Event, Facing, Item, Species, World, felling, haul, map_rect, shop, sound, warehouse};
+use crate::{Event, Facing, Item, Species, World, felling, haul, map_rect, planter, shop, sound, warehouse};
 
 /// The tags of the cow, its shadow, the sled, the log on it by the piece's id,
 /// and the lead.
@@ -77,6 +80,9 @@ pub struct CowTuning {
     pub sled_gap: u32,
     /// Steps each frame of the cow's walk shows.
     pub walk_frame_steps: u32,
+    /// Tree cells along a row from one sapling the planter plants to the next
+    /// (D73).
+    pub spacing: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,6 +102,49 @@ pub struct Cow {
     pub walk: u32,
     /// The log on the sled, if any.
     pub load: Option<Piece>,
+    /// What the cow pulls: the sled, or the seed planter (D73).
+    #[serde(default)]
+    pub hitch: Hitch,
+    /// The row the planter plants, while Shift is held (D73).
+    #[serde(default)]
+    pub row: Option<planter::Row>,
+}
+
+/// What the cow pulls (D73).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hitch {
+    /// The sled, which takes a log.
+    #[default]
+    Sled,
+    /// The seed planter, which plants a row of saplings.
+    Planter,
+}
+
+impl Hitch {
+    /// The other one.
+    pub fn other(self) -> Hitch {
+        match self {
+            Hitch::Sled => Hitch::Planter,
+            Hitch::Planter => Hitch::Sled,
+        }
+    }
+
+    /// Its name in the hints.
+    pub fn name(self) -> &'static str {
+        match self {
+            Hitch::Sled => "sled",
+            Hitch::Planter => "planter",
+        }
+    }
+
+    /// The sprite it is drawn with, flat on the ground.
+    pub fn sprite(self) -> &'static str {
+        match self {
+            Hitch::Sled => "sled",
+            Hitch::Planter => "seed_planter",
+        }
+    }
 }
 
 impl Cow {
@@ -110,6 +159,8 @@ impl Cow {
             led: false,
             walk: 0,
             load: None,
+            hitch: Hitch::Sled,
+            row: None,
         }
     }
 
@@ -118,8 +169,8 @@ impl Cow {
         self.trail[self.place.min(self.trail.len() - 1)]
     }
 
-    /// The sled's place on the trail.
-    fn sled_place(&self, tuning: &CowTuning) -> usize {
+    /// The sled's place on the trail, or the planter's.
+    pub fn sled_place(&self, tuning: &CowTuning) -> usize {
         self.place.saturating_sub(tuning.sled_gap as usize)
     }
 
@@ -228,15 +279,16 @@ pub fn led_load(world: &World) -> Option<&Piece> {
     world.cow.as_ref().filter(|cow| cow.led).and_then(|cow| cow.load.as_ref())
 }
 
-/// Whether the sled of a cow being led is empty, and so takes a log.
+/// Whether the sled of a cow being led is hitched and empty, and so takes a
+/// log.
 pub fn can_load(world: &World) -> bool {
-    world.cow.as_ref().is_some_and(|cow| cow.led && cow.load.is_none())
+    world.cow.as_ref().is_some_and(|cow| cow.led && cow.load.is_none() && cow.hitch == Hitch::Sled)
 }
 
 /// Whether `b` would let go of the lead: the cow led, the sled and the logger's
 /// hands empty.
 pub fn can_let_go(world: &World) -> bool {
-    can_load(world) && world.carry.is_none()
+    world.cow.as_ref().is_some_and(|cow| cow.led && cow.load.is_none()) && world.carry.is_none()
 }
 
 /// What `a` does with the cow.
@@ -246,6 +298,8 @@ pub enum Offer {
     Take,
     /// Put the sled's log into stock, from the drop zone.
     Deliver,
+    /// Swap what the cow pulls for this one, standing in the yard (D73).
+    Swap(Hitch),
 }
 
 /// Whether the logger faces a cow they could take the lead of: one not led,
@@ -280,7 +334,10 @@ pub fn offer(world: &World) -> Option<Offer> {
     }
     if cow.led {
         let zone = warehouse::in_zone(world) || crate::station::in_zone(world);
-        return (cow.load.is_some() && zone).then_some(Offer::Deliver);
+        if cow.load.is_some() && zone {
+            return Some(Offer::Deliver);
+        }
+        return planter::at_spare(world).then_some(Offer::Swap(cow.hitch.other()));
     }
     let touch = cow.touch();
     let at_hand = touch.overlaps(world.player.body.rect()) || touch.overlaps(felling::reach(&world.player));
@@ -305,6 +362,10 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
             }
             Some(Offer::Take) => {
                 take(world, events);
+                return true;
+            }
+            Some(Offer::Swap(_)) => {
+                planter::swap(world, events);
                 return true;
             }
             None => {}
@@ -336,6 +397,7 @@ pub fn let_go(world: &mut World, events: &mut Vec<Event>) {
     cow.trail.truncate(cow.place + 1);
     cow.led = false;
     cow.walk = 0;
+    cow.row = None;
     events.push(Event::LeadDropped);
 }
 
@@ -359,6 +421,7 @@ pub fn step(world: &mut World) {
             None => {
                 cow.trail = vec![to];
                 cow.place = 0;
+                cow.row = None;
             }
         }
     }
@@ -381,10 +444,16 @@ pub fn step(world: &mut World) {
     } else {
         0
     };
-    let keep = tuning.sled_gap as usize + KEEP;
+    // The planter keeps no trail behind it, which would stand on the cells it
+    // plants (D73); the sled keeps enough for its longest log.
+    let keep = tuning.sled_gap as usize + if cow.hitch == Hitch::Planter { 0 } else { KEEP };
     if cow.place > keep {
-        cow.trail.drain(..cow.place - keep);
+        let drained = cow.place - keep;
+        cow.trail.drain(..drained);
         cow.place = keep;
+        if let Some(row) = cow.row.as_mut() {
+            row.from = row.from.saturating_sub(drained);
+        }
     }
 }
 
@@ -452,9 +521,10 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
     let tuning = &world.tuning.cow;
     let (x, y) = cow.at();
     let at = vec2(x as f32, y as f32);
+    planter::draw_spare(world, d);
     let sled = sled_middle(cow, tuning);
     d.line(sled, at - vec2(0.0, 2.0), TRACE_COLOR).tag(SLED_TAG, 0);
-    d.sprite("sled", sled)
+    d.sprite(cow.hitch.sprite(), sled)
         .frame(u32::from(!sled_across(cow, tuning)))
         .tag(SLED_TAG, 0);
     if let Some(piece) = &cow.load {
@@ -545,6 +615,15 @@ pub fn check(world: &World) -> Result<(), String> {
     }
     if !cow.led && cow.rope() != 0 {
         return Err(format!("a cow standing with {} pixels of lead out", cow.rope()));
+    }
+    if cow.hitch == Hitch::Planter && !shop::owned(world, Item::Planter) {
+        return Err("the cow pulls a planter that was never bought".to_string());
+    }
+    if cow.hitch == Hitch::Planter && cow.load.is_some() {
+        return Err("a log on the sled while the planter is hitched".to_string());
+    }
+    if cow.row.is_some() && (!cow.led || cow.hitch != Hitch::Planter) {
+        return Err("a row planted with no planter led".to_string());
     }
     Ok(())
 }
