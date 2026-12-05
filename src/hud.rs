@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Tab, World, bucking, cow, felling, haul, mill, river, station, town, truck, warehouse};
+use crate::{Piece, Tab, World, bucking, cabin, cow, felling, haul, mill, river, station, town, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -78,6 +78,22 @@ pub fn hints(world: &World) -> Vec<Hint> {
     // (D52).
     if hints.is_empty() && world.clock.day == 1 && crate::overview::can_open(world) {
         hints.push(key("Enter", "map"));
+    }
+    fit(hints)
+}
+
+/// The hints cut to what fits the bar, its gaps closed to a space first (see
+/// `gap`): then the menu's `<>` and its `^v`, which the menu shows of itself,
+/// go, then those before the last.
+pub fn fit(mut hints: Vec<Hint>) -> Vec<Hint> {
+    for spare in ["<>", "^v"] {
+        if line(&hints).len() < COLUMNS {
+            break;
+        }
+        hints.retain(|hint| hint.key != Some(spare));
+    }
+    while line(&hints).len() >= COLUMNS && hints.len() > 1 {
+        hints.remove(hints.len() - 2);
     }
     hints
 }
@@ -200,13 +216,16 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(unload_car(world, truck.load.len()));
         } else if mill::in_zone(world) && !truck.load.is_empty() {
             hints.push(into_river_with(world, truck.load.len(), "Z"));
+        } else if cabin::in_zone(world) && !truck.load.is_empty() {
+            hints.push(cabin_with(world, &truck.load, "Z"));
         }
         if truck::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
-        if !truck.empty() && !warehouse::in_zone(world) && !station::in_zone(world) && !mill::in_zone(world) {
+        let zone = warehouse::in_zone(world) || station::in_zone(world) || mill::in_zone(world) || cabin::in_zone(world);
+        if !truck.empty() && !zone {
             hints.push(note(&format!("load {}/{}", truck::loads(truck), truck::capacity(world))));
         }
         road(world, &mut hints);
@@ -265,6 +284,8 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(load_car(world));
         } else if mill::in_zone(world) {
             hints.push(into_river_with(world, 1, "Z"));
+        } else if cabin::in_zone(world) {
+            hints.push(cabin_with(world, std::slice::from_ref(piece), "Z"));
         } else if truck::can_load(world) {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
             hints.push(if truck::full(world) {
@@ -322,6 +343,9 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
         Some(cow::Offer::Deliver) if station::in_zone(world) => hints.push(load_car(world)),
         Some(cow::Offer::Deliver) if mill::in_zone(world) => hints.push(into_river_with(world, 1, "Z")),
+        Some(cow::Offer::Deliver) if cabin::in_zone(world) => {
+            hints.push(cabin_with(world, cow::led_load(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), "Z"))
+        }
         Some(cow::Offer::Deliver) => hints.push(deliver_put(world)),
         Some(cow::Offer::Swap(_)) if cow::led_load(world).is_some() => hints.push(note("unload sled to swap")),
         Some(cow::Offer::Swap(hitch)) => hints.push(key("Z", &format!("hitch {}", hitch.name()))),
@@ -351,6 +375,12 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if mill::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {
         hints.push(note(&format!("river {}/{}", mill::river(world) + crate::boom::logs(world), mill::capacity(world))));
+    }
+    if cabin::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {
+        hints.push(cabin_needs(world));
+    }
+    if cabin::at_door(world) {
+        hints.push(if crate::clock::can_sleep(world) { key("Z", "sleep") } else { note("sleep after dusk") });
     }
     if crate::boom::on_landing(world) && hints.is_empty() {
         let landing = crate::boom::logs(world);
@@ -489,6 +519,7 @@ fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
         Offer::Stock => deliver_with(world, held, end.key()),
         Offer::Car => load_car_with(world, end.key()),
         Offer::Mill => into_river_with(world, 1, end.key()),
+        Offer::Cabin => cabin_with(world, grapple::held(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), end.key()),
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
@@ -518,6 +549,9 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
         hints.push(unload_car_with(world, count, end.key()));
     } else if count > 0 && crate::trailer::at_mill(world) {
         hints.push(into_river_with(world, count, end.key()));
+    } else if count > 0 && crate::trailer::at_cabin(world) {
+        let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
+        hints.push(cabin_with(world, load, end.key()));
     } else if count > 0 && crate::trailer::in_zone(world) {
         let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
         hints.push(unload_with(world, load, 0, end.key()));
@@ -653,6 +687,40 @@ fn into_river_with(world: &World, count: usize, key_name: &'static str) -> Hint 
     }
 }
 
+/// What `key_name` does with `pieces` in the cabin's zone (D79): how many of
+/// them it takes, or that it needs none of their lengths.
+fn cabin_with(world: &World, pieces: &[Piece], key_name: &'static str) -> Hint {
+    let mut needed = cabin::needed(world);
+    let mut count = 0;
+    for piece in pieces {
+        if let Some(index) = needed.iter().position(|&need| need == piece.half_meters) {
+            needed.remove(index);
+            count += 1;
+        }
+    }
+    match (count, pieces) {
+        (0, [piece]) => note(&format!("cabin needs no {} m", bucking::meters_text(piece.half_meters))),
+        (0, _) => note("cabin needs none of these"),
+        (1, _) => key(key_name, "fix cabin"),
+        (count, _) => key(key_name, &format!("fix cabin {count}")),
+    }
+}
+
+/// What the cabin still needs, by length: "cabin 2x4 3x2.5 3x1.5 m".
+pub fn cabin_needs(world: &World) -> Hint {
+    let mut text = String::from("cabin");
+    let needed = cabin::needed(world);
+    let mut index = 0;
+    while index < needed.len() {
+        let length = needed[index];
+        let count = needed[index..].iter().take_while(|&&need| need == length).count();
+        text.push_str(&format!(" {count}x{}", bucking::meters_text(length)));
+        index += count;
+    }
+    text.push_str(" m");
+    note(&text)
+}
+
 /// When the next train north comes for the car's logs.
 fn train_due(world: &World) -> Hint {
     match station::due(world) {
@@ -661,15 +729,26 @@ fn train_due(world: &World) -> Hint {
     }
 }
 
-/// The bar's line as plain text, keys and words, as it is drawn.
-pub fn line(hints: &[Hint]) -> String {
+/// The hints joined by `gap`.
+fn joined(hints: &[Hint], gap: &str) -> String {
     let parts: Vec<String> = (hints.iter())
         .map(|hint| match hint.key {
             Some(key) => format!("{key} {}", hint.text),
             None => hint.text.clone(),
         })
         .collect();
-    parts.join(GAP)
+    parts.join(gap)
+}
+
+/// The gap between hints: `GAP`, or a single space when that is too long for
+/// the bar (D81).
+pub fn gap(hints: &[Hint]) -> &'static str {
+    if joined(hints, GAP).len() < COLUMNS { GAP } else { " " }
+}
+
+/// The bar's line as plain text, keys and words, as it is drawn.
+pub fn line(hints: &[Hint]) -> String {
+    joined(hints, gap(hints))
 }
 
 /// The bar, in screen space after the camera is put back: a band of ink and the
@@ -686,9 +765,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.rect(BAR, BAND_COLOR).tag(HUD_TAG, 0);
     let mut at = TEXT_AT;
     let glyph = 8.0;
+    let gap = gap(&hints);
     for (index, hint) in hints.iter().enumerate() {
         if index > 0 {
-            at.x += glyph * GAP.len() as f32;
+            at.x += glyph * gap.len() as f32;
         }
         if let Some(name) = hint.key {
             d.text(at, name, KEY_COLOR).tag(HUD_TAG, 0);

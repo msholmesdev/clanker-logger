@@ -262,11 +262,12 @@ pub fn kept_clear(world: &World) -> Vec<Rect> {
         rects.extend(crate::station::solid(map).into_iter().map(|cell| map.cell_rect(cell)));
         rects.push(crate::station::zone(map));
     }
-    // The mill's footprint, its loading zone and its chute (D77).
+    // The mill's footprint, and its loading zones and chutes on both banks
+    // (D77, D78).
     if crate::mill::site(map).is_some() {
         rects.push(crate::mill::rect(map, crate::mill::HOUSE));
-        rects.push(crate::mill::zone(map));
-        rects.push(crate::mill::rect(map, crate::mill::CHUTE));
+        rects.extend(crate::mill::zones(map));
+        rects.extend(crate::mill::chutes(map));
     }
     for (spawn, across, down) in KEEP_CLEAR {
         for cell in map.spawns_of(spawn) {

@@ -163,11 +163,12 @@ fn the_truck_drives_to_town_and_its_drive_tab_opens() {
     assert!(errand::in_town(&world));
     assert_eq!(tab(&world), Some((Store::Truck, Tab::Drive)));
     assert!(world.truck.as_ref().unwrap().driven);
-    let names: Vec<String> = logger::menu::lines(&world)[2..].iter().map(|row| row.trim().to_string()).collect();
+    let rows = logger::menu::rows(&world, logger::Tab::Drive);
+    let names: Vec<String> = rows.iter().map(|row| logger::menu::line(row).trim().to_string()).collect();
     assert_eq!(names.len(), Dest::all().len());
     assert!(names[0].ends_with("General store"), "{names:?}");
     assert!(names.last().unwrap().ends_with("Home"), "{names:?}");
-    assert_eq!(bar(&world), "Z drive there  ^v pick  <> tab  X get out");
+    assert_eq!(bar(&world), "Z drive there ^v pick <> tab X get out");
     // `b` gets out where it stands, the truck left at the street's end.
     let events = no_calls(press(&mut world, B));
     assert_eq!(events, [Event::GotOut]);

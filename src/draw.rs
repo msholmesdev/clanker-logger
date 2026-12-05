@@ -50,6 +50,9 @@ enum Thing {
     StationCar,
     MillSign,
     Mill,
+    /// The cabin on the far bank, and the logs piled beside it (D79).
+    Cabin,
+    CabinPile,
     /// A good set down on the homestead (D70): an index into its decorations.
     Decor(usize),
 }
@@ -106,6 +109,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     barn::draw_shadow(world, d);
     station::draw_shadow(world, d);
     crate::mill::draw_shadow(world, d);
+    crate::cabin::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
     planting::draw_shadows(world, view, d);
     decor::draw_shadows(world, view, d);
@@ -126,6 +130,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     crate::log_deck::draw_ground(world, d);
     crate::mill::draw_ground(world, view, d);
     crate::boom::draw_ground(world, d);
+    crate::cabin::draw_ground(world, d);
     cow::draw_ground(world, d);
     trailer::draw_ground(world, d);
     truck_trailer::draw_ground(world, d);
@@ -191,6 +196,12 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(foot) = crate::mill::foot(world) {
         things.push((foot, Thing::Mill));
+    }
+    if let Some((house, pile)) = crate::cabin::feet(world) {
+        things.push((house, Thing::Cabin));
+        if let Some(pile) = pile {
+            things.push((pile, Thing::CabinPile));
+        }
     }
     if let Some((house, car)) = station::feet(world) {
         things.push((house, Thing::StationHouse));
@@ -262,6 +273,8 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::StationCar => station::draw_car(world, d),
             Thing::MillSign => crate::mill::draw_sign(world, d),
             Thing::Mill => crate::mill::draw_house(world, d),
+            Thing::Cabin => crate::cabin::draw_house(world, d),
+            Thing::CabinPile => crate::cabin::draw_pile(world, d),
             Thing::Decor(index) => decor::draw(world, index, d),
             Thing::Player if decor::seated(world) => {
                 if let Some((feet, _)) = decor::sitting(world) {

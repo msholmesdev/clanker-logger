@@ -164,3 +164,18 @@ fn the_open_menu_names_what_a_does_on_the_row_picked() {
     common::press(&mut world, common::B);
     assert_eq!(bar(&world), "Z warehouse");
 }
+
+#[test]
+fn a_line_too_long_closes_its_gaps_and_then_drops_the_menu_s_arrows() {
+    // At the wheel in town, the truck's Drive tab would say "Z drive there  ^v
+    // pick  <> tab  X get out", past the screen's edge: its gaps close to a
+    // space, and every hint stays.
+    let world = World::new(1, common::priced("town_truck"));
+    assert_eq!(bar(&world), "Z drive there ^v pick <> tab X get out");
+    assert!(bar(&world).len() < COLUMNS);
+    // Longer still, `<> tab` goes first and then `^v pick`; the way out stays.
+    let mut long = hints(&world);
+    long[0].text = "drive there and back".to_string();
+    let fitted = logger::hud::fit(long);
+    assert_eq!(line(&fitted), "Z drive there and back  X get out");
+}

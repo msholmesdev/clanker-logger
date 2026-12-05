@@ -11,9 +11,21 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The mill's sign now stands in the open at the end of the hill road, where you can see it.
+- Once the mill is built, logs can also go in from a loading zone on the river's south bank, straight across from the mill.
+- A ruined cabin stands at the end of the road on the far bank. Bring it logs of the lengths it asks for, by hand, on the sled, the truck, the trailer or in the grapple, and it is fixed up on the spot.
+- Once fixed, the cabin is a second bed: press Z at its door from dusk to dawn to sleep there, and the next launch wakes you at the cabin.
+
 ## Interface
 
+- The map screen marks the mill.
+- Menus wrap round: up on the top row jumps to the bottom, and down on the bottom row jumps to the top.
+- The map screen lists the asks you have taken under the town: who asked, what they want and how much you have handed over.
+
 ## Fixes
+
+- The truck's list of stops in town no longer spills out of the bottom of its menu, and the hint bar no longer runs off the screen when it has a lot to say.
+- The key under the map screen no longer runs off the right edge once the cow, the truck and the tractor are all owned.
 
 # v0.10 · 2026-12-04
 

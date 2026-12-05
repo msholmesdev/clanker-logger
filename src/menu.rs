@@ -74,7 +74,7 @@ pub const ROW_H: f32 = 10.0;
 /// when there are more above and a `v` at the end of its last when there are
 /// more below.
 pub const ROWS_SHOWN: usize = 6;
-pub const ROWS_SHOWN_BARE: usize = 10;
+pub const ROWS_SHOWN_BARE: usize = 9;
 
 /// The rule over the item's description at the panel's foot, the top of its
 /// first line, and the most lines it takes.
@@ -396,13 +396,16 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         menu.tab = menu.tab.turned(&tabs, turn);
         menu.row = 0;
     }
-    if pressed.up {
-        menu.row = menu.row.saturating_sub(1);
+    // Up from the top row goes to the bottom, and down from the bottom to the
+    // top.
+    let count = row_count(world, menu.tab);
+    if pressed.up && count > 0 {
+        menu.row = if menu.row == 0 { count - 1 } else { menu.row - 1 };
     }
-    if pressed.down {
-        menu.row += 1;
+    if pressed.down && count > 0 {
+        menu.row = if menu.row + 1 >= count { 0 } else { menu.row + 1 };
     }
-    menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
+    menu.row = menu.row.min(count.saturating_sub(1));
     if (menu.tab, menu.row) != (tab, row) {
         menu.work = 0;
     }
@@ -435,6 +438,8 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
             Tab::Sleep => {
                 // Asleep, the menu is shut.
                 if clock::sleep(world, events) {
+                    // Home is the bed again (D79).
+                    world.cabin.bed = crate::cabin::Bed::Home;
                     return;
                 }
             }

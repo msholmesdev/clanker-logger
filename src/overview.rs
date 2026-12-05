@@ -5,8 +5,8 @@
 //! repaired bridge shows, with the town as a box off the west edge at the far
 //! end of its road. On it: the logger, blinking, in town too; the warehouse;
 //! the places of the wider map (the fork, the landings, the ford, the bridge,
-//! the station's and the cabin's sites); and the cow, the truck and the tractor
-//! once bought.
+//! the station's and the cabin's sites); the cow, the truck and the tractor
+//! once bought; and under the town's box, the asks taken.
 //!
 //! It is opened only on foot or at the wheel, with no menu open, and not while
 //! asleep or on the trip to town. A screen to read, it makes no sound.
@@ -57,6 +57,8 @@ pub enum Mark {
     Truck = 10,
     /// The tractor (D56).
     Tractor = 11,
+    /// The mill (D77): its sign till it is bought, then the mill (D78).
+    Mill = 12,
 }
 
 /// The tractor's mark: its paint, the dark yellow (D56).
@@ -217,6 +219,16 @@ const PLACES: [(&str, Mark, Option<&str>); 7] = [
     ("warehouse", Mark::Home, Some("Home")),
 ];
 
+/// Where the mill's mark goes, in the world: its sign till it is bought, then
+/// the middle of the mill; none on a map without its site.
+pub fn mill_at(world: &World) -> Option<Vec2> {
+    if crate::mill::owned(world) {
+        crate::mill::site(&world.map).map(|_| crate::mill::rect(&world.map, crate::mill::HOUSE).center())
+    } else {
+        crate::mill::sign(&world.map)
+    }
+}
+
 /// The side of its mark a label goes on.
 #[derive(Clone, Copy)]
 enum Side {
@@ -229,7 +241,7 @@ enum Side {
 /// The side each place's label is drawn on, so that none covers another.
 fn side(mark: Mark) -> Side {
     match mark {
-        Mark::Home | Mark::Bridge | Mark::Station => Side::Below,
+        Mark::Home | Mark::Bridge | Mark::Station | Mark::Mill => Side::Below,
         Mark::Cabin => Side::Right,
         Mark::Town => Side::Above,
         Mark::Fork => Side::Above,
@@ -324,6 +336,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
 
+    // The mill, at its sign till it is bought and then at the mill (D78).
+    if let Some(at) = mill_at(world) {
+        let at = place(map, MAP_AT, at);
+        dot(d, at, 2.0, PLACE_COLOR, Mark::Mill);
+        label(d, at, "Mill", side(Mark::Mill), TEXT_COLOR);
+    }
+
     // The cow and the truck, then the logger over them, blinking.
     if let Some(cow) = &world.cow {
         let (x, y) = cow.at();
@@ -344,30 +363,97 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let color = if lit { KEY_COLOR } else { TEXT_COLOR };
     dot(d, you(world), 3.0, color, Mark::You);
 
-    // A key to the marks, under the map.
-    let mut x = 12.0;
-    let y = 150.0;
-    let mut key = |d: &mut DrawList, color: Color, text: &str| {
+    // The asks taken, under the town's box.
+    let mut y = town_box.bottom() + ASKS_GAP;
+    for (index, (text, color)) in asks(world).into_iter().enumerate() {
+        d.text(vec2(ASKS_LEFT, y), &text, color).tag(HUD_TAG, ASKS_ID);
+        y += if index == 0 { ASKS_HEAD } else { ASKS_ROW };
+    }
+
+    // A key to the marks, under the map, in as many rows as it takes.
+    for (x, y, color, text) in key_at(world) {
         d.rect(Rect::new(x, y + 1.0, 5.0, 5.0), BAND_COLOR).tag(HUD_TAG, OVERVIEW_ID);
         d.rect(Rect::new(x + 1.0, y + 2.0, 3.0, 3.0), color).tag(HUD_TAG, OVERVIEW_ID);
         d.text(vec2(x + 8.0, y), text, DIM_COLOR).tag(HUD_TAG, OVERVIEW_ID);
-        x += 8.0 + 8.0 * text.len() as f32 + 8.0;
-    };
-    key(d, KEY_COLOR, "You");
-    if world.cow.is_some() {
-        key(d, TEXT_COLOR, "Cow");
-    }
-    if world.truck.is_some() {
-        key(d, Color::hex(0x5f82bd), "Truck");
-    }
-    if world.tractor.is_some() {
-        key(d, TRACTOR_COLOR, "Tractor");
-    }
-    key(d, PLACE_COLOR, "Landing");
-    if !river::repaired(world) {
-        key(d, Color::hex(0xd4594a), "Bridge out");
     }
 }
+
+/// The id the asks under the town's box are tagged with, under the HUD's tag.
+pub const ASKS_ID: u32 = 3;
+/// The left of the asks' text, the gap over them under the town's box, and
+/// the steps down from the heading and from each line after it.
+const ASKS_LEFT: f32 = 12.0;
+const ASKS_GAP: f32 = 8.0;
+const ASKS_HEAD: f32 = 11.0;
+const ASKS_ROW: f32 = 9.0;
+/// The glyphs across the room west of the map that the asks have.
+pub const ASKS_COLUMNS: usize = 16;
+
+/// The asks taken, as the map lists them under the town's box: "Asks", then
+/// for each who asked, with how much is handed over or "ready" in the arms,
+/// and under it, a glyph in, what they want. Empty with none taken.
+pub fn asks(world: &World) -> Vec<(String, Color)> {
+    let taken = &world.quests.taken;
+    if taken.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![("Asks".to_string(), TEXT_COLOR)];
+    for &quest in taken {
+        let who = quest.giver().name();
+        let (status, color) = if crate::quests::ready(world, quest) {
+            ("ready".to_string(), KEY_COLOR)
+        } else {
+            (format!("{}/{}", crate::quests::given(world, quest), quest.wants().1), DIM_COLOR)
+        };
+        let pad = ASKS_COLUMNS.saturating_sub(who.len() + status.len()).max(1);
+        lines.push((format!("{who}{}{status}", " ".repeat(pad)), color));
+        lines.push((format!(" {}", crate::quests::wanted(quest)), TEXT_COLOR));
+    }
+    lines
+}
+
+/// The key's entries, each at its place on the screen: (x, y, color, words),
+/// in rows from left to right that end at the panel's right edge, the last row
+/// along the panel's foot.
+pub fn key_at(world: &World) -> Vec<(f32, f32, Color, &'static str)> {
+    let mut entries: Vec<(Color, &'static str)> = vec![(KEY_COLOR, "You")];
+    if world.cow.is_some() {
+        entries.push((TEXT_COLOR, "Cow"));
+    }
+    if world.truck.is_some() {
+        entries.push((Color::hex(0x5f82bd), "Truck"));
+    }
+    if world.tractor.is_some() {
+        entries.push((TRACTOR_COLOR, "Tractor"));
+    }
+    entries.push((PLACE_COLOR, "Landing"));
+    if !river::repaired(world) {
+        entries.push((Color::hex(0xd4594a), "Bridge out"));
+    }
+    let (left, right) = (12.0, PANEL.right() - 4.0);
+    let mut rows: Vec<Vec<(f32, Color, &'static str)>> = vec![Vec::new()];
+    let mut x = left;
+    for (color, text) in entries {
+        let w = 8.0 + 8.0 * text.len() as f32;
+        if x + w > right && x > left {
+            rows.push(Vec::new());
+            x = left;
+        }
+        rows.last_mut().expect("a row").push((x, color, text));
+        x += w + 8.0;
+    }
+    let first = KEY_Y - KEY_ROW * (rows.len() - 1) as f32;
+    (rows.into_iter().enumerate())
+        .flat_map(|(row, entries)| {
+            let y = first + KEY_ROW * row as f32;
+            entries.into_iter().map(move |(x, color, text)| (x, y, color, text))
+        })
+        .collect()
+}
+
+/// The top of the key's last row, and the step between its rows.
+const KEY_Y: f32 = 150.0;
+const KEY_ROW: f32 = 11.0;
 
 /// The screen is open only with no menu and no trip under way.
 pub fn check(world: &World) -> Result<(), String> {

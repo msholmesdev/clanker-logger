@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 73] = [
+pub const STARTS: [&str; 75] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -61,6 +61,8 @@ pub const STARTS: [&str; 73] = [
     "mill",
     "mill_built",
     "afloat",
+    "cabin",
+    "cabin_whole",
     "workshop",
     "decorating",
     "yard",
@@ -896,6 +898,19 @@ pub fn build(world: &mut World, name: &str) {
             let landing = crate::boom::rect(world);
             world.player = Player::standing_at((landing.center().x as i32, landing.bottom() as i32 - 28));
             world.player.facing = Facing::Down;
+        }
+        // Before the cabin on the far bank, a ruin, in its zone with empty
+        // hands, facing it (D79).
+        "cabin" => {
+            let site = crate::cabin::site(&world.map).expect("the map has the cabin's site");
+            world.player = Player::on_cell(&world.map, site);
+            world.player.facing = Facing::Up;
+        }
+        // The cabin whole, at its door as dusk begins.
+        "cabin_whole" => {
+            build(world, "cabin");
+            world.cabin.whole = true;
+            world.clock.tick = world.tuning.clock.bounds()[0];
         }
         other => panic!(
             "no start `{other}`; the starts are {}",

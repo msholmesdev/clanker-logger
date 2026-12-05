@@ -107,6 +107,9 @@ pub struct Kept {
     pub mill: Vec<Piece>,
     /// The goods set down on the homestead (D70).
     pub decor: Vec<crate::decor::Decor>,
+    /// The cabin on the far bank: the logs brought, whether it is whole, and
+    /// the bed last slept in, where a load wakes the logger (D79).
+    pub cabin: crate::Cabin,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -142,6 +145,7 @@ impl Default for Kept {
             station: Vec::new(),
             mill: Vec::new(),
             decor: Vec::new(),
+            cabin: crate::Cabin::default(),
             next_id: 0,
         }
     }
@@ -220,6 +224,7 @@ pub fn kept(world: &World) -> Kept {
         station: world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default(),
         mill: crate::mill::all(world),
         decor: world.yard.placed.clone(),
+        cabin: world.cabin.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -359,6 +364,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     while world.ids.count() < kept.next_id {
         world.ids.next_id();
     }
+    // The cabin as it was left, and the logger at its door if they slept
+    // there (D79).
+    world.cabin = kept.cabin;
+    crate::cabin::wake(&mut world);
+    world.camera = crate::camera::follow(world.player.feet(), &world.map);
     Ok(world)
 }
 
@@ -388,6 +398,7 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     kept.jaws.iter_mut().for_each(piece);
     kept.station.iter_mut().for_each(piece);
     kept.mill.iter_mut().for_each(piece);
+    kept.cabin.logs.iter_mut().for_each(piece);
     for order in &mut kept.orders {
         order.id = id(order.id);
     }

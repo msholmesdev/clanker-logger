@@ -2257,3 +2257,98 @@ hjiiihjiiihjiikhknmnmmnnkkkiiihjiiihjiii
 hjiiihjiiihjiikhknnnnnnnkkkiiihjiiihjiii
 hjiiihjiiihjiikhkkkhkkkhkkkiiihjiiihjiii
 hjiiihjiiihjiikhkkkhkkkhkkkiiihjiiihjiii
+
+# The cabin on the far bank (D79), 40 by 40, on its footprint of 5 by 4
+# cells: a log cabin whole, a shake roof and a stone chimney, two windows
+# and a door. Its origin is its bottom-left corner.
+sprite cabin
+origin 0 40
+shade topleft
+outline ramp k
+.jjjjjhjjjjjhjjjjjhjjjjjhjjjjqqqqqjjhjj.
+hiiiiihiiiiihiiiiihiiiiihiiiiqppppiihiii
+hiiiiihiiiiihiiiiihiiiiihiiiiqppppiihiii
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhqpppphhhhhh
+jjjhjjjjjhjjjjjhjjjjjhjjjjjhjqppppjjjjjh
+iiihiiiiihiiiiihiiiiihiiiiihiqppppiiiiih
+iiihiiiiihiiiiihiiiiihiiiiihiqppppiiiiih
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hjjjjjhjjjjjhjjjjjhjjjjjhjjjjjhjjjjjhjjj
+hiiiiihiiiiihiiiiihiiiiihiiiiihiiiiihiii
+hiiiiihiiiiihiiiiihiiiiihiiiiihiiiiihiii
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+jjjhjjjjjhjjjjjhjjjjjhjjjjjhjjjjjhjjjjjh
+iiihiiiiihiiiiihiiiiihiiiiihiiiiihiiiiih
+iiihiiiiihiiiiihiiiiihiiiiihiiiiihiiiiih
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+jjnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnjj
+iimmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmii
+hhllllllllllllllllllllllllllllllllllllhh
+jjnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnjj
+iimmmhhhhhhhhhmmmmmmmmmmmmhhhhhhhhhmmmii
+iimmmhssthssshmmhhhhhhhhmmhstshssthmmmii
+hhlllhstshssthllhiihiihhllhtsshstshlllhh
+jjnnnhtsshstshnnhiihiihhnnhssshtsshnnnjj
+iimmmhssshtsshmmhiihiihhmmhssshssshmmmii
+iimmmhssshssshmmhiihiihhmmhssthssshmmmii
+hhlllhssthssshllhiihiihhllhstshssthlllhh
+jjnnnhhhhhhhhhnnhiihiihhnnhhhhhhhhhnnnjj
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+hhllllllllllllllhiihiwhhllllllllllllllhh
+jjnnnnnnnnnnnnnnhiihiihhnnnnnnnnnnnnnnjj
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+hhllllllllllllllhiihiihhllllllllllllllhh
+jjnnnnnnnnnnnnnnhiihiihhnnnnnnnnnnnnnnjj
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmhiihiihhmmmmmmmmmmmmmmii
+hhllllllllllllllhiihiihhllllllllllllllhh
+
+# The cabin as a ruin, before the logs it needs are brought: its walls half
+# down to a ragged top, no roof, its window and door dark holes.
+sprite cabin_ruin
+origin 0 40
+shade topleft
+outline ramp k
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+........................................
+...nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...
+...mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm...
+...mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm...
+...llllllllllllllllllllllllllllllllll...
+..llllllmllllllllllmllllllllllmlllllll..
+..llllmllllllllllmllllllllllmlllllllll..
+..llmlllnnnnlllmllllllllllmllllllllllm..
+..mlllllmmmmlmllllllllllmllllllllllmll..
+..mmmlllmmmmllllllllllmlmmmmmllllmllllii
+..llllllllllllllllllmllllllllllmllllllhh
+jjnnnllmnnnnnnnlllmlllllnnnnnmlllllnnnjj
+iimmmmllmmmmmmmlmlllllllmmmmmllllllmmmii
+iimmmmmmmmmmmmmlllllllllmmmmmmmmlllmmmii
+hhlllllllllllllllllllllmllllllllllmlllhh
+jjnnnhhhhhhhhhnnnnnnnnnnnnnnnnnnmllnnnjj
+iimmmhkkkkkkkhmmmmmmmmmmmmmmmmmmlllmmmii
+iimmmhkkkkkkkhmmhhhhhhhhmmmmmmmmmmmmmmii
+hhlllhkkkkkkkhllhkkkkkkhllllllllllllllhh
+jjnnnhkkkkkkkhnnhkkkkkkhnnnnnnnnnnnnnnjj
+iimmmhhhhhhhhhmmhkkkkkkhmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmhkkkkkkhmmmmmmmmmmmmmmii
+hhllllllllllllllhkkkkkkhllllllllllllllhh
+jjnnnnnnnnnnnnnnhkkkkkkhnnnnnnnnnnnnnnjj
+iimmmmmmmmmmmmmmhkkkkkkhmmmmmmmmmmmmmmii
+iimmmmmmmmmmmmmmhkkkkkkhmmmmmmmmmmmmmmii
+hhllllllllllllllhkkkkkkhllllllllllllllhh

@@ -41,6 +41,7 @@ pub mod animals;
 pub mod barn;
 pub mod boom;
 pub mod bucking;
+pub mod cabin;
 pub mod camera;
 pub mod clock;
 pub mod cow;
@@ -90,6 +91,7 @@ use serde::{Deserialize, Serialize};
 
 pub use animals::{Animal, AnimalsTuning, Wildlife};
 pub use bucking::{BuckingTuning, Cut};
+pub use cabin::{Cabin, CabinTuning};
 pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
 pub use event::Event;
@@ -153,6 +155,7 @@ pub struct Tuning {
     pub workshop: WorkshopTuning,
     pub station: StationTuning,
     pub mill: MillTuning,
+    pub cabin: CabinTuning,
     pub wind: wind::WindTuning,
 }
 
@@ -254,6 +257,10 @@ pub struct World {
     /// The mill, once bought, and the logs it sends down the river (D77).
     #[serde(default)]
     pub mill: Option<Mill>,
+    /// The cabin on the far bank: the logs brought, whether it is whole, and
+    /// the bed last slept in (D79).
+    #[serde(default)]
+    pub cabin: Cabin,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -468,6 +475,7 @@ impl Game for World {
             trailer: None,
             station: None,
             mill: None,
+            cabin: Cabin::default(),
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -476,6 +484,7 @@ impl Game for World {
             ford,
             prev_input: Input::NONE,
         };
+        cabin::stand(&mut world);
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
         workshop::raise(&mut world);
@@ -544,6 +553,7 @@ impl Game for World {
                 || river::press(self, input, events)
                 || station::press(self, input, events)
                 || mill::press(self, input, events)
+                || cabin::press(self, input, events)
                 || menu::open(self, input)
                 || planting::press(self, input, events)
         };
@@ -619,6 +629,7 @@ impl Game for World {
         station::check(self)?;
         log_deck::check(self)?;
         mill::check(self)?;
+        cabin::check(self)?;
         boom::check(self)?;
         clock::check(self)?;
         animals::check(self)?;

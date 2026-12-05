@@ -364,15 +364,27 @@ pub fn at_car(world: &World) -> bool {
     crate::station::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
-/// Whether a part of the trailer, or the tractor's middle, is in the mill's
-/// loading zone (D77).
+/// Whether a part of the trailer, or the tractor's middle, is in either of the
+/// mill's loading zones (D77, D78).
 pub fn at_mill(world: &World) -> bool {
     let Some(trailer) = &world.trailer else { return false };
     if world.mill.is_none() {
         return false;
     }
-    let zone = crate::mill::zone(&world.map);
-    crate::mill::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
+    let zones = crate::mill::zones(&world.map);
+    crate::mill::in_zone(world)
+        || (trailer.parts(world.tuning.trailer.span).iter()).any(|part| zones.iter().any(|zone| part.overlaps(*zone)))
+}
+
+/// Whether a part of the trailer, or the tractor's middle, is in the zone of
+/// the cabin not yet whole (D79).
+pub fn at_cabin(world: &World) -> bool {
+    let Some(trailer) = &world.trailer else { return false };
+    if world.cabin.whole || crate::cabin::site(&world.map).is_none() {
+        return false;
+    }
+    let zone = crate::cabin::zone(&world.map);
+    crate::cabin::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
 /// The trailer's part of a step in the tractor, after `b` and the barn's
@@ -395,6 +407,14 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     if key.fresh && loaded && at_mill(world) {
         let mut load = world.trailer.as_mut().map(|trailer| std::mem::take(&mut trailer.load)).unwrap_or_default();
         crate::mill::take(world, &mut load, events);
+        if let Some(trailer) = world.trailer.as_mut() {
+            trailer.load = load;
+        }
+        return true;
+    }
+    if key.fresh && loaded && at_cabin(world) {
+        let mut load = world.trailer.as_mut().map(|trailer| std::mem::take(&mut trailer.load)).unwrap_or_default();
+        crate::cabin::take(world, &mut load, events);
         if let Some(trailer) = world.trailer.as_mut() {
             trailer.load = load;
         }

@@ -110,6 +110,10 @@ fn every_event() -> Vec<Event> {
         Event::BarnBuilt,
         Event::MillLoaded { piece: 4, river: 1 },
         Event::MillFull { piece: 4 },
+        Event::CabinLog { piece: 4, left: 7 },
+        Event::CabinRefused { piece: 4, half_meters: 6 },
+        Event::CabinRepaired,
+        Event::SleepRefused,
         Event::Launched { piece: 4 },
         Event::Landed { pieces: 1, landing: 1 },
         Event::TimberShort { item: Item::Barn, have: 2, need: 8 },
@@ -174,6 +178,8 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "set_down_refused",
         "place_refused",
         "mill_full",
+        "cabin_refused",
+        "sleep_refused",
     ];
     let events = every_event();
     for event in &events {

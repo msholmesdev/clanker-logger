@@ -203,6 +203,8 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
         crate::station::load_piece(world, events);
     } else if pressed.a && crate::mill::in_zone(world) && world.carry.is_some() {
         crate::mill::load_piece(world, events);
+    } else if pressed.a && crate::cabin::in_zone(world) && world.carry.is_some() {
+        crate::cabin::load_piece(world, events);
     } else if pressed.a && truck::can_load(world) {
         truck::load(world, events);
     } else if pressed.a && crate::decor::can_add(world) {

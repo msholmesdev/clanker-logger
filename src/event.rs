@@ -178,6 +178,16 @@ pub enum Event {
     /// The river and the boom's landing have no room, and log `piece` stays
     /// where it was.
     MillFull { piece: u32 },
+    /// Log `piece` went onto the cabin's pile, which needs `left` more to be
+    /// whole (D79).
+    CabinLog { piece: u32, left: u32 },
+    /// The cabin needs no log of `half_meters`, and log `piece` stays where
+    /// it was.
+    CabinRefused { piece: u32, half_meters: u32 },
+    /// The last log it needed made the cabin whole.
+    CabinRepaired,
+    /// `a` at the cabin's door by day: sleep comes only from dusk to dawn.
+    SleepRefused,
     /// Log `piece` slid down the mill's chute into the river.
     Launched { piece: u32 },
     /// `pieces` logs were hauled out at the boom onto its landing, which holds

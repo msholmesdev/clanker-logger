@@ -96,12 +96,13 @@ fn a_piece_at_hand_in_the_zone_keeps_a_for_cutting_and_lifting() {
 fn left_and_right_turn_the_tabs_and_up_and_down_pick_rows() {
     let mut world = open();
     assert_eq!(menu(&world), (Tab::Orders, 0));
-    // Three orders: down stops at the last, up at the first.
-    for row in [1, 2, 2] {
+    // Three orders: down from the last goes round to the first, and up from
+    // the first round to the last.
+    for row in [1, 2, 0, 1] {
         press(&mut world, DOWN);
         assert_eq!(menu(&world), (Tab::Orders, row));
     }
-    for row in [1, 0, 0] {
+    for row in [0, 2, 1, 0, 2] {
         press(&mut world, UP);
         assert_eq!(menu(&world), (Tab::Orders, row));
     }
@@ -320,8 +321,35 @@ fn every_row_fits_the_panel_over_mashed_runs() {
             for line in lines(&world) {
                 assert!(line.len() <= COLUMNS, "{start}: `{line}` is {} glyphs", line.len());
             }
+            for (pos, text) in drawn(&world) {
+                let glyphs = Rect::new(pos.x, pos.y, 8.0 * text.len() as f32, 8.0);
+                assert!(PANEL.contains_rect(glyphs), "{start}: `{text}` at {pos:?} leaves the panel");
+            }
         }
     }
+}
+
+#[test]
+fn the_truck_s_ten_stops_scroll_inside_the_panel() {
+    // In town at the wheel (D59), the Drive tab has the nine stops and Home:
+    // more than the panel shows, so it scrolls, every row inside it.
+    let mut world = World::new(1, priced("town_truck"));
+    assert_eq!(menu(&world), (Tab::Drive, 0));
+    let rows = row_count(&world, Tab::Drive);
+    assert_eq!(rows, 10);
+    for row in 0..rows {
+        for (pos, text) in drawn(&world) {
+            let glyphs = Rect::new(pos.x, pos.y, 8.0 * text.len() as f32, 8.0);
+            assert!(PANEL.contains_rect(glyphs), "row {row}: `{text}` at {pos:?} leaves the panel");
+        }
+        press(&mut world, DOWN);
+    }
+    // Down from Home, the last, went round to the first; up from it, Home is
+    // picked and shown again.
+    assert_eq!(menu(&world), (Tab::Drive, 0));
+    press(&mut world, UP);
+    assert_eq!(menu(&world), (Tab::Drive, rows - 1));
+    assert!(lines(&world).iter().any(|line| line.starts_with('>') && line.contains("Home")), "{:?}", lines(&world));
 }
 
 #[test]

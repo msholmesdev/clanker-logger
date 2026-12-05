@@ -77,6 +77,8 @@ Turned down: needing to sleep, or a stamina bar. It is a timer that punishes you
 
 **Proposed.** A cabin by far timber is a place to sleep and save, and a small store for logs not yet hauled, so a long trip need not end with a full drive home. Choosing its site, by the good wood or by the rail line, is a real decision.
 
+**Settled** (2026-12-04) by D79: one cabin on the map's site, fixed up with logs, a bed and no store; the headlights by D80.
+
 ## D12. The cow's cost is where it can go, not upkeep
 
 **Proposed.** The cow is slow, but it goes where vehicles cannot: the dense woods and the ford.
@@ -934,3 +936,39 @@ Turned down: rolling them end to end along the trailer's way, which would need a
 - **32, and waiting rather than scrap.** The landing holds `landing` (32) logs, every log on it counted, and the mill takes no more than the river and the landing have room for. Unlike the train's deck, a log with no room is never sold: it waits at the boom, the rest queued behind it, and lands as soon as there is room. Sleep lands them all that fit; a save keeps the rest waiting at the boom.
 
 Turned down: an edit to the map for the mill's site and the landing, which would renumber the trees and need a new save version; a landing on the ballast by the trestle, which only the walk along the track reaches; selling a log with no room as scrap, which the slow river makes needless.
+
+## D78. The mill's sign in the open, its mark on the map, and a south bank zone
+
+**Decided** (2026-12-04) by the designer, at "yes add teh label. also, if you cant already, make sure you can add logs from north and south bank once it is built. i am here and still cant find it", after they could not find the sign. The agent chose where.
+
+- **The sign in the open.** It stood 13 cells east and 12 south of the southern landing, deep in pines whose crowns covered it and the logger reading it. It now stands 3 cells east and 3 south of the landing, on its dirt at the head of the yard where the hill road ends, and a test checks no crown hides it or the logger at it.
+- **Marked on the map.** The map screen marks the mill with "Mill" below it, at the sign until it is bought and at the mill after.
+- **A zone on each bank.** Buying the mill also clears a clearing on the south bank (16 by 8 cells, its trees taken out with their ids kept, as the yard's are) with a loading zone of 5 by 5 and a chute up from its head into the water, in the north chute's columns, so both share one mouth and the float's order is unchanged. Either zone takes logs every way the north one does. Nothing is kept for it, so saves are untouched.
+
+Turned down: a second mouth east or west of the first, which would launch logs into the line afloat; moving trees on the map, which renumbers them.
+
+## D79. The cabin: a ruin on the far bank, fixed up with logs, a place to sleep
+
+**Decided** (2026-12-04) by the designer, at "lets make it a fixed location. its not something you buy. just maybe bring some different sizes logs or something to fix it up. it is just a save location for now. we have added train and river to move logs closer to home so no need for that there now." This settles D11's cabin; its headlights are D80's. The agent chose the rest, for the designer to judge in play.
+
+- **One cabin, where the map put it.** It stands on `cabin_site` on the far bank, at the end of the logging road's spur, from the start: a ruin, its walls half down and no roof. No sign, no price, no other site: the player does not choose where.
+- **Fixed up with logs of three lengths.** Outlined in front of it, a zone takes logs as the station's does, by every way in (carried, the sled's, the truck's bed, the trailer's and the grapple's), but only those it still needs: by default 2 of 4 m, 3 of 2.5 m and 3 of 1.5 m, of any wood (`[cabin] needs`). A log of another length, or one more than it needs, is refused and stays where it was. Any wood, since the maple round it is too heavy to carry past 2.5 m and the pine is across the river: the 4 m logs want the cow, the truck or the tractor, the shorter ones a walk. The logs brought lie in a pile beside it.
+- **Whole at once.** The last log it needs makes it whole there and then, the pile used up, with no wait for morning: the walk out there is the wait.
+- **Just a bed.** Whole, a fresh `a` at its door from dusk to dawn sleeps, as the warehouse's Sleep row does, with the same morning and its save; by day it is refused. A save remembers which bed was slept in, and a launch wakes the logger at the cabin's door or at home. Sleeping at the warehouse again makes home the bed.
+- **No stash.** D11's store for logs not yet hauled is dropped: the station's train (D66, D74) and the mill's river (D77) bring far logs home.
+- **Kept.** The logs brought so far, whether it is whole and the bed, in a save; a save without them is a ruin and a home bed, so older saves load.
+
+Turned down: buying the cabin, which the designer turned down; logs of one species, which would make a 4 m maple log the only way, by sled; a menu of what it needs, when the hint bar at the zone says it.
+
+## D81. Menus wrap round and keep inside their panels; the map lists the asks taken
+
+**Decided** (2026-12-04) by the designer, at "can we fix the menus where the words go outside the UI? also, if you accept a quest, can it go below the town on the map?" and "can you make it "loop"? so if i am at the top and click w, it insta puts me at the bottom of the menu and if click s it puts me at the top." The agent chose the rest, for the designer to judge in play.
+
+- **Rows wrap.** In every menu (the warehouse's, the workshop's, a shopfront's, the notice board's, the truck's), up on the first row picks the last, and down on the last picks the first; the window of rows shown scrolls to it.
+- **Nine rows with no description.** A tab with no description at its foot shows 9 rows, not 10: the tenth ran past the panel's foot (the truck's Drive tab, nine stops and Home). The tenth scrolls into view as the others do (D70).
+- **The hint bar fits.** A line longer than the screen closes its gaps to a single space, which keeps every hint for the truck's Drive tab and the tractor with the trailer on; if it is still too long, it drops the menu's `<> tab` first, then its `^v pick`, which the menu shows of itself, and only then the hints before the last; the way out (`X close`, `X get out`) stays.
+- **The map's key in rows.** With the cow, the truck and the tractor owned and the bridge out, the key under the map ran off the screen's right edge; it now takes a second row above the first when it needs one.
+- **The asks under the town.** Under the town's box on the map screen, in the room west of the map: "Asks", then each ask taken, who asked with how much is handed over ("1/3") or "ready" in yellow when what they want is in the arms, and under it what they want, as the board says it ("3 Fence posts"). Nothing with none taken.
+
+Turned down: shortening the menus' words, which the other tabs need; a wider panel, which the canvas has no room for; marking the askers' homes in the town's box, too small at two cells a pixel to tell one home from the next.
+

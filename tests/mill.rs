@@ -92,6 +92,7 @@ fn the_mill_is_bought_at_its_sign_and_stands_at_once() {
 fn buying_the_mill_clears_its_yard_and_the_boom_s_landing_and_road() {
     let world = world_at("mill");
     let mut cleared = mill::cells(&world.map, mill::YARD);
+    cleared.extend(mill::cells(&world.map, mill::SOUTH_YARD));
     cleared.extend(boom::part(&world, boom::ROAD));
     cleared.extend(boom::cells(&world));
     let trees = world.trees.iter().filter(|tree| cleared.contains(&tree.trunk)).count();
@@ -129,6 +130,82 @@ fn buying_the_mill_clears_its_yard_and_the_boom_s_landing_and_road() {
     loaded.check_invariants().unwrap();
     assert!(loaded.trees.iter().all(|tree| !cleared.contains(&tree.trunk)));
     assert_eq!(loaded.map.kind(road[0]), Some("dirt"));
+}
+
+#[test]
+fn the_sign_stands_in_the_open_at_the_landing_and_the_map_marks_the_mill() {
+    let mut world = world_at("mill");
+    let foot = mill::sign(&world.map).unwrap();
+    // On the landing's dirt, where the hill road ends, with no crown over it
+    // nor over the logger reading it (D78).
+    let cell = world.map.cell_at(foot - vec2(0.0, 1.0)).unwrap();
+    assert_eq!(world.map.kind(cell), Some("dirt"), "{cell:?}");
+    let landing = mill::site(&world.map).unwrap();
+    assert!(cell.col.abs_diff(landing.col) <= 4 && cell.row.abs_diff(landing.row) <= 4, "{cell:?} by {landing:?}");
+    let head = world.player.feet() - vec2(0.0, 12.0);
+    for tree in &world.trees {
+        for dx in -6..=6 {
+            for dy in 1..=10 {
+                let point = foot + vec2(dx as f32, -dy as f32);
+                assert!(!logger::trees::hides(&world.map, tree, point), "tree {} hides the sign at {point:?}", tree.id);
+            }
+        }
+        assert!(!logger::trees::hides(&world.map, tree, head), "tree {} hides the logger", tree.id);
+    }
+    // The map screen marks it, labeled, at the sign and then at the mill.
+    use logger::overview::{self, Mark};
+    assert_eq!(overview::mill_at(&world), Some(foot));
+    press(&mut world, A);
+    assert!(mill::owned(&world));
+    assert_eq!(overview::mill_at(&world), Some(mill::rect(&world.map, mill::HOUSE).center()));
+    press(&mut world, Input { start: true, ..Input::NONE });
+    let list = common::draw_list(&world);
+    assert!(list.tagged(logger::hud::HUD_TAG).any(|c| c.tag.is_some_and(|tag| tag.id == Mark::Mill.id())));
+    assert!(list.commands().iter().any(|c| format!("{c:?}").contains("\"Mill\"")), "labeled");
+}
+
+#[test]
+fn logs_go_in_from_the_south_bank_too() {
+    let mut world = with_mill("carrying");
+    world.tuning.mill.drift = 120.0;
+    world.check_invariants().unwrap();
+    // The south bank's zone, cleared and open, its chute running up from the
+    // zone's head into the water, its mouth the north chute's (D78).
+    let [north, south] = mill::zones(&world.map);
+    let [north_chute, south_chute] = mill::chutes(&world.map);
+    assert!(south.y > north.bottom() + 40.0, "across the river");
+    assert_eq!(south_chute.bottom(), south.y);
+    assert_eq!(south_chute.center().x, north_chute.center().x, "one mouth");
+    let above = world.map.cell_at(vec2(south_chute.center().x, south_chute.y - 4.0)).unwrap();
+    assert_eq!(world.map.kind(above), Some("water"));
+    for cell in mill::cells(&world.map, mill::SOUTH_ZONE) {
+        assert!(!world.map.is_solid(cell), "{cell:?}");
+    }
+    assert!(world.trees.iter().all(|tree| !mill::cells(&world.map, mill::SOUTH_YARD).contains(&tree.trunk)));
+    assert!(drawn(&world, mill::CHUTE_TAG) && drawn(&world, mill::ZONE_TAG));
+    // Walked into from the maple woods south of it.
+    let mut walker = world.clone();
+    let below = world.map.cell_at(vec2(south.center().x, south.bottom() + 48.0)).unwrap();
+    let open = |cell: Cell| {
+        (0..3).all(|dr| (0..3).all(|dc| !world.map.is_solid(Cell::new(cell.col + dc - 1, cell.row + dr - 1))))
+    };
+    let from = (0..8).map(|dc| Cell::new(below.col + dc, below.row)).find(|&cell| open(cell)).expect("open ground");
+    walker.player = logger::Player::standing_at((from.col as i32 * 8 + 4, from.row as i32 * 8 + 6));
+    walker.carry = None;
+    common::walk_to(&mut walker, world.map.cell_at(south.center()).unwrap(), &mut |_| {});
+    assert!(mill::in_zone(&walker));
+    // A piece carried in goes into the river and floats west from the mouth.
+    world.player = logger::Player::standing_at((south.center().x as i32, south.center().y as i32));
+    assert!(mill::in_zone(&world));
+    assert_eq!(bar(&world), "Z into river  X put down");
+    let id = world.carry.as_ref().unwrap().id;
+    let events = common::no_calls(press(&mut world, A));
+    assert!(events.contains(&Event::MillLoaded { piece: id, river: 1 }), "{events:?}");
+    assert!(events.contains(&Event::Launched { piece: id }), "{events:?}");
+    held(&mut world, Input::NONE, 30);
+    let float = &world.mill.as_ref().unwrap().afloat[0];
+    assert!(float.x < mill::mouth(&world.map), "floating west");
+    world.check_invariants().unwrap();
 }
 
 #[test]

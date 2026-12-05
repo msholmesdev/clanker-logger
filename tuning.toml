@@ -205,6 +205,9 @@ deck = 32               # logs the log deck by the crossing holds; a train takes
 landing = 32            # logs the boom's landing below the barn holds; the mill takes no more than the river and it have room for (D77)
 drift = 12.0            # pixels a second a log floats down the river, west, from the mill to the boom
 
+[cabin]
+needs = [4.0, 4.0, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]  # the logs, by length in meters, of any wood, that make the cabin on the far bank whole (D79)
+
 [wind]
 one_in = 2              # one day in this many is breezy, by a hash of its count, the first always (D71)
 gust_every = 7.0        # seconds between gusts at any one place

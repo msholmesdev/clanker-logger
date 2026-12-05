@@ -110,7 +110,7 @@ fn on_the_barns_apron_shift_swaps_the_trailer_onto_the_rear_and_off() {
     assert_eq!(hitched.rear_at(28), (at.0 - 48, at.1));
     let on = world.tractor.as_ref().map(|tractor| (tractor.front, tractor.rear));
     assert_eq!(on, Some((Some(Attachment::Head), Some(Attachment::Trailer))));
-    assert_eq!(bar(&world), "Z head off  Shift trailer off  X get out");
+    assert_eq!(bar(&world), "Z head off Shift trailer off X get out");
 
     // Loaded, it stays on.
     let piece = log(&mut world, 6, false);
