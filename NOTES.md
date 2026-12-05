@@ -12,6 +12,12 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - The mill's loading zone on the river's south bank is gone: logs go into the river only from the zone beside the mill, so maple has to cross the river first.
+- The mill costs $1,500, down from $3,000.
+- The rail station's sign now sells a second flatcar for $3,000 and a third for $5,000, each holding 6 more logs, so a train can bring 18 home at once.
+
+## Controls
+
+- A gamepad works on the desktop: the d-pad or left stick moves, the bottom face button is Z, the right one X, Start opens the map and Back the menu. The tractor's rear attachment and the planter's straight row still need Shift on the keyboard.
 
 ## Interface
 

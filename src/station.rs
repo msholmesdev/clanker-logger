@@ -19,6 +19,14 @@
 //! bring the rest of the way; what no longer fits sells as scrap. A train the
 //! night takes away with sleep lays its logs on the deck at the morning. The
 //! car's logs are kept in a save. Buying the station lays the deck.
+//!
+//! The sign stays once the station stands and sells a second flatcar and
+//! then a third (D85), `Item::StationCar2` and `Item::StationCar3`, each
+//! taking `capacity` logs more. They stand coupled north of the first on a
+//! longer siding, `CAR_LEN` apart as the train's cars are, so a train's last
+//! cars stop beside them; the zone stretches north beside them, and their
+//! cells are cleared of the woods as the log deck's are. The cars' logs are
+//! one list, the first car's `capacity` first, then the second's.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -81,6 +89,21 @@ pub fn owned(world: &World) -> bool {
     shop::owned(world, Item::Station)
 }
 
+/// What the sign sells, in turn: the station, then its second and third
+/// flatcars (D85).
+pub const AT_SIGN: [Item; 3] = [Item::Station, Item::StationCar2, Item::StationCar3];
+
+/// What the sign sells next, if anything is left to buy there.
+pub fn next(world: &World) -> Option<Item> {
+    AT_SIGN.into_iter().find(|&item| !shop::owned(world, item))
+}
+
+/// The flatcars the station has: none before it is bought, then one and one
+/// for each bought at its sign.
+pub fn cars(world: &World) -> usize {
+    AT_SIGN.iter().filter(|&&item| shop::owned(world, item)).count()
+}
+
 /// The site's cell, if the map has one.
 pub fn site(map: &Map) -> Option<Cell> {
     map.spawns_of(SITE).next()
@@ -102,38 +125,91 @@ pub fn rect(map: &Map, part: ((i32, i32), (u32, u32))) -> Rect {
     Rect::new(first.x, first.y, last.right() - first.x, last.bottom() - first.y)
 }
 
-/// The cells the station makes solid: the depot's and the car's.
-pub fn solid(map: &Map) -> Vec<Cell> {
+/// The cells the station makes solid with `cars` flatcars: the depot's and
+/// the cars'.
+pub fn solid_with(map: &Map, cars: usize) -> Vec<Cell> {
     let mut cells = cells(map, HOUSE);
-    cells.extend(cells_of_car(map));
+    for index in 0..cars.max(1) {
+        for cell in car_cells(map, index) {
+            if !cells.contains(&cell) {
+                cells.push(cell);
+            }
+        }
+    }
     cells
 }
 
-fn cells_of_car(map: &Map) -> Vec<Cell> {
-    cells(map, CAR)
+/// The cells the station makes solid with its first car alone.
+pub fn solid(map: &Map) -> Vec<Cell> {
+    solid_with(map, 1)
 }
 
-/// The car's box: the flatcar's, 12 by 28, in the middle of its cells.
+/// The cells flatcar `index` stands on: the first's `CAR`, and another's
+/// the rows under its box, in `CAR`'s columns.
+pub fn car_cells(map: &Map, index: usize) -> Vec<Cell> {
+    if index == 0 {
+        return cells(map, CAR);
+    }
+    let Some(site) = site(map) else { return Vec::new() };
+    let car = car_rect_of(map, index);
+    let size = map.cell_size().1 as f32;
+    let col = (site.col as i32 + CAR.0.0) as u32;
+    let (top, bottom) = ((car.y / size) as u32, ((car.bottom() - 1.0) / size) as u32);
+    (top..=bottom).flat_map(|row| (col..col + CAR.1.0).map(move |col| Cell::new(col, row))).collect()
+}
+
+/// The first car's box: the flatcar's, 12 by 28, in the middle of its cells.
 pub fn car_rect(map: &Map) -> Rect {
     let cells = rect(map, CAR);
     let (w, h) = (rail::WIDTH as f32, rail::CAR_LEN as f32);
     Rect::new(cells.center().x - w / 2.0, cells.center().y - h / 2.0, w, h)
 }
 
-/// The loading zone's box.
+/// Flatcar `index`'s box: `index` cars north of the first, coupled.
+pub fn car_rect_of(map: &Map, index: usize) -> Rect {
+    let first = car_rect(map);
+    Rect::new(first.x, first.y - (index as i32 * rail::CAR_LEN) as f32, first.w, first.h)
+}
+
+/// The loading zone's box with the first car alone.
 pub fn zone(map: &Map) -> Rect {
     rect(map, ZONE)
+}
+
+/// The loading zone's box with `cars` flatcars: beside them all, from the
+/// cell a cell above the last's top to the first's zone's foot.
+pub fn zone_with(map: &Map, cars: usize) -> Rect {
+    let first = zone(map);
+    if cars <= 1 {
+        return first;
+    }
+    let size = map.cell_size().1 as f32;
+    let top = ((car_rect_of(map, cars - 1).y - size) / size).floor() * size;
+    Rect::new(first.x, top, first.w, first.bottom() - top)
+}
+
+/// The siding's box with `cars` flatcars: the first's, lengthened north a
+/// car's length for each car more.
+pub fn siding_with(map: &Map, cars: usize) -> Rect {
+    let first = rect(map, SIDING);
+    let more = (cars.max(1) - 1) as f32 * rail::CAR_LEN as f32;
+    Rect::new(first.x, first.y - more, first.w, first.h + more)
+}
+
+/// The station's zone as it stands now.
+pub fn zone_now(world: &World) -> Rect {
+    zone_with(&world.map, cars(world))
 }
 
 /// Whether the middle of the logger's feet is in the loading zone of a
 /// station bought, at home.
 pub fn in_zone(world: &World) -> bool {
-    world.station.is_some() && !town::here(world) && zone(&world.map).contains(world.player.body.rect().center())
+    world.station.is_some() && !town::here(world) && zone_now(world).contains(world.player.body.rect().center())
 }
 
-/// Logs the car takes, and the room left on it.
+/// Logs the cars take, every car's together, and the room left on them.
 pub fn capacity(world: &World) -> u32 {
-    world.tuning.station.capacity
+    world.tuning.station.capacity * cars(world).max(1) as u32
 }
 
 pub fn room(world: &World) -> usize {
@@ -155,10 +231,11 @@ pub fn sign(map: &Map) -> Option<Vec2> {
     Some(vec2(rect.x + rect.w / 2.0, rect.bottom()))
 }
 
-/// Whether the logger, at home, stands at the sign of a station not bought.
+/// Whether the logger, at home, stands at the sign while it has something
+/// to sell: the station, or a flatcar more (D85).
 pub fn at_sign(world: &World) -> bool {
     !town::here(world)
-        && !owned(world)
+        && next(world).is_some()
         && sign(&world.map).is_some_and(|foot| foot.distance(world.player.feet()) <= SIGN_REACH)
 }
 
@@ -171,22 +248,21 @@ pub enum Offer {
     Poor(u32),
 }
 
-/// What `a` would do at the sign, if the logger stands at it.
+/// What `a` would do at the sign, if the logger stands at it: buy `next`.
 pub fn offer(world: &World) -> Option<Offer> {
-    if !at_sign(world) {
-        return None;
-    }
-    let price = Item::Station.price(&world.tuning.shop);
+    let item = next(world).filter(|_| at_sign(world))?;
+    let price = item.price(&world.tuning.shop);
     Some(if world.money >= price { Offer::Buy(price) } else { Offer::Poor(price - world.money) })
 }
 
-/// A fresh `a` at the sign buys the station, or is refused. Whether it was
-/// taken.
+/// A fresh `a` at the sign buys the station or its next flatcar, or is
+/// refused. Whether it was taken.
 pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     if !input.newly_pressed(&world.prev_input).a || !at_sign(world) {
         return false;
     }
-    shop::buy(world, Item::Station, events);
+    let Some(item) = next(world) else { return false };
+    shop::buy(world, item, events);
     true
 }
 
@@ -197,7 +273,7 @@ pub fn blocker(world: &World) -> Option<Blocker> {
 }
 
 /// What keeps a building off `cells`: anyone or anything on them. The
-/// station's and the mill's (D77).
+/// station's, its flatcars' (D85) and the mill's (D77).
 pub fn blocker_on(world: &World, cells: &[Cell]) -> Option<Blocker> {
     let boxes: Vec<Rect> = cells.iter().map(|&cell| world.map.cell_rect(cell)).collect();
     let on = |rect: Rect| boxes.iter().any(|cell| cell.overlaps(rect));
@@ -236,10 +312,64 @@ pub fn build(world: &mut World) {
         world.station = Some(Station::default());
     }
     crate::log_deck::lay(world);
+    couple(world);
+}
+
+/// The cells the flatcars past the first take from the woods (D85), with
+/// `cars` in all: the siding's and the zone's.
+pub fn cleared_for(map: &Map, cars: usize) -> Vec<Cell> {
+    if cars <= 1 {
+        return Vec::new();
+    }
+    let (w, h) = map.cell_size();
+    let (w, h) = (w as f32, h as f32);
+    let mut out = Vec::new();
+    for rect in [siding_with(map, cars), zone_with(map, cars)] {
+        let (left, top) = ((rect.x / w) as u32, (rect.y / h) as u32);
+        let (right, bottom) = (((rect.right() - 1.0) / w) as u32, ((rect.bottom() - 1.0) / h) as u32);
+        for row in top..=bottom {
+            for col in left..=right {
+                let cell = Cell::new(col, row);
+                if !out.contains(&cell) {
+                    out.push(cell);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What keeps flatcar `index` off its cells: anyone or anything on them,
+/// standing trees and saplings not counted, since its siding clears them,
+/// nor the cars before it, where it couples on.
+pub fn car_blocker(world: &World, index: usize) -> Option<Blocker> {
+    let cleared = [crate::trees::TRUNK_KIND, crate::planting::SAPLING_KIND];
+    let before = solid_with(&world.map, index);
+    let cells: Vec<Cell> = (car_cells(&world.map, index).into_iter())
+        .filter(|cell| !before.contains(cell))
+        .filter(|&cell| !world.map.kind(cell).is_some_and(|kind| cleared.contains(&kind)))
+        .collect();
+    blocker_on(world, &cells)
+}
+
+/// The station's flatcars past the first stand on their siding (D85): the
+/// woods cleared from it and from the zone beside them, and their cells
+/// solid.
+pub fn couple(world: &mut World) {
+    let cars = cars(world);
+    if cars <= 1 {
+        return;
+    }
+    let clear = cleared_for(&world.map, cars);
+    crate::log_deck::clear(world, &clear);
+    for cell in solid_with(&world.map, cars) {
+        world.map.set(cell, BUILDING_KIND);
+    }
+    crate::barn::move_animals(world);
 }
 
 /// Puts the piece carried, or else the log on the sled of a cow being led,
-/// on the car, or refuses it when the car is full.
+/// on the cars, the first with room, or refuses it when the car is full.
 pub fn load_piece(world: &mut World, events: &mut Vec<Event>) {
     let Some(id) = crate::haul::put_piece(world).map(|piece| piece.id) else { return };
     if room(world) == 0 {
@@ -325,14 +455,14 @@ pub fn clock_text(steps: u32) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-/// The sign's foot, for the figures' order, while the station is not bought.
+/// The sign's foot, for the figures' order, while it has something to sell.
 pub fn sign_foot(world: &World) -> Option<i32> {
-    (!owned(world)).then(|| sign(&world.map)).flatten().map(|foot| foot.y as i32)
+    next(world).and_then(|_| sign(&world.map)).map(|foot| foot.y as i32)
 }
 
-/// The sign, among the figures, while the station is not bought.
+/// The sign, among the figures, while it has something to sell.
 pub fn draw_sign(world: &World, d: &mut DrawList) {
-    if let Some(foot) = sign(&world.map).filter(|_| !owned(world)) {
+    if let Some(foot) = sign(&world.map).filter(|_| next(world).is_some()) {
         d.sprite("bridge_sign", foot).tag(SIGN_TAG, 0);
     }
 }
@@ -344,11 +474,21 @@ pub fn house_base(map: &Map) -> Vec2 {
     vec2(house.x, house.bottom())
 }
 
-/// The feet of the depot and of the car, for the figures' order, once the
-/// station stands.
-pub fn feet(world: &World) -> Option<(i32, i32)> {
+/// The feet of the depot and of each car, the first's first, for the
+/// figures' order, once the station stands.
+pub fn feet(world: &World) -> Option<(i32, Vec<i32>)> {
     world.station.as_ref()?;
-    Some((house_base(&world.map).y as i32, car_rect(&world.map).bottom() as i32))
+    let cars = (0..cars(world).max(1)).map(|index| car_rect_of(&world.map, index).bottom() as i32).collect();
+    Some((house_base(&world.map).y as i32, cars))
+}
+
+/// The siding's sprite with `cars` flatcars.
+pub fn siding_sprite(cars: usize) -> &'static str {
+    match cars {
+        0 | 1 => "siding",
+        2 => "siding_2",
+        _ => "siding_3",
+    }
 }
 
 /// The siding and the loading zone, flat on the ground, once the station
@@ -357,8 +497,9 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
     if world.station.is_none() {
         return;
     }
-    d.sprite("siding", rect(&world.map, SIDING).pos()).tag(SIDING_TAG, 0);
-    d.rect_outline(zone(&world.map), warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
+    let cars = cars(world);
+    d.sprite(siding_sprite(cars), siding_with(&world.map, cars).pos()).tag(SIDING_TAG, 0);
+    d.rect_outline(zone_now(world), warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
 }
 
 /// The depot's and the car's shadows, with the others.
@@ -367,9 +508,11 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
         return;
     }
     d.sprite("station", house_base(&world.map) + SHADOW).blend(Blend::Darker).tag(STATION_SHADOW_TAG, 0);
-    d.sprite("flatcar_empty", car_rect(&world.map).pos() + rail::SHADOW)
-        .blend(Blend::Darker)
-        .tag(STATION_SHADOW_TAG, 1);
+    for index in 0..cars(world).max(1) {
+        d.sprite("flatcar_empty", car_rect_of(&world.map, index).pos() + rail::SHADOW)
+            .blend(Blend::Darker)
+            .tag(STATION_SHADOW_TAG, 1 + index as u32);
+    }
 }
 
 /// The depot, among the figures.
@@ -377,12 +520,20 @@ pub fn draw_house(world: &World, d: &mut DrawList) {
     d.sprite("station", house_base(&world.map)).tag(STATION_TAG, 0);
 }
 
-/// The car on its siding, and its logs, among the figures.
-pub fn draw_car(world: &World, d: &mut DrawList) {
+/// Flatcar `index` on its siding, and its logs, among the figures.
+pub fn draw_car(world: &World, index: usize, d: &mut DrawList) {
     let Some(station) = &world.station else { return };
-    let car = car_rect(&world.map);
-    d.sprite("flatcar_empty", car.pos()).tag(CAR_TAG, 0);
-    draw_logs(&station.car, car, d);
+    let car = car_rect_of(&world.map, index);
+    d.sprite("flatcar_empty", car.pos()).tag(CAR_TAG, index as u32);
+    draw_logs(on_car(&station.car, world.tuning.station.capacity, index), car, d);
+}
+
+/// The logs of `pieces` on car `index`, each car taking `per_car`, the first
+/// car's first.
+pub fn on_car(pieces: &[Piece], per_car: u32, index: usize) -> &[Piece] {
+    let per_car = per_car.max(1) as usize;
+    let from = (index * per_car).min(pieces.len());
+    &pieces[from..(from + per_car).min(pieces.len())]
 }
 
 /// Logs lying along a car whose box is `car`, two side by side, each pair a
@@ -404,8 +555,13 @@ pub fn check(world: &World) -> Result<(), String> {
         return Err(format!("the station is {} but bought {}", world.station.is_some(), owned(world)));
     }
     let Some(station) = &world.station else { return Ok(()) };
-    if let Some(cell) = solid(&world.map).into_iter().find(|&cell| world.map.kind(cell) != Some(BUILDING_KIND)) {
+    if let Some(cell) = solid_with(&world.map, cars(world)).into_iter().find(|&cell| world.map.kind(cell) != Some(BUILDING_KIND)) {
         return Err(format!("the station's cell ({}, {}) is not building", cell.col, cell.row));
+    }
+    for (item, before) in [(Item::StationCar2, Item::Station), (Item::StationCar3, Item::StationCar2)] {
+        if shop::owned(world, item) && !shop::owned(world, before) {
+            return Err(format!("{item:?} is owned without {before:?}"));
+        }
     }
     if station.car.len() as u32 > capacity(world) {
         return Err(format!("{} logs on the station's car, over its {}", station.car.len(), capacity(world)));

@@ -53,7 +53,7 @@ jobs:
 
       - name: The sound library, on Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
 
       - name: wasm-bindgen, the version the build uses
         if: matrix.what == 'web'

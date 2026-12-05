@@ -998,7 +998,7 @@ Turned down: shortening the menus' words, which the other tabs need; a wider pan
 
 Turned down: wheel frames in every body sprite, which multiplies the art by the frames and the tractor's two wheels' counts; a distance rolled kept in the state, which a save would need and the place gives for free; redrawing the deck's tiles over the logs, which the engine draws for a whole map at once.
 
-## D83. No mill zone on the south bank
+## D83. No mill zone on the south bank, and the mill at $1,500
 
 **Decided** (2026-12-04) by the designer, at "i think we need to remove the water mill drop off form the south side. breaks balance to much. allows maple in large stacks to get to the home farm". It undoes D78's zone on each bank.
 
@@ -1006,4 +1006,28 @@ Turned down: wheel frames in every body sprite, which multiplies the art by the 
 - **What is left.** The mill's one zone and chute, on the north bank beside it. Maple reaches it only once brought over the river, as every other way home asks. Buying the mill clears the north yard alone, so the south bank keeps its trees.
 - **Saves.** Nothing was kept for the south zone. A save made with the mill bought loads with the south bank's cells grass where its yard was cleared and the trees that stood there gone, as a save keeps the woods; nothing there is solid or takes logs.
 
+- **The price.** At the designer's "can you also lower the cost of the mill to like 1.5k?", the mill costs $1,500, down from $3,000: with one zone it moves pine and maple already brought north of the river, so it is worth less than the station's $4,000 and in reach sooner.
+
 Turned down: keeping the zone but charging for it, or taking pine alone there, which still leaves a way round every crossing.
+
+## D84. A gamepad, through the engine
+
+**Decided** (2026-12-04) by the designer, at "game engine just added controller support. can we add controller support to this game?".
+
+- **What.** The engine's A146 reads every connected pad on the desktop and folds it into the buttons the game already has: the d-pad or the left stick past half its throw is the d-pad, the bottom face button `a`, the right one `b`, Start `start`, and Back opens the shipped player's menu as Esc does. `Input` is unchanged, so the game's code, scripts, replays and saves are as they were. The game pins the engine's commit with A146, and its workflow installs `libudev-dev` for the Linux build, which gilrs needs.
+- **Left open.** Shift (`Game::KEYS`, A94) has no pad button: the engine maps no shoulder button or trigger. So on a pad the tractor's rear attachment (D64), the trailer's winch, and the planter's straight row (D73) are out of reach. The game cannot read another pad button itself, the engine being read-only here; the way round is the engine mapping a shoulder button to Shift, or the game moving the rear end's key onto a button a pad has. The hint bar still names the keyboard's keys, Z and X.
+- **Checked.** The engine's tests of its mapping; the game's own tests run as before, since its input did not change. Not with a pad in hand, which is the designer's.
+
+Turned down: a mapping of the game's own, which would need the engine's pad code inside the game.
+
+## D85. A second and a third flatcar at the station
+
+**Decided** (2026-12-04) by the designer, at "can we add option to buy a 2nd and 3rd cart at the station? one is good to start with but need more (3k and 5k maybe)". The agent chose the rest, for the designer to judge in play.
+
+- **Where they are bought.** At the station's own sign, which stays once the station stands: `a` there buys the next flatcar, as the station itself was bought (`Item::StationCar2` at `station_car_2_price`, $3,000, then `Item::StationCar3` at `station_car_3_price`, $5,000), and the sign goes once the third is bought. The hint bar says "buy car 2 $3000", or "car 2: short $…". Refused, as the station is, with anything on the car's cells but the woods.
+- **Where they stand.** Coupled north of the first car on its siding, lengthened a car's 28 pixels for each (`siding_2`, `siding_3`), so they sit a train's car apart and a northbound train, stopping as before with its last car beside the first, has its last three beside the three. North, since the train's cars run north of its last. Their siding and the zone beside them are cleared of trees, stumps and saplings as the log deck's woods are, the trees' ids kept; the cars' cells are solid.
+- **One zone, one list.** The zone stretches north beside every car; the cars' logs are one list, the first car's 6 first, so loading fills them in turn and the hint bar's "car 7/18" counts them together. The train takes as many as the log deck has room for, as before, the first loaded first.
+- **On the train.** Each 6 of its cargo ride on one of its last cars, bare under them, the last car the first 6.
+- **Saves.** Nothing new is kept: the cars bought are among the purchases, and a load stands them again with their logs.
+
+Turned down: a second siding beside the first, which crowds the zone and the depot; a bigger single car, which the designer's "2nd and 3rd cart" does not ask for; selling them in a town store, away from where they stand.

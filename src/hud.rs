@@ -356,9 +356,14 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(river::Offer::Poor(short)) => hints.push(note(&format!("bridge: short ${short}"))),
         None => {}
     }
+    let at_sign = match station::next(world) {
+        Some(crate::Item::StationCar2) => "car 2",
+        Some(crate::Item::StationCar3) => "car 3",
+        _ => "station",
+    };
     match station::offer(world) {
-        Some(station::Offer::Buy(price)) => hints.push(key("Z", &format!("buy station ${price}"))),
-        Some(station::Offer::Poor(short)) => hints.push(note(&format!("station: short ${short}"))),
+        Some(station::Offer::Buy(price)) => hints.push(key("Z", &format!("buy {at_sign} ${price}"))),
+        Some(station::Offer::Poor(short)) => hints.push(note(&format!("{at_sign}: short ${short}"))),
         None => {}
     }
     if station::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {

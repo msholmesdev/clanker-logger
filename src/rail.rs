@@ -194,14 +194,15 @@ pub fn train_rect(train: &Train, map: &Map, tuning: &RailTuning) -> Rect {
     Rect::new(mid - (WIDTH / 2) as f32, top as f32, WIDTH as f32, len as f32)
 }
 
-/// Its engine and cars, front first: each one's box and its sprite.
-pub fn parts(train: &Train, map: &Map, tuning: &RailTuning) -> Vec<(Rect, &'static str)> {
+/// Its engine and cars, front first: each one's box and its sprite, a car
+/// that carries the station's logs bare under them.
+pub fn parts(train: &Train, map: &Map, all: &crate::Tuning) -> Vec<(Rect, &'static str)> {
+    let tuning = &all.rail;
     let whole = train_rect(train, map, tuning);
     let south = train.heading == Facing::Down;
     let mut parts = Vec::new();
     let mut from = 0;
-    let last = tuning.cars.saturating_sub(1);
-    let car = |index: u32| if index == last && !train.cargo.is_empty() { "flatcar_empty" } else { "flatcar" };
+    let car = |index: u32| if cargo_on(train, all, index).is_empty() { "flatcar" } else { "flatcar_empty" };
     for (len, name) in std::iter::once((ENGINE_LEN, "engine")).chain((0..tuning.cars).map(|index| (CAR_LEN, car(index))))
     {
         let y = if south { whole.bottom() as i32 - from - len } else { whole.y as i32 + from };
@@ -209,6 +210,20 @@ pub fn parts(train: &Train, map: &Map, tuning: &RailTuning) -> Vec<(Rect, &'stat
         from += len;
     }
     parts
+}
+
+/// The station's logs (D66) that the train's car `index`, from the front,
+/// carries: the last car the first `[station] capacity`, the car before it
+/// the next, as the station's cars held them (D85), and the first car any
+/// left over.
+pub fn cargo_on<'a>(train: &'a Train, tuning: &crate::Tuning, index: u32) -> &'a [crate::Piece] {
+    let Some(from_last) = tuning.rail.cars.checked_sub(index + 1) else { return &[] };
+    let per_car = tuning.station.capacity;
+    if index == 0 {
+        let from = (from_last as usize * per_car.max(1) as usize).min(train.cargo.len());
+        return &train.cargo[from..];
+    }
+    crate::station::on_car(&train.cargo, per_car, from_last as usize)
 }
 
 /// What is on the track: the logger's feet's box, and the cow's and the sled's,
@@ -463,7 +478,7 @@ pub fn funnel(train: &Train, map: &Map) -> Option<Vec2> {
 /// The cars' shadows, with the others.
 pub fn draw_shadows(world: &World, view: Rect, d: &mut DrawList) {
     let Some(train) = &world.rail.train else { return };
-    for (rect, name) in parts(train, &world.map, &world.tuning.rail) {
+    for (rect, name) in parts(train, &world.map, &world.tuning) {
         if rect.overlaps(view) {
             d.sprite(name, rect.pos() + SHADOW)
                 .frame(frame(train))
@@ -485,7 +500,7 @@ pub type Drawable = (i32, Vec2, &'static str, u32, (&'static str, u32));
 pub fn drawables(world: &World) -> Vec<Drawable> {
     let mut out = Vec::new();
     if let Some(train) = &world.rail.train {
-        for (index, (rect, name)) in parts(train, &world.map, &world.tuning.rail).into_iter().enumerate() {
+        for (index, (rect, name)) in parts(train, &world.map, &world.tuning).into_iter().enumerate() {
             out.push((rect.bottom() as i32, rect.pos(), name, frame(train), (TRAIN_TAG, index as u32)));
         }
     }
@@ -514,11 +529,13 @@ pub fn draw_one(world: &World, index: usize, d: &mut DrawList) {
     d.sprite(name, at).frame(frame).tag(kind, id);
     if let Some(train) = &world.rail.train
         && kind == TRAIN_TAG
-        && id == world.tuning.rail.cars
-        && !train.cargo.is_empty()
+        && id > 0
     {
-        let car = Rect::new(at.x, at.y, WIDTH as f32, CAR_LEN as f32);
-        crate::station::draw_logs(&train.cargo, car, d);
+        let cargo = cargo_on(train, &world.tuning, id - 1);
+        if !cargo.is_empty() {
+            let car = Rect::new(at.x, at.y, WIDTH as f32, CAR_LEN as f32);
+            crate::station::draw_logs(cargo, car, d);
+        }
     }
 }
 

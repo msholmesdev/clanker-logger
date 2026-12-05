@@ -6,6 +6,9 @@
 //! many as it has room for, the rest left on the car, and a log that no
 //! longer fits sold as scrap; a bare car passed by; sleep bringing the night's
 //! load home; the deck laid where the woods were; and the car kept in a save.
+//! The sign then sells a second flatcar and a third (D85), coupled north of
+//! the first on a longer siding, the zone beside them, loaded in turn and
+//! carried home on the train's last cars.
 
 mod common;
 
@@ -74,7 +77,8 @@ fn the_station_is_bought_at_its_sign_and_stands_at_once() {
     for cell in station::solid(&world.map) {
         assert!(world.map.is_solid(cell), "{cell:?}");
     }
-    assert!(!drawn(&world, station::SIGN_TAG));
+    // The sign stays, selling the second flatcar (D85).
+    assert!(drawn(&world, station::SIGN_TAG));
     for kind in [station::STATION_TAG, station::SIDING_TAG, station::CAR_TAG, station::ZONE_TAG, station::STATION_SHADOW_TAG] {
         assert!(drawn(&world, kind), "{kind}");
     }
@@ -84,8 +88,7 @@ fn the_station_is_bought_at_its_sign_and_stands_at_once() {
     let (car, zone) = (station::car_rect(&world.map), station::zone(&world.map));
     assert!(car.x > track.right() && car.x - track.right() < 32.0, "{car:?} {track:?}");
     assert!(zone.x >= car.right() && zone.right() < station::rect(&world.map, station::HOUSE).x);
-    // Shown on the map screen as before: its site.
-    assert!(!bar(&world).contains("station"), "{}", bar(&world));
+    assert_eq!(bar(&world), "car 2: short $3000");
 }
 
 #[test]
@@ -209,7 +212,7 @@ fn a_northbound_train_stops_for_the_cars_logs_and_brings_them_home() {
     // It stands with its last car beside the station's, and whistles.
     let train = world.rail.train.clone().expect("the train is out");
     assert_eq!(train.heading, Facing::Up);
-    let parts = rail::parts(&train, &world.map, &world.tuning.rail);
+    let parts = rail::parts(&train, &world.map, &world.tuning);
     let (last, _) = parts.last().unwrap();
     assert_eq!(last.center().y, station::car_rect(&world.map).center().y);
     let wait = RailTuning::steps(world.tuning.station.wait);
@@ -226,7 +229,7 @@ fn a_northbound_train_stops_for_the_cars_logs_and_brings_them_home() {
     // the track open behind it, and lays them there, not into stock (D74).
     until(&mut world, 1500, |event| matches!(event, Event::TrainCalled { .. }));
     let train = world.rail.train.clone().unwrap();
-    let parts = rail::parts(&train, &world.map, &world.tuning.rail);
+    let parts = rail::parts(&train, &world.map, &world.tuning);
     let (last, _) = parts.last().unwrap();
     assert_eq!(last.center().y, log_deck::rect(&world.map).center().y);
     assert!(!world.rail.closed(), "the track is open behind it");
@@ -446,4 +449,165 @@ fn a_piece_loaded_at_the_station_reaches_stock_by_train() {
     common::walk_to(&mut world, zone, &mut |world| world.check_invariants().unwrap());
     press(&mut world, A);
     assert_eq!(world.stock.iter().map(|piece| piece.id).collect::<Vec<_>>(), [id]);
+}
+
+/// `world` with the station bought and the money for both its flatcars more.
+fn station_with_money_for_cars() -> World {
+    let mut world = world_at("station");
+    press(&mut world, A);
+    assert!(station::owned(&world));
+    world.money = 3000 + 5000;
+    world
+}
+
+#[test]
+fn the_sign_sells_a_second_and_a_third_flatcar_coupled_north() {
+    let mut world = station_with_money_for_cars();
+    assert_eq!(station::cars(&world), 1);
+    assert_eq!(station::capacity(&world), 6);
+    let before = station::cleared_for(&world.map, 3);
+    let trees = world.trees.iter().filter(|tree| before.contains(&tree.trunk)).count();
+    assert!(trees > 0, "the siding's way north is woods till then");
+    let kept: Vec<u32> = world.trees.iter().filter(|tree| !before.contains(&tree.trunk)).map(|tree| tree.id).collect();
+    assert_eq!(bar(&world), "Z buy car 2 $3000");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Bought { item: Item::StationCar2, price: 3000, money: 5000 }]);
+    assert_eq!(station::cars(&world), 2);
+    assert_eq!(station::capacity(&world), 12);
+    world.check_invariants().unwrap();
+    assert_eq!(bar(&world), "Z buy car 3 $5000");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::Bought { item: Item::StationCar3, price: 5000, money: 0 }]);
+    assert_eq!(station::cars(&world), 3);
+    assert_eq!(station::capacity(&world), 18);
+    assert_eq!(station::next(&world), None);
+    world.check_invariants().unwrap();
+    // The sign is gone with nothing left to sell.
+    assert!(!drawn(&world, station::SIGN_TAG));
+    assert!(!bar(&world).contains("buy"), "{}", bar(&world));
+    // Each car is coupled north of the one before, a train's car apart, on
+    // solid cells, and drawn with its shadow.
+    for index in 1..3 {
+        let (car, before) = (station::car_rect_of(&world.map, index), station::car_rect_of(&world.map, index - 1));
+        assert_eq!((car.x, car.bottom()), (before.x, before.y));
+        assert_eq!(car.h, rail::CAR_LEN as f32);
+        for cell in station::car_cells(&world.map, index) {
+            assert!(world.map.is_solid(cell), "{cell:?}");
+            assert!(world.map.cell_rect(cell).overlaps(car), "{cell:?}");
+        }
+    }
+    let list = common::draw_list(&world);
+    let tagged = |kind: &str| list.commands().iter().filter(|c| c.tag.is_some_and(|tag| tag.kind == kind)).count();
+    assert_eq!(tagged(station::CAR_TAG), 3);
+    // The siding runs beside them all, and the zone stretches beside them.
+    let siding = station::siding_with(&world.map, 3);
+    let zone = station::zone_now(&world);
+    for index in 0..3 {
+        let car = station::car_rect_of(&world.map, index);
+        assert!(siding.contains(car.pos()) && siding.bottom() > car.bottom(), "{car:?} {siding:?}");
+        assert!(zone.y < car.y && zone.bottom() > car.bottom() - 1.0 && zone.x >= car.right(), "{car:?} {zone:?}");
+    }
+    // Their woods are cleared, the rest keep their ids.
+    let left: Vec<u32> = world.trees.iter().map(|tree| tree.id).collect();
+    assert_eq!(left, kept);
+    for cell in station::cleared_for(&world.map, 3) {
+        assert!(!world.map.kind(cell).is_some_and(|kind| kind == "grass" || kind == "trunk"), "{cell:?}");
+    }
+    // The zone's north end loads the cars too.
+    let top = world.map.cell_at(vec2(zone.center().x, zone.y + 4.0)).unwrap();
+    common::walk_to(&mut world, top, &mut |world| world.check_invariants().unwrap());
+    assert!(station::in_zone(&world));
+    assert!(bar(&world).starts_with("car 0/18"), "{}", bar(&world));
+}
+
+#[test]
+fn a_flatcar_is_refused_short_of_the_money_or_with_its_cells_taken() {
+    let mut world = station_with_money_for_cars();
+    world.money = 1000;
+    assert_eq!(bar(&world), "car 2: short $2000");
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::PurchaseRefused { item: Item::StationCar2, price: 3000, money: 1000 }]);
+    assert_eq!(station::cars(&world), 1);
+    // The third is not sold before the second.
+    let mut events = Vec::new();
+    assert!(!logger::shop::buy(&mut world, Item::StationCar3, &mut events));
+    // A trunk lying over the second car's cells keeps it off them.
+    let mut world = station_with_money_for_cars();
+    let mut trunk = world_at("by_trunk").trunks.remove(0);
+    let row = station::car_cells(&world.map, 1)[0].row + 2;
+    trunk.base = *station::car_cells(&world.map, 1).iter().find(|cell| cell.row == row).unwrap();
+    trunk.toward = Facing::Right;
+    world.trunks.push(trunk);
+    let events = common::no_calls(press(&mut world, A));
+    assert!(matches!(events[..], [Event::LotBlocked { item: Item::StationCar2, .. }]), "{events:?}");
+    assert_eq!(station::cars(&world), 1);
+    assert_eq!(world.money, 8000);
+}
+
+#[test]
+fn the_cars_fill_in_turn_and_the_train_takes_them_all_on_its_last_cars() {
+    let mut world = world_at("station_cars");
+    world.check_invariants().unwrap();
+    let loaded: Vec<u32> = world.station.as_ref().unwrap().car.iter().map(|piece| piece.id).collect();
+    assert_eq!(loaded.len(), 18);
+    assert!(bar(&world).starts_with("car 18/18"), "{}", bar(&world));
+    // Each car holds its six, the first loaded on the first car.
+    let car = &world.station.as_ref().unwrap().car;
+    for index in 0..3 {
+        let on: Vec<u32> = station::on_car(car, 6, index).iter().map(|piece| piece.id).collect();
+        assert_eq!(on, loaded[index * 6..index * 6 + 6]);
+    }
+    // A full set of cars refuses one more.
+    let piece = world.station.as_ref().unwrap().car[0].clone();
+    world.carry = Some(Piece { id: 9999, ..piece });
+    let events = common::no_calls(press(&mut world, A));
+    assert_eq!(events, [Event::CarFull { piece: 9999 }]);
+    world.carry = None;
+    // The train north stands with its last three cars beside the station's
+    // three, and takes all eighteen.
+    until(&mut world, 900, |event| matches!(event, Event::TrainCalled { .. }));
+    let train = world.rail.train.clone().unwrap();
+    let parts = rail::parts(&train, &world.map, &world.tuning);
+    for index in 0..3 {
+        let (part, _) = parts[parts.len() - 1 - index];
+        let car = station::car_rect_of(&world.map, index);
+        assert_eq!(part.center().y, car.center().y, "car {index}");
+    }
+    let wait = RailTuning::steps(world.tuning.station.wait);
+    let events = until(&mut world, wait + 2, |event| matches!(event, Event::Shipped { .. }));
+    assert!(events.contains(&Event::Shipped { pieces: 18 }), "{events:?}");
+    assert_eq!(station::load(&world), 0);
+    // Six ride on each of its last three cars, bare under them, and the car
+    // ahead of them keeps its own load.
+    let train = world.rail.train.clone().unwrap();
+    let parts = rail::parts(&train, &world.map, &world.tuning);
+    let names: Vec<&str> = parts.iter().map(|(_, name)| *name).collect();
+    assert_eq!(names, ["engine", "flatcar", "flatcar_empty", "flatcar_empty", "flatcar_empty"]);
+    for index in 0..3u32 {
+        let on: Vec<u32> = rail::cargo_on(&train, &world.tuning, 3 - index).iter().map(|piece| piece.id).collect();
+        assert_eq!(on, loaded[index as usize * 6..index as usize * 6 + 6]);
+    }
+    assert!(rail::cargo_on(&train, &world.tuning, 0).is_empty());
+    let list = common::draw_list(&world);
+    let logs = list.commands().iter().filter(|c| c.tag.is_some_and(|tag| tag.kind == station::LOAD_TAG)).count();
+    assert!(logs > 0, "the train's logs are drawn");
+    // Home, on the deck.
+    let events = until(&mut world, 2000, |event| matches!(event, Event::ShipmentIn { .. }));
+    assert!(matches!(events.last(), Some(Event::ShipmentIn { pieces: 18, deck: 18, scrapped: 0, .. })), "{events:?}");
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn a_save_keeps_the_flatcars_and_their_logs() {
+    let world = world_at("station_cars");
+    let car = world.station.as_ref().unwrap().car.clone();
+    let loaded = World::load(1, common::tuning_at("clearing"), &Save::of(&save::kept(&world))).unwrap();
+    loaded.check_invariants().unwrap();
+    assert_eq!(station::cars(&loaded), 3);
+    assert_eq!(loaded.station.as_ref().unwrap().car, car);
+    for cell in station::solid_with(&loaded.map, 3) {
+        assert!(loaded.map.is_solid(cell), "{cell:?}");
+    }
+    let cleared = station::cleared_for(&loaded.map, 3);
+    assert!(loaded.trees.iter().all(|tree| !cleared.contains(&tree.trunk)));
 }

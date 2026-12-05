@@ -47,7 +47,7 @@ enum Thing {
     /// The rail station's sign, depot and car on its siding (D66).
     StationSign,
     StationHouse,
-    StationCar,
+    StationCar(usize),
     MillSign,
     Mill,
     /// The cabin on the far bank, and the logs piled beside it (D79).
@@ -203,9 +203,11 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
             things.push((pile, Thing::CabinPile));
         }
     }
-    if let Some((house, car)) = station::feet(world) {
+    if let Some((house, cars)) = station::feet(world) {
         things.push((house, Thing::StationHouse));
-        things.push((car, Thing::StationCar));
+        for (index, car) in cars.into_iter().enumerate() {
+            things.push((car, Thing::StationCar(index)));
+        }
     }
     for (index, placed) in world.yard.placed.iter().enumerate() {
         if decor::may_show(&world.map, placed, view) {
@@ -270,7 +272,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Sign => river::draw_sign(world, d),
             Thing::StationSign => station::draw_sign(world, d),
             Thing::StationHouse => station::draw_house(world, d),
-            Thing::StationCar => station::draw_car(world, d),
+            Thing::StationCar(index) => station::draw_car(world, index, d),
             Thing::MillSign => crate::mill::draw_sign(world, d),
             Thing::Mill => crate::mill::draw_house(world, d),
             Thing::Cabin => crate::cabin::draw_house(world, d),

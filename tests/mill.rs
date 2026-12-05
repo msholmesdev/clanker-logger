@@ -59,11 +59,11 @@ fn the_mill_is_bought_at_its_sign_and_stands_at_once() {
     let mut world = world_at("mill");
     world.check_invariants().unwrap();
     assert!(!mill::owned(&world));
-    assert_eq!(bar(&world), "Z buy mill $3000");
+    assert_eq!(bar(&world), "Z buy mill $1500");
     assert!(drawn(&world, mill::SIGN_TAG));
     assert!(!drawn(&world, mill::MILL_TAG));
     let events = common::no_calls(press(&mut world, A));
-    assert_eq!(events, [Event::Bought { item: Item::Mill, price: 3000, money: 0 }]);
+    assert_eq!(events, [Event::Bought { item: Item::Mill, price: 1500, money: 0 }]);
     assert!(mill::owned(&world));
     world.check_invariants().unwrap();
     for cell in mill::cells(&world.map, mill::HOUSE) {
@@ -82,9 +82,9 @@ fn the_mill_is_bought_at_its_sign_and_stands_at_once() {
     // Short of the money it is refused.
     let mut world = world_at("mill");
     world.money = 1000;
-    assert_eq!(bar(&world), "mill: short $2000");
+    assert_eq!(bar(&world), "mill: short $500");
     let events = common::no_calls(press(&mut world, A));
-    assert_eq!(events, [Event::PurchaseRefused { item: Item::Mill, price: 3000, money: 1000 }]);
+    assert_eq!(events, [Event::PurchaseRefused { item: Item::Mill, price: 1500, money: 1000 }]);
     assert!(!mill::owned(&world));
 }
 

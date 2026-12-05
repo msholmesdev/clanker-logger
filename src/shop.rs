@@ -15,7 +15,9 @@
 //! clear; the garage sells the tractor once the barn stands, and the trailer
 //! once the tractor is owned (D58), kept in the barn. The rail station (D66)
 //! is paid for at the sign on its site, as the bridge's repair is, and
-//! refused with anything on its cells. The warehouse sells a
+//! refused with anything on its cells; its sign then sells a second
+//! flatcar and a third (D85), each refused with anything on its cells. The
+//! warehouse sells a
 //! second and a third bigger warehouse, each once the one before it is owned,
 //! and the garage the truck's small trailer once the truck is (D67, D68).
 
@@ -68,6 +70,11 @@ pub enum Item {
     /// The rail station (D66), paid at the sign on its site, not in a menu,
     /// which ships logs home by train.
     Station,
+    /// The station's second flatcar (D85), paid at the same sign once the
+    /// station stands: `capacity` logs more a train.
+    StationCar2,
+    /// Its third (D85), once the second is owned.
+    StationCar3,
     /// The offcut rack (D69), the workshop's, which holds short pieces apart
     /// from the woodpile.
     Rack,
@@ -127,6 +134,8 @@ impl Item {
             Item::Processor => tuning.processor_price,
             Item::TractorGrinder => tuning.tractor_grinder_price,
             Item::Station => tuning.station_price,
+            Item::StationCar2 => tuning.station_car_2_price,
+            Item::StationCar3 => tuning.station_car_3_price,
             Item::Rack => tuning.rack_price,
             Item::Planter => tuning.planter_price,
             Item::SaplingCrate => tuning.sapling_crate_price,
@@ -156,6 +165,8 @@ impl Item {
             Item::Processor => "Processor head".to_string(),
             Item::TractorGrinder => "Tractor grinder".to_string(),
             Item::Station => "Rail station".to_string(),
+            Item::StationCar2 => "Second flatcar".to_string(),
+            Item::StationCar3 => "Third flatcar".to_string(),
             Item::Rack => "Offcut rack".to_string(),
             Item::Planter => "Seed planter".to_string(),
             Item::SaplingCrate => format!("{} pine saplings", tuning.sapling_crate),
@@ -208,6 +219,10 @@ impl Item {
                 "Load {} logs on its flatcar. The train north takes them home.",
                 tuning.station.capacity
             ),
+            Item::StationCar2 | Item::StationCar3 => format!(
+                "Couples on the siding: {} logs more for the train north.",
+                tuning.station.capacity
+            ),
             Item::Mill => "Logs put in float down the river to the boom below the barn.".to_string(),
             Item::Rack => format!(
                 "Holds {} pieces of {} m or less, besides the woodpile.",
@@ -217,8 +232,8 @@ impl Item {
         }
     }
 
-    /// Who sells it (D46); none for the bridge and the station, paid for at
-    /// their signs (D47, D66).
+    /// Who sells it (D46); none for the bridge, the station and its flatcars,
+    /// paid for at their signs (D47, D66, D85).
     pub fn store(self) -> Option<Store> {
         match self {
             Item::Capacity
@@ -238,7 +253,7 @@ impl Item {
             | Item::Processor
             | Item::TractorGrinder => Some(Store::Garage),
             Item::Rack => Some(Store::Workshop),
-            Item::Bridge | Item::Station | Item::Mill => None,
+            Item::Bridge | Item::Station | Item::StationCar2 | Item::StationCar3 | Item::Mill => None,
         }
     }
 
@@ -303,6 +318,10 @@ pub struct ShopTuning {
     pub tractor_grinder_price: u32,
     /// The price of the rail station, paid at its sign (D66).
     pub station_price: u32,
+    /// The prices of its second and third flatcars, paid at the same sign
+    /// (D85).
+    pub station_car_2_price: u32,
+    pub station_car_3_price: u32,
     /// The price of the mill, paid at its sign (D77).
     pub mill_price: u32,
     /// The price of the truck's small trailer, on sale once the truck is owned
@@ -336,6 +355,8 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder => owned(world, Item::Tractor),
         Item::Rack => owned(world, Item::Workshop),
         Item::Planter => owned(world, Item::Cow),
+        Item::StationCar2 => owned(world, Item::Station),
+        Item::StationCar3 => owned(world, Item::StationCar2),
         _ => true,
     }
 }
@@ -382,6 +403,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         events.push(Event::LotBlocked { item, by });
         return false;
     }
+    if let Some(index) = [Item::StationCar2, Item::StationCar3].iter().position(|&car| car == item)
+        && let Some(by) = crate::station::car_blocker(world, index + 1)
+    {
+        events.push(Event::LotBlocked { item, by });
+        return false;
+    }
     if item == Item::Mill
         && let Some(by) = crate::mill::blocker(world)
     {
@@ -405,6 +432,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
         Item::Bridge => crate::river::repair(world),
         Item::Station => crate::station::build(world),
+        Item::StationCar2 | Item::StationCar3 => crate::station::couple(world),
         Item::Mill => crate::mill::build(world),
         Item::Barn => crate::barn::start(world),
         Item::Workshop => crate::workshop::raise(world),
@@ -435,6 +463,8 @@ pub fn check(world: &World) -> Result<(), String> {
         (Item::Capacity3, Item::Capacity2),
         (Item::TruckTrailer, Item::Truck),
         (Item::Planter, Item::Cow),
+        (Item::StationCar2, Item::Station),
+        (Item::StationCar3, Item::StationCar2),
     ] {
         if owned(world, item) && !owned(world, before) {
             return Err(format!("{item:?} is owned without {before:?}"));

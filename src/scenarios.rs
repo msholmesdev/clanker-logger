@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 75] = [
+pub const STARTS: [&str; 76] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -57,6 +57,7 @@ pub const STARTS: [&str; 75] = [
     "station",
     "station_built",
     "station_loaded",
+    "station_cars",
     "log_deck",
     "mill",
     "mill_built",
@@ -845,6 +846,24 @@ pub fn build(world: &mut World, name: &str) {
             world.player.facing = Facing::Left;
             world.rail.until = TRAIN_DUE_IN;
             world.rail.next = Facing::Up;
+        }
+        // `station_loaded` with the station's second and third flatcars
+        // bought (D85) and every car full, 18 logs, the pieces of `pieces`
+        // over and over.
+        "station_cars" => {
+            build(world, "station_loaded");
+            world.bought.extend([Item::StationCar2, Item::StationCar3]);
+            station::couple(world);
+            let capacity = station::capacity(world) as usize;
+            let like = world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default();
+            let mut car = Vec::new();
+            for index in 0..capacity {
+                let id = world.ids.next_id();
+                car.push(Piece { id, ..like[index % like.len()].clone() });
+            }
+            if let Some(station) = world.station.as_mut() {
+                station.car = car;
+            }
         }
         // The station bought and a few trains' loads on the log deck by the
         // crossing (D74): the four pieces of `pieces`, two 11 m pine trunks and
