@@ -54,6 +54,7 @@ pub mod haul;
 pub mod log_deck;
 pub mod mill;
 pub mod hud;
+pub mod lights;
 pub mod menu;
 pub mod orders;
 pub mod overview;

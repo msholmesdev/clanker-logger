@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The truck and the tractor have headlights: at night the one you drive lights the way ahead, and your lantern is off while you're at the wheel.
+- Lights no longer stack too bright: standing under a lamp post or by a window, your lantern gives way to it, and no spot gets brighter than one full light.
+
 ## Interface
 
 ## Fixes
