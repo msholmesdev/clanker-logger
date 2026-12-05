@@ -103,6 +103,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::MillLoaded { .. } => "bed",
         Event::CabinLog { .. } => "stack",
         Event::CabinRepaired => "bought",
+        Event::KilnLoaded { .. } => "stack",
+        Event::KilnLit { .. } => "kiln_lit",
+        Event::CharcoalTaken { .. } => "lift",
         Event::Launched { .. } => "splash",
         Event::Landed { .. } => "stack",
         Event::FellRefused { .. }
@@ -113,6 +116,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::CarFull { .. }
         | Event::MillFull { .. }
         | Event::CabinRefused { .. }
+        | Event::KilnRefused { .. }
         | Event::SleepRefused
         | Event::TrailerFull { .. }
         | Event::SwapRefused { .. }
@@ -154,6 +158,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::OrderRotated { .. }
         | Event::TreeGrown { .. }
         | Event::BarnBuilt
+        | Event::CharcoalMade { .. }
         | Event::Startled { .. }
         | Event::Traveled { .. }
         | Event::StoodUp { .. }

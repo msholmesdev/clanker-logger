@@ -83,6 +83,7 @@ station_price = 4000    # the rail station (D66), paid at the sign on its site
 station_car_2_price = 3000  # the station's second flatcar (D85), paid at the same sign once it stands
 station_car_3_price = 5000  # its third, once the second is owned
 mill_price = 1500       # the mill on the river's far east (D77), paid at the sign in its yard
+kiln_price = 1500       # the big kiln (D86), in the warehouse's menu once the old kiln at the cabin has fired
 truck_trailer_price = 800 # the truck's small trailer (D67), at the garage once the truck is owned
 
 [workshop]
@@ -106,6 +107,7 @@ planter = { pay = 50, strokes = 6 }     # 2 pine 1 m
 picnic = { pay = 150, strokes = 12 }    # 3 pine 2 m
 signpost = { pay = 50, strokes = 6 }    # pine 1.5 m and 0.5 m
 mailbox = { pay = 45, strokes = 5 }     # pine 1 m and 0.5 m
+charcoal = { pay = 20, strokes = 0 }    # a bag of charcoal, made by the kilns (D86), not the workshop: its strokes unused
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)
@@ -214,6 +216,15 @@ drift = 12.0            # pixels a second a log floats down the river, west, fro
 
 [cabin]
 needs = [4.0, 4.0, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]  # the logs, by length in meters, of any wood, that make the cabin on the far bank whole (D79)
+
+[kiln]
+short = 1.0             # the longest piece a kiln's charge takes, in meters (D86)
+old_fuel = 2.0          # the old kiln at the cabin: its fuel log, at least this long,
+old_charge = 4.0        #   its charge, in meters of short wood,
+old_bags = 2            #   and the bags of charcoal it makes by the next morning
+big_fuel = 4.0          # the big kiln at home, on sale once the old one has fired
+big_charge = 30.0
+big_bags = 12
 
 [wind]
 one_in = 2              # one day in this many is breezy, by a hash of its count, the first always (D71)

@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 76] = [
+pub const STARTS: [&str; 78] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -64,6 +64,8 @@ pub const STARTS: [&str; 76] = [
     "afloat",
     "cabin",
     "cabin_whole",
+    "kiln",
+    "kiln_big",
     "workshop",
     "decorating",
     "yard",
@@ -931,12 +933,49 @@ pub fn build(world: &mut World, name: &str) {
             world.cabin.whole = true;
             world.clock.tick = world.tuning.clock.bounds()[0];
         }
+        // The cabin whole, in the old kiln's zone beside it with empty hands,
+        // facing it (D86).
+        "kiln" => {
+            build(world, "cabin");
+            world.cabin.whole = true;
+            let zone = crate::kiln::zone(world, crate::kiln::Which::Old);
+            let feet = zone.center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
+        // The old kiln fired and the big kiln bought, the logger in its zone
+        // with empty hands, facing it, the three bigger warehouses owned and
+        // the stock the pine of `KILN_STOCK` (D86).
+        "kiln_big" => {
+            world.kilns.fired = true;
+            world.bought.extend([Item::Capacity, Item::Capacity2, Item::Capacity3, Item::Kiln]);
+            world.stock = (KILN_STOCK.iter())
+                .map(|&half_meters| Piece {
+                    id: world.ids.next_id(),
+                    species: Species::Pine,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                })
+                .collect();
+            let zone = crate::kiln::zone(world, crate::kiln::Which::Big);
+            let feet = zone.center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
         other => panic!(
             "no start `{other}`; the starts are {}",
             STARTS.join(", ")
         ),
     }
 }
+
+/// The stock of `kiln_big`, in half meters: a 4 m log for the fuel and a
+/// 2 m one too short for it, 24 of 1 m and 12 of 0.5 m, the 30 m of its charge,
+/// and a 1.5 m piece no kiln takes.
+pub const KILN_STOCK: [u32; 39] = [
+    8, 4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+];
 
 /// Where `wildlife` stands each animal, from the logger's feet.
 pub const WILDLIFE: [(animals::Kind, Vec2); 4] = [

@@ -43,6 +43,8 @@ pub enum Offer {
     Mill,
     /// Put the log held on the cabin's pile, in its zone (D79).
     Cabin,
+    /// Put the log held in a kiln, in its zone (D86).
+    Kiln,
     /// Put the log held on the truck's bed, the truck in reach.
     Truck,
     /// Set the log held down beyond the grapple's end.
@@ -113,6 +115,8 @@ pub fn offer(world: &World) -> Option<Offer> {
         Offer::Mill
     } else if crate::cabin::in_zone(world) {
         Offer::Cabin
+    } else if crate::kiln::in_zone(world) {
+        Offer::Kiln
     } else if warehouse::in_zone(world) {
         Offer::Stock
     } else if truck_at(world) {
@@ -161,6 +165,13 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
         Some(Offer::Cabin) => {
             let mut held: Vec<Piece> = world.tractor.as_mut().and_then(|tractor| tractor.jaws.take()).into_iter().collect();
             crate::cabin::take(world, &mut held, events);
+            if let Some(tractor) = world.tractor.as_mut() {
+                tractor.jaws = held.pop();
+            }
+        }
+        Some(Offer::Kiln) => {
+            let mut held: Vec<Piece> = world.tractor.as_mut().and_then(|tractor| tractor.jaws.take()).into_iter().collect();
+            crate::kiln::take(world, &mut held, events);
             if let Some(tractor) = world.tractor.as_mut() {
                 tractor.jaws = held.pop();
             }

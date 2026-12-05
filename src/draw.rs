@@ -53,6 +53,8 @@ enum Thing {
     /// The cabin on the far bank, and the logs piled beside it (D79).
     Cabin,
     CabinPile,
+    /// A kiln and the bags waiting beside it (D86).
+    Kiln(crate::kiln::Which),
     /// A good set down on the homestead (D70): an index into its decorations.
     Decor(usize),
 }
@@ -89,6 +91,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     decor::draw_ghost(world, d);
     animals::draw_flying(world, view, d);
     smoke::draw(world, d);
+    crate::kiln::draw_smoke(world, d);
     wind::draw(world, &world.map, &world.trees, d);
     clock::draw_lights(world, d);
     debug(world, view, d);
@@ -110,6 +113,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     station::draw_shadow(world, d);
     crate::mill::draw_shadow(world, d);
     crate::cabin::draw_shadow(world, d);
+    crate::kiln::draw_shadow(world, d);
     trees::draw_shadows(&world.trees, &world.stumps, &world.map, view, d);
     planting::draw_shadows(world, view, d);
     decor::draw_shadows(world, view, d);
@@ -131,6 +135,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     crate::mill::draw_ground(world, view, d);
     crate::boom::draw_ground(world, d);
     crate::cabin::draw_ground(world, d);
+    crate::kiln::draw_ground(world, d);
     cow::draw_ground(world, d);
     trailer::draw_ground(world, d);
     truck_trailer::draw_ground(world, d);
@@ -202,6 +207,9 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
         if let Some(pile) = pile {
             things.push((pile, Thing::CabinPile));
         }
+    }
+    for (foot, which) in crate::kiln::feet(world) {
+        things.push((foot, Thing::Kiln(which)));
     }
     if let Some((house, cars)) = station::feet(world) {
         things.push((house, Thing::StationHouse));
@@ -277,6 +285,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Mill => crate::mill::draw_house(world, d),
             Thing::Cabin => crate::cabin::draw_house(world, d),
             Thing::CabinPile => crate::cabin::draw_pile(world, d),
+            Thing::Kiln(which) => crate::kiln::draw(world, which, d),
             Thing::Decor(index) => decor::draw(world, index, d),
             Thing::Player if decor::seated(world) => {
                 if let Some((feet, _)) = decor::sitting(world) {

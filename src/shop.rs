@@ -17,6 +17,8 @@
 //! is paid for at the sign on its site, as the bridge's repair is, and
 //! refused with anything on its cells; its sign then sells a second
 //! flatcar and a third (D85), each refused with anything on its cells. The
+//! warehouse sells the big kiln once the old kiln at the cabin has fired
+//! (D86), refused like the workshop with something on its lot. The
 //! warehouse sells a
 //! second and a third bigger warehouse, each once the one before it is owned,
 //! and the garage the truck's small trailer once the truck is (D67, D68).
@@ -85,11 +87,14 @@ pub enum Item {
     /// The mill (D77), paid at the sign in its yard, not in a menu, which
     /// sends logs down the river to the boom below the barn.
     Mill,
+    /// The big kiln (D86), on sale once the old kiln at the cabin has fired,
+    /// which burns short wood from stock into bags of charcoal.
+    Kiln,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 20] = [
+    pub const ALL: [Item; 21] = [
         Item::Cow,
         Item::Planter,
         Item::Capacity,
@@ -100,6 +105,7 @@ impl Item {
         Item::Workshop,
         Item::Rack,
         Item::Barn,
+        Item::Kiln,
         Item::BowSaw,
         Item::Truck,
         Item::TruckTrailer,
@@ -128,6 +134,7 @@ impl Item {
             Item::Grinder => tuning.grinder_price,
             Item::Workshop => tuning.workshop_price,
             Item::Barn => tuning.barn_price,
+            Item::Kiln => tuning.kiln_price,
             Item::Tractor => tuning.tractor_price,
             Item::Trailer => tuning.trailer_price,
             Item::Grapple => tuning.grapple_price,
@@ -159,6 +166,7 @@ impl Item {
             Item::Grinder => "Stump grinder".to_string(),
             Item::Workshop => "Workshop".to_string(),
             Item::Barn => "Barn".to_string(),
+            Item::Kiln => "Big kiln".to_string(),
             Item::Tractor => "Tractor".to_string(),
             Item::Trailer => "Log trailer".to_string(),
             Item::Grapple => "Log grapple".to_string(),
@@ -224,6 +232,12 @@ impl Item {
                 tuning.station.capacity
             ),
             Item::Mill => "Logs put in float down the river to the boom below the barn.".to_string(),
+            Item::Kiln => format!(
+                "Burns a {} m log and {} m of short wood into {} bags.",
+                crate::bucking::meters_text((tuning.kiln.big_fuel * 2.0).round() as u32),
+                crate::bucking::meters_text((tuning.kiln.big_charge * 2.0).round() as u32),
+                tuning.kiln.big_bags
+            ),
             Item::Rack => format!(
                 "Holds {} pieces of {} m or less, besides the woodpile.",
                 tuning.workshop.rack,
@@ -242,7 +256,8 @@ impl Item {
             | Item::Saplings
             | Item::SaplingCrate
             | Item::Workshop
-            | Item::Barn => Some(Store::Warehouse),
+            | Item::Barn
+            | Item::Kiln => Some(Store::Warehouse),
             Item::Cow | Item::Planter => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck
@@ -324,6 +339,8 @@ pub struct ShopTuning {
     pub station_car_3_price: u32,
     /// The price of the mill, paid at its sign (D77).
     pub mill_price: u32,
+    /// The price of the big kiln (D86).
+    pub kiln_price: u32,
     /// The price of the truck's small trailer, on sale once the truck is owned
     /// (D67).
     pub truck_trailer_price: u32,
@@ -357,6 +374,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::Planter => owned(world, Item::Cow),
         Item::StationCar2 => owned(world, Item::Station),
         Item::StationCar3 => owned(world, Item::StationCar2),
+        Item::Kiln => world.kilns.fired,
         _ => true,
     }
 }
@@ -421,6 +439,12 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         events.push(Event::LotBlocked { item, by });
         return false;
     }
+    if item == Item::Kiln
+        && let Some(by) = crate::kiln::blocker(world)
+    {
+        events.push(Event::LotBlocked { item, by });
+        return false;
+    }
     world.money -= price;
     if item.once() {
         world.bought.push(item);
@@ -436,6 +460,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Mill => crate::mill::build(world),
         Item::Barn => crate::barn::start(world),
         Item::Workshop => crate::workshop::raise(world),
+        Item::Kiln => crate::kiln::raise(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),
         _ => {}
     }

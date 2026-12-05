@@ -143,8 +143,10 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     // owned, the tractor once the barn stands (D56) and the trailer once the
     // tractor is owned (D58), each bigger warehouse once the one before it
     // is, the truck's trailer once the truck is (D67, D68), the rack once
-    // the workshop is (D69), and the seed planter once the cow is (D73).
+    // the workshop is (D69), the seed planter once the cow is (D73), and the
+    // big kiln once the old kiln has fired (D86).
     let mut owner = world.clone();
+    owner.kilns.fired = true;
     owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop, Item::Cow]);
     owner.barn = Some(logger::Barn { built: true });
     // The workshop's own menu sells its offcut rack (D69).
