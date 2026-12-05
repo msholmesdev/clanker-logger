@@ -255,6 +255,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     planting::grow(world, events);
     // The barn's site stands as a barn, slept or not (D56).
     crate::barn::morning(world, events);
+    // A kiln burning is charcoal by morning, slept or not (D86).
+    crate::kiln::morning(world, events);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
@@ -371,6 +373,11 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         // The lamp posts set down on the homestead (D70), as the square's lamps.
         for (id, at) in crate::decor::lamps(world) {
             lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, crate::decor::LAMP_LIGHT_TAG, id));
+        }
+        // The glow at a burning kiln's firebox (D86).
+        for (id, at) in crate::kiln::glows(world) {
+            let color = scale(tuning.lantern_color, bright);
+            lights.add(d, Spec::round(at, tuning.window_radius, color, 3, crate::kiln::GLOW_TAG, id));
         }
         for (index, window) in WINDOWS.iter().enumerate() {
             let at = world.warehouse_base() + *window;

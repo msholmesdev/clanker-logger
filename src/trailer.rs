@@ -386,6 +386,22 @@ pub fn at_cabin(world: &World) -> bool {
     crate::cabin::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
+/// Whether a part of the trailer, or the tractor's middle, is in the zone of
+/// a kiln that stands (D86), and which.
+pub fn at_kiln(world: &World) -> Option<crate::kiln::Which> {
+    let trailer = world.trailer.as_ref()?;
+    if let Some(which) = crate::kiln::at(world) {
+        return Some(which);
+    }
+    let parts = trailer.parts(world.tuning.trailer.span);
+    (crate::kiln::Which::BOTH.into_iter()).find(|&which| {
+        crate::kiln::stands(world, which) && {
+            let zone = crate::kiln::zone(world, which);
+            parts.iter().any(|part| part.overlaps(zone))
+        }
+    })
+}
+
 /// The trailer's part of a step in the tractor, after `b` and the barn's
 /// swap, with the rear's key: hitched, a fresh press in the drop zone unloads,
 /// and the key held at a log in reach winches it on. Returns whether the
@@ -414,6 +430,14 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     if key.fresh && loaded && at_cabin(world) {
         let mut load = world.trailer.as_mut().map(|trailer| std::mem::take(&mut trailer.load)).unwrap_or_default();
         crate::cabin::take(world, &mut load, events);
+        if let Some(trailer) = world.trailer.as_mut() {
+            trailer.load = load;
+        }
+        return true;
+    }
+    if key.fresh && loaded && let Some(which) = at_kiln(world) {
+        let mut load = world.trailer.as_mut().map(|trailer| std::mem::take(&mut trailer.load)).unwrap_or_default();
+        crate::kiln::take_into(world, which, &mut load, events);
         if let Some(trailer) = world.trailer.as_mut() {
             trailer.load = load;
         }

@@ -110,6 +110,9 @@ pub struct Kept {
     /// The cabin on the far bank: the logs brought, whether it is whole, and
     /// the bed last slept in, where a load wakes the logger (D79).
     pub cabin: crate::Cabin,
+    /// The kilns' fuel, charge and bags, whether they burn, and whether the
+    /// old one has fired (D86); the big kiln itself is among what was bought.
+    pub kilns: crate::Kilns,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -146,6 +149,7 @@ impl Default for Kept {
             mill: Vec::new(),
             decor: Vec::new(),
             cabin: crate::Cabin::default(),
+            kilns: crate::Kilns::default(),
             next_id: 0,
         }
     }
@@ -225,6 +229,7 @@ pub fn kept(world: &World) -> Kept {
         mill: crate::mill::all(world),
         decor: world.yard.placed.clone(),
         cabin: world.cabin.clone(),
+        kilns: world.kilns.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -313,8 +318,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         crate::mill::build(&mut world);
         crate::mill::queue(&mut world, kept.mill);
     }
-    // The workshop's lean-to, on its cells (D69).
+    // The workshop's lean-to, on its cells (D69), and the big kiln on its lot
+    // (D86), with the kilns as they were left.
     crate::workshop::raise(&mut world);
+    crate::kiln::raise(&mut world);
+    world.kilns = kept.kilns;
     // A save is made at a morning, so a barn bought stands built (D56).
     if crate::barn::owned(&world) {
         crate::barn::raise(&mut world);
@@ -399,6 +407,10 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     kept.station.iter_mut().for_each(piece);
     kept.mill.iter_mut().for_each(piece);
     kept.cabin.logs.iter_mut().for_each(piece);
+    for kiln in [&mut kept.kilns.old, &mut kept.kilns.big] {
+        kiln.fuel.iter_mut().for_each(piece);
+        kiln.charge.iter_mut().for_each(piece);
+    }
     for order in &mut kept.orders {
         order.id = id(order.id);
     }

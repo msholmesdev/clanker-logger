@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, errand, folk, planting, quests, town, warehouse, workshop};
+use crate::{Facing, Item, Tool, animals, errand, folk, kiln, planting, quests, town, warehouse, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -186,6 +186,17 @@ pub enum Event {
     CabinRefused { piece: u32, half_meters: u32 },
     /// The last log it needed made the cabin whole.
     CabinRepaired,
+    /// `pieces` went into kiln `kiln` (D86), which has its fuel in or not and
+    /// `charge` half meters of its charge now.
+    KilnLoaded { kiln: kiln::Which, pieces: u32, fuel: bool, charge: u32 },
+    /// Kiln `kiln` took nothing, `why`: piece `piece`, or from stock.
+    KilnRefused { kiln: kiln::Which, piece: Option<u32>, why: kiln::Refusal },
+    /// Kiln `kiln`, full, lit, to burn till morning.
+    KilnLit { kiln: kiln::Which },
+    /// Kiln `kiln` burned through the night into `bags` bags of charcoal.
+    CharcoalMade { kiln: kiln::Which, bags: u32 },
+    /// The logger took `count` bags of charcoal from beside kiln `kiln`.
+    CharcoalTaken { kiln: kiln::Which, count: u32 },
     /// `a` at the cabin's door by day: sleep comes only from dusk to dawn.
     SleepRefused,
     /// Log `piece` slid down the mill's chute into the river.

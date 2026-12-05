@@ -226,7 +226,8 @@ fn about(world: &World) -> bool {
 /// Where the good in the arms would stand set down now, and whether it may.
 pub fn spot(world: &World) -> Option<Spot> {
     let arms = world.arms?;
-    if !about(world) {
+    // Charcoal (D86) is sold, not set down.
+    if !about(world) || !arms.good.decor() {
         return None;
     }
     let ahead = planting::ahead(&world.player, &world.map)?;
@@ -261,6 +262,13 @@ pub fn kept_clear(world: &World) -> Vec<Rect> {
     if crate::station::site(map).is_some() {
         rects.extend(crate::station::solid(map).into_iter().map(|cell| map.cell_rect(cell)));
         rects.push(crate::station::zone(map));
+    }
+    // Each kiln's footprint and its zone (D86), the big one once bought.
+    for which in crate::kiln::Which::BOTH {
+        if crate::kiln::stands(world, which) {
+            rects.push(crate::kiln::rect(world, which, crate::kiln::house(which)));
+            rects.push(crate::kiln::zone(world, which));
+        }
     }
     // The mill's footprint, its loading zone and its chute (D77).
     if crate::mill::site(map).is_some() {
@@ -567,6 +575,8 @@ fn sprite(good: Good) -> (&'static str, Vec2) {
         Good::Picnic => ("picnic", Vec2::ZERO),
         Good::Signpost => ("signpost", Vec2::ZERO),
         Good::Mailbox => ("mailbox", Vec2::ZERO),
+        // Never set down (`Good::decor`): the bag as carried, should one be.
+        Good::Charcoal => ("ware", Vec2::ZERO),
     }
 }
 
@@ -646,6 +656,9 @@ pub fn check(world: &World) -> Result<(), String> {
     let map = &world.map;
     let mut taken: Vec<Cell> = Vec::new();
     for decor in &world.yard.placed {
+        if !decor.good.decor() {
+            return Err(format!("decoration {} is {:?}, never set down", decor.id, decor.good));
+        }
         let cells = decor.cells();
         if cells.len() != decor.under.len() {
             return Err(format!("decoration {} has {} cells and {} grounds", decor.id, cells.len(), decor.under.len()));

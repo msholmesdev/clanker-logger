@@ -55,6 +55,7 @@ pub mod haul;
 pub mod log_deck;
 pub mod mill;
 pub mod hud;
+pub mod kiln;
 pub mod lights;
 pub mod menu;
 pub mod orders;
@@ -94,6 +95,7 @@ use serde::{Deserialize, Serialize};
 pub use animals::{Animal, AnimalsTuning, Wildlife};
 pub use bucking::{BuckingTuning, Cut};
 pub use cabin::{Cabin, CabinTuning};
+pub use kiln::{Kilns, KilnTuning};
 pub use clock::{Clock, ClockTuning};
 pub use cow::{Cow, CowTuning};
 pub use event::Event;
@@ -158,6 +160,8 @@ pub struct Tuning {
     pub station: StationTuning,
     pub mill: MillTuning,
     pub cabin: CabinTuning,
+    /// The kilns (D86).
+    pub kiln: KilnTuning,
     pub wind: wind::WindTuning,
 }
 
@@ -263,6 +267,10 @@ pub struct World {
     /// the bed last slept in (D79).
     #[serde(default)]
     pub cabin: Cabin,
+    /// The old kiln at the cabin and the big one at home, and their charcoal
+    /// (D86).
+    #[serde(default)]
+    pub kilns: Kilns,
     /// The rail line: the schedule, the train out on it, and its smoke.
     pub rail: Rail,
     /// The day's count, the step of the day, and sleep.
@@ -478,6 +486,7 @@ impl Game for World {
             station: None,
             mill: None,
             cabin: Cabin::default(),
+            kilns: Kilns::default(),
             rail,
             clock: Clock::new(),
             wildlife: Wildlife::new(seed),
@@ -487,9 +496,11 @@ impl Game for World {
             prev_input: Input::NONE,
         };
         cabin::stand(&mut world);
+        kiln::stand(&mut world);
         let start = world.tuning.start.clone();
         scenarios::build(&mut world, &start);
         workshop::raise(&mut world);
+        kiln::raise(&mut world);
         cow::arrive(&mut world);
         truck::arrive(&mut world);
         truck_trailer::step(&mut world);
@@ -552,6 +563,7 @@ impl Game for World {
                 || tractor::press(self, input, events)
                 || trailer::press(self, input, events)
                 || cow::press(self, input, events)
+                || kiln::press(self, input, events)
                 || river::press(self, input, events)
                 || station::press(self, input, events)
                 || mill::press(self, input, events)
@@ -632,6 +644,7 @@ impl Game for World {
         log_deck::check(self)?;
         mill::check(self)?;
         cabin::check(self)?;
+        kiln::check(self)?;
         boom::check(self)?;
         clock::check(self)?;
         animals::check(self)?;

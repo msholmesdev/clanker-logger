@@ -336,7 +336,8 @@ pub fn offer(world: &World) -> Option<Offer> {
         let zone = warehouse::in_zone(world)
             || crate::station::in_zone(world)
             || crate::mill::in_zone(world)
-            || crate::cabin::in_zone(world);
+            || crate::cabin::in_zone(world)
+            || crate::kiln::in_zone(world);
         if cow.load.is_some() && zone {
             return Some(Offer::Deliver);
         }
@@ -365,6 +366,10 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
             }
             Some(Offer::Deliver) if crate::cabin::in_zone(world) => {
                 crate::cabin::load_piece(world, events);
+                return true;
+            }
+            Some(Offer::Deliver) if crate::kiln::in_zone(world) => {
+                crate::kiln::load_piece(world, events);
                 return true;
             }
             Some(Offer::Deliver) => {

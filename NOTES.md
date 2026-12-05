@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- An old stone kiln stands in ruins beside the cabin. Once the cabin is fixed, feed it a log of 2 m or more and 4 m of pieces 1 m or shorter: it burns overnight into 2 bags of charcoal, which sell at the general store for $20 each.
+- After the old kiln's first firing, the warehouse sells a big kiln for $1,500. It stands south of the yard, loads straight from stock, and turns a 4 m log and 30 m of short wood into 12 bags overnight.
 - The mill's loading zone on the river's south bank is gone: logs go into the river only from the zone beside the mill, so maple has to cross the river first.
 
 ## Interface

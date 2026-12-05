@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, Offer};
 use crate::planting::{self, Refusal};
-use crate::{Piece, Tab, World, bucking, cabin, cow, felling, haul, mill, river, station, town, truck, warehouse};
+use crate::{Piece, Tab, World, bucking, cabin, cow, felling, haul, kiln, mill, river, station, town, truck, warehouse};
 
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
@@ -218,13 +218,21 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(into_river_with(world, truck.load.len(), "Z"));
         } else if cabin::in_zone(world) && !truck.load.is_empty() {
             hints.push(cabin_with(world, &truck.load, "Z"));
+        } else if let Some(which) = kiln::at(world)
+            && !truck.load.is_empty()
+        {
+            hints.push(kiln_with(world, which, &truck.load, "Z"));
         }
         if truck::exit_spot(world).is_some() {
             hints.push(key("X", "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
-        let zone = warehouse::in_zone(world) || station::in_zone(world) || mill::in_zone(world) || cabin::in_zone(world);
+        let zone = warehouse::in_zone(world)
+            || station::in_zone(world)
+            || mill::in_zone(world)
+            || cabin::in_zone(world)
+            || kiln::in_zone(world);
         if !truck.empty() && !zone {
             hints.push(note(&format!("load {}/{}", truck::loads(truck), truck::capacity(world))));
         }
@@ -286,6 +294,8 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(into_river_with(world, 1, "Z"));
         } else if cabin::in_zone(world) {
             hints.push(cabin_with(world, std::slice::from_ref(piece), "Z"));
+        } else if let Some(which) = kiln::at(world) {
+            hints.push(kiln_with(world, which, std::slice::from_ref(piece), "Z"));
         } else if truck::can_load(world) {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
             hints.push(if truck::full(world) {
@@ -346,6 +356,12 @@ fn keys(world: &World) -> Vec<Hint> {
         Some(cow::Offer::Deliver) if cabin::in_zone(world) => {
             hints.push(cabin_with(world, cow::led_load(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), "Z"))
         }
+        Some(cow::Offer::Deliver) if kiln::in_zone(world) => {
+            if let Some(which) = kiln::at(world) {
+                let load: Vec<Piece> = cow::led_load(world).into_iter().cloned().collect();
+                hints.push(kiln_with(world, which, &load, "Z"));
+            }
+        }
         Some(cow::Offer::Deliver) => hints.push(deliver_put(world)),
         Some(cow::Offer::Swap(_)) if cow::led_load(world).is_some() => hints.push(note("unload sled to swap")),
         Some(cow::Offer::Swap(hitch)) => hints.push(key("Z", &format!("hitch {}", hitch.name()))),
@@ -378,6 +394,19 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if cabin::in_zone(world) && hints.is_empty() && cow::led_load(world).is_none() {
         hints.push(cabin_needs(world));
+    }
+    if let Some(which) = kiln::at(world)
+        && cow::led_load(world).is_none()
+        && hints.is_empty()
+    {
+        match kiln::offer(world) {
+            Some(kiln::Offer::Bags(count)) => hints.push(key("Z", &format!("take charcoal {count}"))),
+            Some(kiln::Offer::Stock) if !kiln::from_stock_picks(world, which).is_empty() => {
+                hints.push(key("Z", "load from stock"));
+            }
+            _ => {}
+        }
+        hints.push(kiln_status(world, which, !hints.is_empty()));
     }
     if cabin::at_door(world) {
         hints.push(if crate::clock::can_sleep(world) { key("Z", "sleep") } else { note("sleep after dusk") });
@@ -520,6 +549,10 @@ fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
         Offer::Car => load_car_with(world, end.key()),
         Offer::Mill => into_river_with(world, 1, end.key()),
         Offer::Cabin => cabin_with(world, grapple::held(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), end.key()),
+        Offer::Kiln => match kiln::at(world) {
+            Some(which) => kiln_with(world, which, grapple::held(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), end.key()),
+            None => return,
+        },
         Offer::Truck if held > world.tuning.truck.bed_half_meters => note("too long for truck"),
         Offer::Truck => {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
@@ -552,6 +585,11 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
     } else if count > 0 && crate::trailer::at_cabin(world) {
         let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
         hints.push(cabin_with(world, load, end.key()));
+    } else if count > 0
+        && let Some(which) = crate::trailer::at_kiln(world)
+    {
+        let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
+        hints.push(kiln_with(world, which, load, end.key()));
     } else if count > 0 && crate::trailer::in_zone(world) {
         let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
         hints.push(unload_with(world, load, 0, end.key()));
@@ -703,6 +741,58 @@ fn cabin_with(world: &World, pieces: &[Piece], key_name: &'static str) -> Hint {
         (0, _) => note("cabin needs none of these"),
         (1, _) => key(key_name, "fix cabin"),
         (count, _) => key(key_name, &format!("fix cabin {count}")),
+    }
+}
+
+/// What `key_name` does with `pieces` in kiln `which`'s zone (D86): how many
+/// it takes, and whether that lights it, or why it takes none.
+fn kiln_with(world: &World, which: kiln::Which, pieces: &[Piece], key_name: &'static str) -> Hint {
+    let (count, lit) = kiln::would_take(world, which, pieces);
+    if count == 0 {
+        let why = pieces.first().and_then(|piece| kiln::fits(world, which, piece.half_meters).err());
+        return note(&kiln_refused(world, which, why.unwrap_or(kiln::Refusal::Full)));
+    }
+    let what = if lit { "light kiln" } else { "load kiln" };
+    match count {
+        1 => key(key_name, what),
+        count => key(key_name, &format!("{what} {count}")),
+    }
+}
+
+/// Why kiln `which` takes nothing, as the bar says it.
+pub fn kiln_refused(world: &World, which: kiln::Which, why: kiln::Refusal) -> String {
+    let spec = kiln::spec(world, which);
+    match why {
+        kiln::Refusal::Cabin => "kiln: fix the cabin first".to_string(),
+        kiln::Refusal::Burning => "kiln burning till dawn".to_string(),
+        kiln::Refusal::Length => format!(
+            "kiln: {} m or less, fuel {} m+",
+            bucking::meters_text(spec.short),
+            bucking::meters_text(spec.fuel)
+        ),
+        kiln::Refusal::Fuelled => format!("kiln has its fuel: {} m or less", bucking::meters_text(spec.short)),
+        kiln::Refusal::Full => "kiln wood full: fuel it".to_string(),
+        kiln::Refusal::Nothing => "nothing in stock fits".to_string(),
+    }
+}
+
+/// What kiln `which` holds and still takes: "kiln: fuel 2 m+, wood 1.5/4 m",
+/// or `short`, after a key's hint, "no fuel, wood 1.5/4 m".
+pub fn kiln_status(world: &World, which: kiln::Which, short: bool) -> Hint {
+    let kiln = world.kilns.of(which);
+    if !kiln::works(world, which) {
+        return note(&kiln_refused(world, which, kiln::Refusal::Cabin));
+    }
+    if kiln.burning {
+        return note(&kiln_refused(world, which, kiln::Refusal::Burning));
+    }
+    let spec = kiln::spec(world, which);
+    let wood = format!("wood {}/{} m", bucking::meters_text(kiln.charged()), bucking::meters_text(spec.charge));
+    match (kiln.fuel.is_some(), short) {
+        (true, true) => note(&wood),
+        (true, false) => note(&format!("kiln: {wood}")),
+        (false, true) => note(&format!("no fuel, {wood}")),
+        (false, false) => note(&format!("kiln: fuel {} m+, {wood}", bucking::meters_text(spec.fuel))),
     }
 }
 

@@ -164,6 +164,27 @@ attack = 0.01
 decay = 0.18
 seconds = 0.5
 
+# A kiln full and lit (D86): the fire catching with a soft rush of air, and
+# the crackle of kindling after it.
+[kiln_lit]
+energy = -29
+
+[[kiln_lit.layer]]
+kind = "noise"
+filter = "low"
+hz = 700
+attack = 0.08
+decay = 0.25
+seconds = 0.7
+
+[[kiln_lit.layer]]
+kind = "grains"
+at = 0.12
+count = 14
+over = 0.6
+hz = [1800, 5000]
+each = [0.1, 0.35]
+
 # A piece goes down on the ground or onto the sled.
 [thud]
 preset = "thud"

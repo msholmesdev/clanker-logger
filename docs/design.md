@@ -184,6 +184,12 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - A cabin stands on the far bank at the end of the logging road's spur, a ruin from the start, never bought. Logs brought into the zone before it fix it up: by default 2 of 4 m, 3 of 2.5 m and 3 of 1.5 m, of any wood, by hand, on the sled, the truck, the trailer or in the grapple, and only those it still needs. The last makes it whole at once.
 - Whole, it is a second bed: `a` at its door from dusk to dawn sleeps as the warehouse's Sleep row does, and a save wakes the logger at the bed last slept in. It stores no logs: the train and the river bring far logs home.
 
+**Decided** (D86): charcoal.
+
+- An old stone kiln stands in ruins west of the cabin, never bought, working once the cabin is whole. A kiln takes a fuel log of at least 2 m and a charge of 4 m in pieces of 1 m or less, any wood, counted in meters, by every way the cabin takes logs; the wrong piece is refused. Full, it lights at once, smokes, and by the next morning, slept or not, holds 2 bags of charcoal. The first firing relights the ruin.
+- The bags wait beside the kiln; `a` with empty hands takes an armful of 2. They go to town in the arms or on the truck and sell at the general store for $20 each, half again on market day, or go back on the warehouse's shelf. They are not set down on the homestead.
+- Once the old kiln has fired, the warehouse's shop sells a big kiln for $1,500, standing at once on the grass south of the yard: a 4 m fuel log and 30 m of short wood make 12 bags. `a` in its zone with empty hands loads it from stock.
+
 ## Wildlife
 
 **Decided** (D36): deer, rabbits, foxes and small birds wander the grass on their own, to make the woods feel alive. They are flavor, not a task: they never block anything, and no save keeps them. On the wider map there are as many to a screen as the homestead had, some 200 in all. *Chosen for M11a* (D42)
