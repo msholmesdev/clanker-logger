@@ -78,6 +78,47 @@ kk.EEEEEEEEEE.kk
 kk..FFFFFFFF..kk
 kk............kk
 
+# The wheels turning (D82), drawn over the body with its origin, the frame
+# picked by how far it has rolled: from the side a spoke through the big rear
+# wheel's hub, turning clockwise facing right, and a dot round the small front
+# wheel's; from the front and from behind, the treads' lugs running down the
+# tires. No shade and no outline, only the pixels that move.
+sprite tractor_side_rear_wheel
+origin 13 11
+part hub
+p
+pose hub 4 10 hub 4 12
+pose hub 3 12 hub 5 10
+pose hub 3 11 hub 5 11
+pose hub 3 10 hub 5 12
+
+sprite tractor_side_front_wheel
+origin 13 11
+part hub
+p
+pose hub 15 11
+pose hub 16 11
+pose hub 17 12
+pose hub 16 13
+pose hub 15 13
+pose hub 14 12
+
+sprite tractor_front_wheels
+origin 8 11
+part lug
+o
+pose lug 0 6 lug 0 9 lug 1 5 lug 1 8 lug 2 12 lug 3 14 lug 12 14 lug 13 12 lug 14 5 lug 14 8 lug 15 6 lug 15 9
+pose lug 0 4 lug 0 7 lug 0 10 lug 1 6 lug 1 9 lug 2 13 lug 3 12 lug 12 12 lug 13 13 lug 14 6 lug 14 9 lug 15 4 lug 15 7 lug 15 10
+pose lug 0 5 lug 0 8 lug 1 4 lug 1 7 lug 1 10 lug 2 14 lug 3 13 lug 12 13 lug 13 14 lug 14 4 lug 14 7 lug 14 10 lug 15 5 lug 15 8
+
+sprite tractor_back_wheels
+origin 8 11
+part lug
+o
+pose lug 0 9 lug 0 12 lug 0 15 lug 0 18 lug 1 11 lug 1 14 lug 1 17 lug 2 3 lug 13 3 lug 14 11 lug 14 14 lug 14 17 lug 15 9 lug 15 12 lug 15 15 lug 15 18
+pose lug 0 10 lug 0 13 lug 0 16 lug 1 9 lug 1 12 lug 1 15 lug 1 18 lug 2 4 lug 3 3 lug 12 3 lug 13 4 lug 14 9 lug 14 12 lug 14 15 lug 14 18 lug 15 10 lug 15 13 lug 15 16
+pose lug 0 11 lug 0 14 lug 0 17 lug 1 10 lug 1 13 lug 1 16 lug 3 4 lug 12 4 lug 14 10 lug 14 13 lug 14 16 lug 15 11 lug 15 14 lug 15 17
+
 # The attachments, each in three views with the body's sizes and origins,
 # drawn for the front: `_side` out ahead of a tractor facing right, `_near`
 # below one facing down, and `_far` beyond one facing up, over its roof. On
@@ -397,3 +438,16 @@ kk........kk
 ............
 ............
 ............
+
+# A bunk's wheels turning (D82), seen from above: the treads' lugs running
+# the way it rolls, three frames running along x, then three along y.
+sprite bunk_wheels
+origin 6 6
+part lug
+o
+pose lug 3 0 lug 3 11 lug 5 1 lug 5 10 lug 6 0 lug 6 11 lug 8 1 lug 8 10
+pose lug 3 1 lug 3 10 lug 4 0 lug 4 11 lug 6 1 lug 6 10 lug 7 0 lug 7 11
+pose lug 4 1 lug 4 10 lug 5 0 lug 5 11 lug 7 1 lug 7 10 lug 8 0 lug 8 11
+pose lug 0 3 lug 0 6 lug 1 5 lug 1 8 lug 10 5 lug 10 8 lug 11 3 lug 11 6
+pose lug 0 4 lug 0 7 lug 1 3 lug 1 6 lug 10 3 lug 10 6 lug 11 4 lug 11 7
+pose lug 0 5 lug 0 8 lug 1 4 lug 1 7 lug 10 4 lug 10 7 lug 11 5 lug 11 8

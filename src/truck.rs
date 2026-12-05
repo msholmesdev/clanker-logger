@@ -576,6 +576,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.sprite(sprite(truck.facing), truck.middle())
         .flip_x(truck.facing == Facing::Left)
         .tag(TRUCK_TAG, 0);
+    crate::wheels::draw(crate::wheels::truck(truck.facing), truck.middle(), truck.facing, crate::wheels::TRUCK, d);
     draw_bed(&on_bed(world, truck), truck.middle(), &TRUCK_BED, d);
 }
 

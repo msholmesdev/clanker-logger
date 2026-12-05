@@ -19,9 +19,41 @@ ihhhhhhhhhhhhhhivvvvvvvvvvvE
 iiiiiiiiiiiiiiiivvvvvvvvvvvv
 pppppppppppppppppppppppppppp
 ..kkk..............kkk......
-.kkpkk............kkpkk.....
+.kkkkk............kkkkk.....
 .kkkkk............kkkkk.....
 ..kkk..............kkk......
+
+# The wheels turning (D82), drawn over the body with its origin, the frame
+# picked by how far it has rolled: a hub's dot round each wheel, clockwise
+# facing right, from the side; from the front and from behind, the treads'
+# lugs running down the tires. No shade and no outline, only the pixels that
+# move.
+sprite truck_side_wheels
+origin 14 9
+part hub
+p
+pose hub 2 10 hub 19 10
+pose hub 3 10 hub 20 10
+pose hub 4 10 hub 21 10
+pose hub 4 11 hub 21 11
+pose hub 3 11 hub 20 11
+pose hub 2 11 hub 19 11
+
+sprite truck_front_wheels
+origin 7 12
+part lug
+o
+pose lug 0 18 lug 1 17 lug 12 17 lug 13 18
+pose lug 0 16 lug 1 18 lug 12 18 lug 13 16
+pose lug 0 17 lug 1 16 lug 12 16 lug 13 17
+
+sprite truck_back_wheels
+origin 7 12
+part lug
+o
+pose lug 1 17 lug 12 17
+pose lug 0 16 lug 13 16
+pose lug 0 17 lug 1 16 lug 12 16 lug 13 17
 
 # From the front, facing down, 14 by 19: the bed behind the cab, then the
 # windshield, the hood, the headlights and the wheels.
@@ -93,9 +125,37 @@ ihhhhhhhhhhhhhhi
 iiiiiiiiiiiiiiii
 xppppppppppppppp
 ......kkk.......
-.....kkpkk......
+.....kkkkk......
 .....kkkkk......
 ......kkk.......
+
+# Its wheels turning (D82), as the truck's.
+sprite truck_trailer_side_wheels
+origin 8 5
+part hub
+p
+pose hub 6 6
+pose hub 7 6
+pose hub 8 6
+pose hub 8 7
+pose hub 7 7
+pose hub 6 7
+
+sprite truck_trailer_front_wheels
+origin 7 5
+part lug
+o
+pose lug 0 6 lug 0 9 lug 1 8 lug 12 8 lug 13 6 lug 13 9
+pose lug 0 7 lug 1 9 lug 12 9 lug 13 7
+pose lug 0 8 lug 13 8
+
+sprite truck_trailer_back_wheels
+origin 7 6
+part lug
+o
+pose lug 0 9 lug 13 9
+pose lug 0 10 lug 1 9 lug 12 9 lug 13 10
+pose lug 1 10 lug 12 10
 
 # From the front, facing down (the truck below it), 14 by 10: the box from
 # above, its front board, and a wheel each side.

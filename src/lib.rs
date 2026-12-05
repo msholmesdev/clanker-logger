@@ -83,6 +83,7 @@ pub mod truck;
 pub mod truck_trailer;
 pub mod warehouse;
 pub mod water;
+pub mod wheels;
 pub mod wind;
 pub mod wood;
 pub mod workshop;

@@ -6,11 +6,10 @@
 //! loading zone beside it outlined as the warehouse's drop zone is, and a
 //! chute from the zone down into the water. The sign stands at the head of the
 //! yard, on the landing's open dirt where the hill road ends, so no crown
-//! hides it (D78). Across the river, on the south bank, a second zone and
-//! chute are cleared with it, their chute's mouth in line with the north
-//! one's, so logs from the maple side go in without crossing (D78).
+//! hides it (D78). There is no zone on the south bank (D83): maple comes
+//! over the river some other way.
 //!
-//! Either zone takes logs as the station's does: the piece carried, the sled's
+//! The zone takes logs as the station's does: the piece carried, the sled's
 //! log, the trailer's logs, the grapple's log, and the pieces on the truck's
 //! bed, of any length, whole trunks too, as long as the river and the boom's
 //! landing have room for one more (`room`). Each slides down the chute into
@@ -47,13 +46,6 @@ pub const HOUSE: Part = ((18, 13), (5, 4));
 pub const ZONE: Part = ((11, 13), (5, 5));
 /// The chute from the zone's foot down to the water, drawn flat and walked.
 pub const CHUTE: Part = ((12, 18), (3, 2));
-/// The south bank's clearing, cleared with the yard (D78).
-pub const SOUTH_YARD: Part = ((6, 25), (16, 8));
-/// The south bank's loading zone.
-pub const SOUTH_ZONE: Part = ((11, 27), (5, 5));
-/// The south bank's chute, from the zone's head up into the water, its
-/// columns the north chute's, so both have one mouth.
-pub const SOUTH_CHUTE: Part = ((12, 25), (3, 2));
 /// The sign's cell, at the head of the yard on the landing's dirt, clear of
 /// every crown (D78).
 pub const SIGN: (i32, i32) = (3, 3);
@@ -138,26 +130,21 @@ pub fn rect(map: &Map, part: Part) -> Rect {
     Rect::new(first.x, first.y, last.right() - first.x, last.bottom() - first.y)
 }
 
-/// The north bank's loading zone's box.
+/// The loading zone's box.
 pub fn zone(map: &Map) -> Rect {
     rect(map, ZONE)
 }
 
-/// Both loading zones' boxes, the north bank's and the south bank's (D78).
-pub fn zones(map: &Map) -> [Rect; 2] {
-    [rect(map, ZONE), rect(map, SOUTH_ZONE)]
+/// The chute's box.
+pub fn chute(map: &Map) -> Rect {
+    rect(map, CHUTE)
 }
 
-/// Both chutes' boxes, the north bank's and the south bank's.
-pub fn chutes(map: &Map) -> [Rect; 2] {
-    [rect(map, CHUTE), rect(map, SOUTH_CHUTE)]
-}
-
-/// Whether the middle of the logger's feet is in a loading zone of a mill
-/// bought, on either bank, at home.
+/// Whether the middle of the logger's feet is in the loading zone of a mill
+/// bought, at home.
 pub fn in_zone(world: &World) -> bool {
     let middle = world.player.body.rect().center();
-    world.mill.is_some() && !town::here(world) && zones(&world.map).iter().any(|zone| zone.contains(middle))
+    world.mill.is_some() && !town::here(world) && zone(&world.map).contains(middle)
 }
 
 /// The logs the mill has sent off and not landed: in the chute and afloat.
@@ -223,8 +210,7 @@ pub fn blocker(world: &World) -> Option<Blocker> {
 /// Stands the mill: its yard cleared, its footprint solid, the mill's logs
 /// none unless it stood already, and the boom's landing and road laid.
 pub fn build(world: &mut World) {
-    let mut yard = cells(&world.map, YARD);
-    yard.extend(cells(&world.map, SOUTH_YARD));
+    let yard = cells(&world.map, YARD);
     crate::log_deck::clear(world, &yard);
     let house = cells(&world.map, HOUSE);
     for &cell in &house {
@@ -427,19 +413,16 @@ pub fn foot(world: &World) -> Option<i32> {
 
 /// The chute and the zone, flat on the ground, once the mill stands, and the
 /// logs afloat in `view`, on the water: hidden under the bridge's deck and
-/// the trestle, and rising and falling a pixel with the wave.
+/// the trestle column by column as they pass, and rising and falling a pixel
+/// with the wave.
 pub fn draw_ground(world: &World, view: Rect, d: &mut DrawList) {
     let Some(mill) = &world.mill else { return };
     if town::here(world) {
         return;
     }
     let map = &world.map;
-    let [north, south] = chutes(map);
-    draw_chute(north, false, d);
-    draw_chute(south, true, d);
-    for zone in zones(map) {
-        d.rect_outline(zone, warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
-    }
+    draw_chute(chute(map), d);
+    d.rect_outline(zone(map), warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
     if mill.afloat.is_empty() {
         return;
     }
@@ -452,28 +435,31 @@ pub fn draw_ground(world: &World, view: Rect, d: &mut DrawList) {
         }
         let middle = float.x + long / 2.0;
         let y = y_at(map, &course, middle);
-        let under = map.cell_at(vec2(middle, y)).and_then(|cell| map.kind(cell));
-        if matches!(under, Some(river::BRIDGE_KIND | rail::TRESTLE_KIND)) {
-            continue;
-        }
         let bob = if water::lifted(middle as i32, time) { 1.0 } else { 0.0 };
         let butt = vec2(float.x.round(), (y - bob).round());
-        cow::draw_log(butt, vec2(1.0, 0.0), &float.piece, (AFLOAT_TAG, float.piece.id), d);
+        let shows = |x: i32| !decked(map, vec2(x as f32 + 0.5, y));
+        cow::draw_log_east(butt, &float.piece, &shows, (AFLOAT_TAG, float.piece.id), d);
     }
 }
 
-/// A chute's planks and rails, the rails running 3 pixels on into the water:
-/// down for the north bank's, `up` for the south bank's.
-fn draw_chute(chute: Rect, up: bool, d: &mut DrawList) {
+/// Whether `at` is under a deck over the river: the bridge's or the
+/// trestle's, which a log afloat passes under column by column.
+pub fn decked(map: &Map, at: Vec2) -> bool {
+    let kind = map.cell_at(at).and_then(|cell| map.kind(cell));
+    matches!(kind, Some(river::BRIDGE_KIND | rail::TRESTLE_KIND))
+}
+
+/// The chute's planks and rails, the rails running 3 pixels on down into the
+/// water.
+fn draw_chute(chute: Rect, d: &mut DrawList) {
     d.rect(chute, PLANK).tag(CHUTE_TAG, 0);
     let mut y = chute.y + 3.0;
     while y < chute.bottom() {
         d.rect(Rect::new(chute.x, y, chute.w, 1.0), PLANK_DARK).tag(CHUTE_TAG, 0);
         y += 4.0;
     }
-    let (top, tall) = if up { (chute.y - 3.0, chute.h + 3.0) } else { (chute.y, chute.h + 3.0) };
     for x in [chute.x, chute.right() - 2.0] {
-        d.rect(Rect::new(x, top, 2.0, tall), RAIL_COLOR).tag(CHUTE_TAG, 0);
+        d.rect(Rect::new(x, chute.y, 2.0, chute.h + 3.0), RAIL_COLOR).tag(CHUTE_TAG, 0);
     }
 }
 

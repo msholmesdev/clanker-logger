@@ -583,6 +583,59 @@ pub fn draw_log(butt: Vec2, way: Vec2, piece: &Piece, (kind, id): (&'static str,
     }
 }
 
+/// A log lying east from `butt`, as `draw_log` draws it, but only on the
+/// columns `shows` keeps: a log afloat passing under a deck (D77). Each run of
+/// kept columns takes its share of the bark's lines and of the cut ends, and
+/// the crown's tip shows whole only with every column of it kept, and
+/// otherwise as the bark's middle two lines on its kept columns.
+pub fn draw_log_east(butt: Vec2, piece: &Piece, shows: &dyn Fn(i32) -> bool, (kind, id): (&'static str, u32), d: &mut DrawList) {
+    let (x0, y) = (butt.x.round() as i32, butt.y.round());
+    let long = piece.half_meters * PX_PER_M / 2;
+    if (x0..x0 + long as i32).all(shows) {
+        draw_log(butt, vec2(1.0, 0.0), piece, (kind, id), d);
+        return;
+    }
+    let bark = if piece.crown { (long as i32 - TIP as i32 + 2).max(1) } else { long as i32 };
+    let tip_from = if piece.crown { x0 + (long as i32 - TIP as i32).max(0) } else { x0 + long as i32 };
+    let tip_whole = piece.crown && (tip_from..x0 + long as i32).all(shows);
+    // The runs of kept columns between `from` and `to`, inclusive, and the
+    // lines of `rows` along each.
+    let runs = |from: i32, to: i32, rows: &[(usize, Color)], d: &mut DrawList| {
+        let mut x = from;
+        while x <= to {
+            if !shows(x) {
+                x += 1;
+                continue;
+            }
+            let start = x;
+            while x < to && shows(x + 1) {
+                x += 1;
+            }
+            for &(row, color) in rows {
+                let off = row as f32 - 3.0;
+                d.line(vec2(start as f32, y + off), vec2(x as f32, y + off), color).tag(kind, id);
+            }
+            x += 1;
+        }
+    };
+    let colors: Vec<(usize, Color)> = log_colors(piece.species).into_iter().enumerate().collect();
+    runs(x0, x0 + bark - 1, &colors, d);
+    let mut ends = vec![x0];
+    if !piece.crown {
+        ends.push(x0 + bark - 1);
+    }
+    for end in ends.into_iter().filter(|&end| shows(end)) {
+        for (row, color) in CUT_COLORS.iter().enumerate() {
+            d.rect(Rect::new(end as f32, y + row as f32 - 2.0, 1.0, 1.0), *color).tag(kind, id);
+        }
+    }
+    if tip_whole {
+        d.sprite(piece.species.log_sprites(true)[2], vec2(tip_from as f32, y)).tag(kind, id);
+    } else if piece.crown {
+        runs(x0 + bark, x0 + long as i32 - 3, &colors[2..4], d);
+    }
+}
+
 /// The cow, standing among the figures by the y of its feet.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(cow) = &world.cow else { return };

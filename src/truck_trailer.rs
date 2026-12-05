@@ -249,6 +249,7 @@ pub fn draw_at(world: &World, truck: &Truck, middle: Vec2, facing: Facing, d: &m
     d.sprite(sprite(facing), middle)
         .flip_x(facing == Facing::Left)
         .tag(TRUCK_TRAILER_TAG, 0);
+    crate::wheels::draw(crate::wheels::truck_trailer(facing), middle, facing, crate::wheels::TRUCK_TRAILER, d);
     let shown = Truck {
         facing,
         ..truck::on_trailer(world, truck)

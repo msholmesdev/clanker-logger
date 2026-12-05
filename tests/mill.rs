@@ -92,7 +92,6 @@ fn the_mill_is_bought_at_its_sign_and_stands_at_once() {
 fn buying_the_mill_clears_its_yard_and_the_boom_s_landing_and_road() {
     let world = world_at("mill");
     let mut cleared = mill::cells(&world.map, mill::YARD);
-    cleared.extend(mill::cells(&world.map, mill::SOUTH_YARD));
     cleared.extend(boom::part(&world, boom::ROAD));
     cleared.extend(boom::cells(&world));
     let trees = world.trees.iter().filter(|tree| cleared.contains(&tree.trunk)).count();
@@ -165,47 +164,29 @@ fn the_sign_stands_in_the_open_at_the_landing_and_the_map_marks_the_mill() {
 }
 
 #[test]
-fn logs_go_in_from_the_south_bank_too() {
+fn the_south_bank_has_no_zone_and_keeps_its_woods() {
+    // Maple stacked across the river never goes in there (D83): the south
+    // bank, straight across from the chute, keeps its trees and takes no log.
+    let world = world_at("carrying");
+    let site = mill::site(&world.map).unwrap();
+    let across: Vec<Cell> = (25..33)
+        .flat_map(|dr| (6..22).map(move |dc| Cell::new((site.col as i32 + dc) as u32, (site.row as i32 + dr) as u32)))
+        .collect();
+    let standing = |world: &World| world.trees.iter().filter(|tree| across.contains(&tree.trunk)).count();
+    let trees = standing(&world);
+    assert!(trees > 0, "the south bank is wooded");
     let mut world = with_mill("carrying");
-    world.tuning.mill.drift = 120.0;
-    world.check_invariants().unwrap();
-    // The south bank's zone, cleared and open, its chute running up from the
-    // zone's head into the water, its mouth the north chute's (D78).
-    let [north, south] = mill::zones(&world.map);
-    let [north_chute, south_chute] = mill::chutes(&world.map);
-    assert!(south.y > north.bottom() + 40.0, "across the river");
-    assert_eq!(south_chute.bottom(), south.y);
-    assert_eq!(south_chute.center().x, north_chute.center().x, "one mouth");
-    let above = world.map.cell_at(vec2(south_chute.center().x, south_chute.y - 4.0)).unwrap();
-    assert_eq!(world.map.kind(above), Some("water"));
-    for cell in mill::cells(&world.map, mill::SOUTH_ZONE) {
-        assert!(!world.map.is_solid(cell), "{cell:?}");
-    }
-    assert!(world.trees.iter().all(|tree| !mill::cells(&world.map, mill::SOUTH_YARD).contains(&tree.trunk)));
-    assert!(drawn(&world, mill::CHUTE_TAG) && drawn(&world, mill::ZONE_TAG));
-    // Walked into from the maple woods south of it.
-    let mut walker = world.clone();
-    let below = world.map.cell_at(vec2(south.center().x, south.bottom() + 48.0)).unwrap();
-    let open = |cell: Cell| {
-        (0..3).all(|dr| (0..3).all(|dc| !world.map.is_solid(Cell::new(cell.col + dc - 1, cell.row + dr - 1))))
-    };
-    let from = (0..8).map(|dc| Cell::new(below.col + dc, below.row)).find(|&cell| open(cell)).expect("open ground");
-    walker.player = logger::Player::standing_at((from.col as i32 * 8 + 4, from.row as i32 * 8 + 6));
-    walker.carry = None;
-    common::walk_to(&mut walker, world.map.cell_at(south.center()).unwrap(), &mut |_| {});
-    assert!(mill::in_zone(&walker));
-    // A piece carried in goes into the river and floats west from the mouth.
-    world.player = logger::Player::standing_at((south.center().x as i32, south.center().y as i32));
-    assert!(mill::in_zone(&world));
-    assert_eq!(bar(&world), "Z into river  X put down");
-    let id = world.carry.as_ref().unwrap().id;
+    assert_eq!(standing(&world), trees, "none cleared");
+    let chute = mill::chute(&world.map);
+    let below = world.map.cell_at(vec2(chute.center().x, chute.bottom() + 12.0)).unwrap();
+    assert_eq!(world.map.kind(below), Some("water"), "the river between");
+    let open = across.iter().copied().find(|&cell| !world.map.is_solid(cell)).expect("open ground");
+    let foot = world.map.cell_rect(open).center();
+    world.player = logger::Player::standing_at((foot.x as i32, foot.y as i32));
+    assert!(!mill::in_zone(&world));
     let events = common::no_calls(press(&mut world, A));
-    assert!(events.contains(&Event::MillLoaded { piece: id, river: 1 }), "{events:?}");
-    assert!(events.contains(&Event::Launched { piece: id }), "{events:?}");
-    held(&mut world, Input::NONE, 30);
-    let float = &world.mill.as_ref().unwrap().afloat[0];
-    assert!(float.x < mill::mouth(&world.map), "floating west");
-    world.check_invariants().unwrap();
+    assert!(!events.iter().any(|event| matches!(event, Event::MillLoaded { .. })), "{events:?}");
+    assert_eq!(mill::river(&world), 0);
 }
 
 #[test]
@@ -391,6 +372,50 @@ fn the_logs_afloat_are_drawn_on_the_water_and_hidden_under_the_trestle() {
     assert!(!drawn(&world, mill::AFLOAT_TAG), "under the trestle");
     world.mill.as_mut().unwrap().afloat = vec![float(trestle - 40.0)];
     assert!(drawn(&world, mill::AFLOAT_TAG), "west of the trestle");
+}
+
+#[test]
+fn a_log_afloat_passes_under_the_bridge_and_the_trestle_never_over_them() {
+    let mut world = with_mill("clearing");
+    world.bought.push(Item::Bridge);
+    logger::river::repair(&mut world);
+    world.tuning.mill.drift = 0.0;
+    let course = mill::course(&world.map);
+    let trunk = |crown: bool| Piece {
+        id: 9_000,
+        species: logger::Species::Pine,
+        tree: 0,
+        half_meters: 22,
+        crown,
+    };
+    let bridge = logger::river::cells_of(&world.map, logger::river::BRIDGE_KIND);
+    let bridge_x = bridge.iter().map(|cell| world.map.cell_rect(*cell).x).fold(f32::MAX, f32::min);
+    let trestle = logger::rail::track(&world.map).x;
+    for deck in [bridge_x, trestle] {
+        // The 11 m log's middle off the deck, half of it under it: each edge,
+        // whole and with its crown.
+        for (x, crown) in [(deck - 30.0, false), (deck - 30.0, true), (deck - 14.0, true), (deck - 14.0, false)] {
+            let mut world = world.clone();
+            world.player = logger::Player::standing_at((deck as i32, mill::y_at(&world.map, &course, deck) as i32 - 40));
+            held(&mut world, Input::NONE, 1);
+            world.mill.as_mut().unwrap().afloat = vec![Float { piece: trunk(crown), x }];
+            let with = render(&world, Overlay::Off);
+            world.mill.as_mut().unwrap().afloat.clear();
+            let without = render(&world, Overlay::Off);
+            let mut shown = 0;
+            for py in 0..180 {
+                for px in 0..320 {
+                    if with.pixel(px, py) == without.pixel(px, py) {
+                        continue;
+                    }
+                    shown += 1;
+                    let at = vec2(px as f32 + 0.5, py as f32 + 0.5) + world.camera;
+                    assert!(!mill::decked(&world.map, at), "the log at {x} (crown {crown}) drawn over the deck at {at:?}");
+                }
+            }
+            assert!(shown > 20, "the log at {x} shows off the deck: {shown} pixels");
+        }
+    }
 }
 
 #[test]

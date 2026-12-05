@@ -876,6 +876,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.sprite(part.sprite, tractor.middle() + part.offset + shake)
             .flip_x(part.flip)
             .tag(tag, id);
+        if part.end.is_none() {
+            let wheels = crate::wheels::tractor(tractor.facing);
+            crate::wheels::draw(wheels, tractor.middle() + shake, tractor.facing, crate::wheels::TRACTOR, d);
+        }
     }
     crate::grapple::draw_held(tractor, d);
 }

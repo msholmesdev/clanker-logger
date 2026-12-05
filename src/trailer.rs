@@ -33,7 +33,7 @@ use crate::felling::{self, BLOCKED_COLOR, CLEAR_COLOR};
 use crate::tractor::Button;
 use crate::truck::{self, Size};
 use crate::wood::{Piece, Trunk};
-use crate::{Event, Facing, Item, World, haul, shop, warehouse};
+use crate::{Event, Facing, Item, World, haul, shop, warehouse, wheels};
 
 /// The tags of the trailer's bunks (the front 0, the rear 1), their shadows,
 /// a log on it by the piece's id, the drawbar, the reach pole, and the ghost of
@@ -364,16 +364,15 @@ pub fn at_car(world: &World) -> bool {
     crate::station::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
-/// Whether a part of the trailer, or the tractor's middle, is in either of the
-/// mill's loading zones (D77, D78).
+/// Whether a part of the trailer, or the tractor's middle, is in the mill's
+/// loading zone (D77).
 pub fn at_mill(world: &World) -> bool {
     let Some(trailer) = &world.trailer else { return false };
     if world.mill.is_none() {
         return false;
     }
-    let zones = crate::mill::zones(&world.map);
-    crate::mill::in_zone(world)
-        || (trailer.parts(world.tuning.trailer.span).iter()).any(|part| zones.iter().any(|zone| part.overlaps(*zone)))
+    let zone = crate::mill::zone(&world.map);
+    crate::mill::in_zone(world) || trailer.parts(world.tuning.trailer.span).iter().any(|part| part.overlaps(zone))
 }
 
 /// Whether a part of the trailer, or the tractor's middle, is in the zone of
@@ -743,7 +742,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.sprite("bunk", trailer.rear_middle(span))
         .frame(frame(trailer.rear_facing(span)))
         .tag(TRAILER_TAG, 1);
+    wheels::draw_bunk(trailer.rear_middle(span), trailer.rear_facing(span), wheels::BUNK_REAR, d);
     d.sprite("bunk", trailer.middle()).frame(frame(trailer.facing)).tag(TRAILER_TAG, 0);
+    wheels::draw_bunk(trailer.middle(), trailer.facing, wheels::BUNK_FRONT, d);
     let across = trailer.facing.is_across();
     for (k, piece) in trailer.load.iter().enumerate() {
         let shift = if across {

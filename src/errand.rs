@@ -672,6 +672,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.sprite(truck::sprite(errand.facing), middle)
         .flip_x(errand.facing == Facing::Left)
         .tag(truck::TRUCK_TAG, 0);
+    crate::wheels::draw(crate::wheels::truck(errand.facing), middle, errand.facing, crate::wheels::TRUCK, d);
     let shown = Truck {
         facing: errand.facing,
         ..truck.clone()

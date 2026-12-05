@@ -11,9 +11,15 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The mill's loading zone on the river's south bank is gone: logs go into the river only from the zone beside the mill, so maple has to cross the river first.
+
 ## Interface
 
+- The truck's, the trailers' and the tractor's wheels turn as they roll.
+
 ## Fixes
+
+- Logs floating down the river slide under the bridge and the rail trestle instead of lying half over them.
 
 # v0.11 · 2026-12-05
 

@@ -947,6 +947,8 @@ Turned down: an edit to the map for the mill's site and the landing, which would
 
 Turned down: a second mouth east or west of the first, which would launch logs into the line afloat; moving trees on the map, which renumbers them.
 
+The south bank's zone was taken out again (D83).
+
 ## D79. The cabin: a ruin on the far bank, fixed up with logs, a place to sleep
 
 **Decided** (2026-12-04) by the designer, at "lets make it a fixed location. its not something you buy. just maybe bring some different sizes logs or something to fix it up. it is just a save location for now. we have added train and river to move logs closer to home so no need for that there now." This settles D11's cabin; its headlights are D80's. The agent chose the rest, for the designer to judge in play.
@@ -984,3 +986,24 @@ Turned down: dimming the lantern by how lit its middle is, which still let the s
 
 Turned down: shortening the menus' words, which the other tabs need; a wider panel, which the canvas has no room for; marking the askers' homes in the town's box, too small at two cells a pixel to tell one home from the next.
 
+## D82. Wheels that turn, and logs afloat under the decks
+
+**Decided** (2026-12-04) by the designer, at "lets add vehicle tires rotating. also, can the logs stay below the bridge? they half go over it for a bit". The agent chose the rest, for the designer to judge in play.
+
+- **Which wheels.** The truck's, its small trailer's (D67), the tractor's (D56) and the log trailer's two bunks' (D58), at home and the truck's in town. The train has no tires and is left as it is.
+- **Only the pixels that move.** Each view of each vehicle has a sprite of its moving pixels alone, drawn right over the body with the body's origin and flip, so the body's art is unchanged but for the truck's and its trailer's fixed hub pixel, taken off. From the side a hub's dot goes round each small wheel and a spoke turns through the tractor's big rear wheel's hub; from the front, behind or above, the treads' lugs run along the tires, slanted and mirrored side to side. A test checks every pixel of every frame lies on the body's tire.
+- **From where it stands, nothing kept.** The frame is picked from how far the vehicle stands along the way it rolls (`wheels::along`): its x from the side, mirrored when flipped, and its y from the front or behind. So a wheel turns only as it moves, as fast as it moves, the right way, and a save keeps nothing new. Coming on, the lugs run down the tire; going away, up it.
+- **No wagon wheel.** The truck rolls 2 pixels a step, so its wheels change a frame every 2 pixels, one frame a step, never two of three, which would read as turning back; the tractor's big wheel a frame every 3, an eighth of a round.
+- **Logs afloat under the decks.** A log afloat was hidden only while its middle was under the bridge or the trestle, so a long one lay half over the deck coming and going. Now each column of it is drawn only off the deck (`mill::decked`), so it slides under a column at a time; a crown's tip, cut by the deck, shows as the bark's middle lines.
+
+Turned down: wheel frames in every body sprite, which multiplies the art by the frames and the tractor's two wheels' counts; a distance rolled kept in the state, which a save would need and the place gives for free; redrawing the deck's tiles over the logs, which the engine draws for a whole map at once.
+
+## D83. No mill zone on the south bank
+
+**Decided** (2026-12-04) by the designer, at "i think we need to remove the water mill drop off form the south side. breaks balance to much. allows maple in large stacks to get to the home farm". It undoes D78's zone on each bank.
+
+- **Why.** The south bank's zone stood on the maple side, so a stack of maple, worth four times pine a meter (D47), went straight into the river and floated to the boom below the barn with no crossing at all: the ford the truck cannot take, the bridge's $2,000 and the station's car were all skipped.
+- **What is left.** The mill's one zone and chute, on the north bank beside it. Maple reaches it only once brought over the river, as every other way home asks. Buying the mill clears the north yard alone, so the south bank keeps its trees.
+- **Saves.** Nothing was kept for the south zone. A save made with the mill bought loads with the south bank's cells grass where its yard was cleared and the trees that stood there gone, as a save keeps the woods; nothing there is solid or takes logs.
+
+Turned down: keeping the zone but charging for it, or taking pine alone there, which still leaves a way round every crossing.
