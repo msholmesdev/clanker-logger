@@ -11,7 +11,8 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Facing, World, orders, planting, rail, town};
+use crate::lights::{Lights, Spec};
+use crate::{Event, Facing, World, errand, orders, planting, rail, town, tractor, truck};
 
 pub const LANTERN_TAG: &str = "lantern";
 pub const WINDOW_TAG: &str = "window";
@@ -20,6 +21,9 @@ pub const SIGNAL_LAMP_TAG: &str = "signal_lamp";
 /// In town (D54): the square's lamps, and the windows of a home with someone in.
 pub const STREET_LAMP_TAG: &str = "street_lamp";
 pub const HOME_WINDOW_TAG: &str = "home_window";
+/// The headlights of the vehicle the logger drives (D80): the truck's, id 0,
+/// or the tractor's, id 1.
+pub const HEADLIGHT_TAG: &str = "headlights";
 
 /// The middles of the warehouse's two windows, from the bottom-left of its
 /// sprite.
@@ -54,6 +58,18 @@ pub struct ClockTuning {
     pub lamp_color: Color,
     pub signal_radius: f32,
     pub signal_color: Color,
+    /// The headlights of the truck and the tractor (D80): a beam ahead of the
+    /// one the logger drives, its reach in pixels, its color, and the half
+    /// angle either side of the way it faces, in radians.
+    pub headlight_radius: f32,
+    pub headlight_color: Color,
+    pub headlight_spread: f32,
+    /// The most light any pixel gets over the ambient, each channel, however
+    /// many lights fall on it (D80): one full light's.
+    pub light_max: Color,
+    /// The sectors to a whole turn that a light which would pass the most is
+    /// cut into, each as far and as strong as the most lets it (D80).
+    pub light_sectors: u32,
     /// Seconds sleep fades the world out, and then in.
     pub fade: f32,
 }
@@ -287,10 +303,46 @@ pub fn brightness(world: &World) -> f32 {
     sleep.min(town::brightness(world))
 }
 
+/// The angle, clockwise from +x on screen, of the way `facing` points.
+pub fn angle(facing: Facing) -> f32 {
+    match facing {
+        Facing::Right => 0.0,
+        Facing::Down => std::f32::consts::FRAC_PI_2,
+        Facing::Left => std::f32::consts::PI,
+        Facing::Up => -std::f32::consts::FRAC_PI_2,
+    }
+}
+
+/// The middle of the end of a vehicle's footprint `rect` that faces `facing`.
+fn nose(rect: Rect, facing: Facing) -> Vec2 {
+    let middle = rect.center();
+    match facing {
+        Facing::Right => vec2(rect.right(), middle.y),
+        Facing::Left => vec2(rect.x, middle.y),
+        Facing::Down => vec2(middle.x, rect.bottom()),
+        Facing::Up => vec2(middle.x, rect.y),
+    }
+}
+
+/// The headlights of the vehicle the logger drives (D80): where the beam
+/// starts, the front of its footprint, the way it points, and its tag's id,
+/// 0 the truck's, at home or in town (D59), and 1 the tractor's. None on foot.
+pub fn headlights(world: &World) -> Option<(Vec2, f32, u32)> {
+    if let Some(truck) = truck::driven(world) {
+        let (at, facing) = errand::errand(world).map_or((truck.at, truck.facing), |errand| (errand.at, errand.facing));
+        return Some((nose(truck::footprint(at, facing), facing), angle(facing), 0));
+    }
+    let tractor = tractor::driven(world)?;
+    Some((nose(tractor.rect(), tractor.facing), angle(tractor.facing), 1))
+}
+
 /// The light layer over the world, after the smoke and before the hint bar: the
-/// ambient, then the lamps while they are lit: the lantern wherever the logger
-/// is, and the homestead's at home, or in town the square's lamps and the
-/// windows of the homes with someone in (D54). Nothing by day, awake and not on the road.
+/// ambient, then the lamps while they are lit: the homestead's at home, or in
+/// town the square's lamps and the windows of the homes with someone in (D54),
+/// then the headlights of the vehicle the logger drives, or else the lantern
+/// round them (D80). Every light goes down under the most a pixel may have
+/// (`lights`, D80), the later giving way to the earlier, so the lantern, last,
+/// gives way to them all. Nothing by day, awake and not on the road.
 pub fn draw_lights(world: &World, d: &mut DrawList) {
     let tuning = &world.tuning.clock;
     let bright = brightness(world);
@@ -302,67 +354,58 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
     if !lamps_lit(tuning, world.clock.tick) {
         return;
     }
-    let at = world.player.feet() - vec2(0.0, LANTERN_UP);
-    d.light(at, tuning.lantern_radius, scale(tuning.lantern_color, bright))
-        .bands(4)
-        .dither()
-        .tag(LANTERN_TAG, 0);
+    let mut lights = Lights::new(scale(tuning.light_max, bright), tuning.light_sectors);
+    let lamp = scale(tuning.window_color, bright);
     if town::here(world) {
         let map = &world.town.map;
-        for (index, lamp) in town::lamps(map).into_iter().enumerate() {
-            d.light(lamp, tuning.window_radius * 1.5, scale(tuning.window_color, bright))
-                .bands(3)
-                .dither()
-                .tag(STREET_LAMP_TAG, index as u32);
+        for (index, at) in town::lamps(map).into_iter().enumerate() {
+            lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, STREET_LAMP_TAG, index as u32));
         }
         for home in (0..town::HOMES).filter(|&home| town::home_lit(world, home)) {
             for (index, window) in town::HOME_WINDOWS.iter().enumerate() {
-                d.light(town::home_base(map, home) + *window, tuning.window_radius, scale(tuning.window_color, bright))
-                    .bands(3)
-                    .dither()
-                    .tag(HOME_WINDOW_TAG, (2 * home + index) as u32);
+                let at = town::home_base(map, home) + *window;
+                lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));
             }
         }
-        return;
-    }
-    // The lamp posts set down on the homestead (D70), as the square's lamps.
-    for (id, lamp) in crate::decor::lamps(world) {
-        d.light(lamp, tuning.window_radius * 1.5, scale(tuning.window_color, bright))
-            .bands(3)
-            .dither()
-            .tag(crate::decor::LAMP_LIGHT_TAG, id);
-    }
-    for (index, window) in WINDOWS.iter().enumerate() {
-        d.light(world.warehouse_base() + *window, tuning.window_radius, scale(tuning.window_color, bright))
-            .bands(3)
-            .dither()
-            .tag(WINDOW_TAG, index as u32);
-    }
-    if let Some(train) = &world.rail.train
-        && train.bells == 0
-    {
-        let x = rail::track(&world.map).center().x;
-        let (y, way) = match train.heading {
-            Facing::Up => (train.nose as f32, -std::f32::consts::FRAC_PI_2),
-            _ => (train.nose as f32, std::f32::consts::FRAC_PI_2),
-        };
-        d.light(vec2(x, y), tuning.lamp_radius, scale(tuning.lamp_color, bright))
-            .bands(4)
-            .dither()
-            .cone(way, 0.45)
-            .tag(LAMP_TAG, 0);
-    }
-    for (index, cell) in world.map.spawns_of(rail::SIGNAL_SPAWN).enumerate() {
-        let frame = rail::signal_frame(&world.rail, index);
-        if frame == 0 {
-            continue;
+    } else {
+        // The lamp posts set down on the homestead (D70), as the square's lamps.
+        for (id, at) in crate::decor::lamps(world) {
+            lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, crate::decor::LAMP_LIGHT_TAG, id));
         }
-        let rect = world.map.cell_rect(cell);
-        let foot = vec2(rect.center().x, rect.bottom() - 1.0);
-        let lamp = foot + SIGNAL_LAMPS[frame as usize - 1];
-        d.light(lamp, tuning.signal_radius, scale(tuning.signal_color, bright))
-            .bands(2)
-            .tag(SIGNAL_LAMP_TAG, index as u32);
+        for (index, window) in WINDOWS.iter().enumerate() {
+            let at = world.warehouse_base() + *window;
+            lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, WINDOW_TAG, index as u32));
+        }
+        if let Some(train) = &world.rail.train
+            && train.bells == 0
+        {
+            let x = rail::track(&world.map).center().x;
+            let way = match train.heading {
+                Facing::Up => -std::f32::consts::FRAC_PI_2,
+                _ => std::f32::consts::FRAC_PI_2,
+            };
+            let color = scale(tuning.lamp_color, bright);
+            lights.add(d, Spec::round(vec2(x, train.nose as f32), tuning.lamp_radius, color, 4, LAMP_TAG, 0).beam(way, 0.45));
+        }
+        for (index, cell) in world.map.spawns_of(rail::SIGNAL_SPAWN).enumerate() {
+            let frame = rail::signal_frame(&world.rail, index);
+            if frame == 0 {
+                continue;
+            }
+            let rect = world.map.cell_rect(cell);
+            let foot = vec2(rect.center().x, rect.bottom() - 1.0);
+            let at = foot + SIGNAL_LAMPS[frame as usize - 1];
+            let color = scale(tuning.signal_color, bright);
+            lights.add(d, Spec::round(at, tuning.signal_radius, color, 2, SIGNAL_LAMP_TAG, index as u32).plain());
+        }
+    }
+    if let Some((at, way, id)) = headlights(world) {
+        let color = scale(tuning.headlight_color, bright);
+        lights.add(d, Spec::round(at, tuning.headlight_radius, color, 4, HEADLIGHT_TAG, id).beam(way, tuning.headlight_spread));
+    } else {
+        let at = world.player.feet() - vec2(0.0, LANTERN_UP);
+        let color = scale(tuning.lantern_color, bright);
+        lights.add(d, Spec::round(at, tuning.lantern_radius, color, 4, LANTERN_TAG, 0));
     }
 }
 

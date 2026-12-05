@@ -162,6 +162,11 @@ lamp_radius = 64.0      # the engine's lamp, a cone ahead of it
 lamp_color = "#fff0b4"
 signal_radius = 7.0     # a signal's lit lamp
 signal_color = "#ff5040"
+headlight_radius = 72.0  # the headlights of the vehicle the logger drives (D80): a beam 9 cells ahead
+headlight_color = "#fff0b4"
+headlight_spread = 0.4   # radians either side of the way it faces
+light_max = "#fff0b4"   # the most light a pixel gets over the ambient, however many lights fall on it (D80): one full light, the brightest's
+light_sectors = 16      # a light that would pass the most is cut into this many sectors to a turn, each as far and as strong as the most lets it
 fade = 1.0              # seconds sleep fades the world out, and then in
 
 [planting]

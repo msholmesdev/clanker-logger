@@ -90,18 +90,23 @@ fn the_light_dims_to_a_blue_night_with_the_lantern_and_windows_lit() {
     assert_eq!(draw_list(&world).tagged(LANTERN_TAG).count(), 0, "the lantern lights halfway through dusk");
     world.clock.tick = DUSK + 60;
     assert_eq!(ambient(&world), Some(tuning.dusk_ambient), "halfway through dusk, the evening's");
-    assert_eq!(draw_list(&world).tagged(LANTERN_TAG).count(), 1);
+    assert!(draw_list(&world).tagged(LANTERN_TAG).count() >= 1);
     world.clock.tick = NIGHT + 10;
     assert_eq!(ambient(&world), Some(tuning.night_ambient));
     let list = draw_list(&world);
-    let lantern = list.tagged(LANTERN_TAG).next().expect("the lantern at night");
-    match lantern.op {
-        Op::Light { center, radius, .. } => {
-            assert_eq!(center, world.player.feet() - vec2(0.0, clock::LANTERN_UP));
-            assert_eq!(radius, 48.0);
+    // The lantern, whole or, beside the windows, in sectors that give way to
+    // them (D80): round the logger's hand, reaching 48 px where nothing is.
+    let mut reach = 0.0_f32;
+    for lantern in list.tagged(LANTERN_TAG) {
+        match lantern.op {
+            Op::Light { center, radius, .. } => {
+                assert_eq!(center, world.player.feet() - vec2(0.0, clock::LANTERN_UP));
+                reach = reach.max(radius);
+            }
+            _ => panic!("the lantern is a light"),
         }
-        _ => panic!("the lantern is a light"),
     }
+    assert_eq!(reach, 48.0);
     assert_eq!(list.tagged(WINDOW_TAG).count(), 2, "both windows glow");
     world.clock.tick = DAWN + 60;
     assert_eq!(ambient(&world), Some(tuning.dawn_ambient));

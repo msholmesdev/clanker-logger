@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 - Once the mill is built, logs can also go in from a loading zone on the river's south bank, straight across from the mill.
 - A ruined cabin stands at the end of the road on the far bank. Bring it logs of the lengths it asks for, by hand, on the sled, the truck, the trailer or in the grapple, and it is fixed up on the spot.
 - Once fixed, the cabin is a second bed: press Z at its door from dusk to dawn to sleep there, and the next launch wakes you at the cabin.
+- The truck and the tractor have headlights: at night the one you drive lights the way ahead, and your lantern is off while you're at the wheel.
+- Lights no longer stack too bright: standing under a lamp post or by a window, your lantern gives way to it, and no spot gets brighter than one full light.
 
 ## Interface
 

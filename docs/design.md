@@ -172,13 +172,12 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 
 - A day is 15 minutes from dawn to dawn: about 10 of day, 1 of dusk, 3 of night and 1 of dawn. The light changes through it. Nothing is lost by staying up.
 - Night is dim blue, not black. The logger's lantern lights itself at dusk, about 6 cells round them, and the warehouse's windows glow. Nothing is hidden; work goes on.
+- Lights never stack past one full light: where the lantern meets a lamp, a window or headlights, the spot is no brighter than the brightest light alone. The lantern gives way, so under a lamp the lamp lights the logger, and beside one the lantern lights the side away from it. **Decided** (D80)
 - Sleeping, from a row of the warehouse menu offered from dusk until dawn, skips to the next morning and does the day's bookkeeping: the unfilled order that has waited longest leaves the board and a new one takes its row. You want to sleep for tomorrow's board, not because a bar ran out. Morning comes without sleep too, with no bookkeeping.
 - Sleep saves the game: the morning it brings is saved, and the next launch wakes you at home on that morning, with the day, the money, the stock, the board, what you bought, your saplings, the woods as you left them and the log on the sled. Where you stood, the cow's lead and a piece in your arms are not kept. A day you never sleep through is not saved. There is one save, no slots.
 - Esc in the shipped game opens the engine's menu: `Resume`, `Sound` and `Exit`. It has no `Save`: sleep stays the one way to save. **Decided** (D50)
 
-*Proposed* (D11):
-
-- Headlights for the vehicles are a purchase.
+- The truck and the tractor have headlights, built in, not a purchase: from dusk to dawn, a beam about 9 cells ahead of the one the logger drives, the way it faces, at home or in town. At the wheel the lantern is off; on foot it is lit. **Decided** (D80)
 
 **Decided** (D79): the cabin.
 
