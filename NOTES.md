@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.11 · 2026-12-05
+
+## Gameplay
+
 - The mill's sign now stands in the open at the end of the hill road, where you can see it.
 - Once the mill is built, logs can also go in from a loading zone on the river's south bank, straight across from the mill.
 - A ruined cabin stands at the end of the road on the far bank. Bring it logs of the lengths it asks for, by hand, on the sled, the truck, the trailer or in the grapple, and it is fixed up on the spot.
