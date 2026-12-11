@@ -187,6 +187,9 @@ pub enum Offer {
     RoomFor(u32),
     /// The beam rack is full (D87).
     RackFull,
+    /// The farm's shelf of it is empty this week, full again on this day
+    /// (D87).
+    SoldOut(u32),
     /// The shelf holds all it can.
     ShelfFull,
     /// Take what is kept on the row into the arms (D59).
@@ -282,6 +285,9 @@ pub fn offer(world: &World) -> Offer {
         },
         Tab::Shop => match shop::for_sale(world, menu.store).get(row) {
             Some(&item) if shop::owned(world, item) => Offer::Owned,
+            Some(&item) if shop::left(world, item) == Some(0) => {
+                Offer::SoldOut(shop::shelf(world, item).map_or(0, |(shelf, _)| shelf.refill))
+            }
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
                 0 if item == Item::Barn && crate::barn::short(world) > 0 => Offer::Timber(crate::barn::short(world)),
                 0 if item == Item::Barn && crate::barn::blocker(world).is_some() => Offer::LotBlocked,
@@ -580,7 +586,14 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 } else {
                     part(24, format!("${price}"), SHORT_COLOR)
                 };
-                vec![part(2, item.name(&world.tuning.shop), TEXT_COLOR), cost]
+                let mut row = vec![part(2, item.name(&world.tuning.shop), TEXT_COLOR)];
+                // A few a week (D87): how many are left on the shelf.
+                if let Some(left) = shop::left(world, item) {
+                    let color = if left > 0 { DIM_COLOR } else { SHORT_COLOR };
+                    row.push(part(16, format!("{left} left"), color));
+                }
+                row.push(cost);
+                row
             })
             .collect(),
         Tab::Sleep if clock::can_sleep(world) => vec![vec![part(2, "Sleep till morning", TEXT_COLOR)]],

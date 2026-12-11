@@ -283,7 +283,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
         match thing {
             Thing::Warehouse => warehouse::draw(world, d),
             Thing::Stump(index) => trees::draw_stump(&world.stumps[index], &world.map, d),
-            Thing::Sapling(index) => planting::draw(&world.planted[index], &world.map, d),
+            Thing::Sapling(index) => planting::draw(&world.planted[index], world, d),
             Thing::Tree(index) => {
                 let tree = &world.trees[index];
                 trees::draw(tree, &world.map, wind::leans(world, &world.map, tree), d)

@@ -63,6 +63,9 @@ pub enum Event {
     Bought { item: Item, price: u32, money: u32 },
     /// `item` costs `price`, more than the `money` there is.
     PurchaseRefused { item: Item, price: u32, money: u32 },
+    /// The farm's shelf of `item` is empty this week, full again on day
+    /// `refill` (D87).
+    ShelfEmpty { item: Item, refill: u32 },
     /// `tool` worked `good` at the workshop's bench, `strokes` strokes now (D53).
     Worked { good: workshop::Good, strokes: u32, tool: Tool },
     /// `good` was made from stock and went into the pack, which now holds

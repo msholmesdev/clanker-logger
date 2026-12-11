@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 - Drive the jinker along the road below the shed's cradle and press Shift to roll the giant in. At the shed's door, Z opens the Saw tab: hold Z on a length to cut 4 oak quarters into stock. Oak orders then come onto the board at $20 a meter.
 - The Saw tab's last row cuts a 6 m oak beam onto the rack east of the cradle, 4 at most. Beams are too heavy to lift: the grapple takes them to the truck's bed, and the general store pays $1,000 each, half again on market day.
 - Giant oaks still standing show as green dots on the map screen. Once the last giant is cut and its oak sold, oak orders leave the board.
+- Once oak is known, Otto asks for 12 oak quarters of 3 m or longer; once maple is, Hank asks for 8 pieces of 4 m maple. Each done, the farm sells acorns ($1,000, 2 a week) or maple saplings ($100, 5 a week), refilled 7 mornings after the week's first buy.
+- Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
 
 ## Controls
 

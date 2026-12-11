@@ -144,9 +144,11 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     // tractor is owned (D58), each bigger warehouse once the one before it
     // is, the truck's trailer once the truck is (D67, D68), the rack once
     // the workshop is (D69), the seed planter once the cow is (D73), the
-    // big kiln once the old kiln has fired (D86), and the saw shed once the
-    // jinker is owned (D87).
+    // big kiln once the old kiln has fired (D86), the saw shed once the
+    // jinker is owned, and acorns and maple saplings once Otto's and Hank's
+    // asks are done (D87).
     let mut owner = world.clone();
+    owner.quests.done.extend([logger::quests::Quest::Oaks, logger::quests::Quest::Maples]);
     owner.kilns.fired = true;
     owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop, Item::Cow, Item::Jinker]);
     owner.barn = Some(logger::Barn { built: true });

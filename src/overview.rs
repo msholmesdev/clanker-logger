@@ -6,8 +6,8 @@
 //! end of its road. On it: the logger, blinking, in town too; the warehouse;
 //! the places of the wider map (the fork, the landings, the ford, the bridge,
 //! the station's and the cabin's sites); the cow, the truck and the tractor
-//! once bought; each giant oak still standing (D87); and under the town's box,
-//! the asks taken.
+//! once bought; each giant oak still standing, and each acorn growing into
+//! one, paler (D87); and under the town's box, the asks taken.
 //!
 //! It is opened only on foot or at the wheel, with no menu open, and not while
 //! asleep or on the trip to town. A screen to read, it makes no sound.
@@ -62,11 +62,16 @@ pub enum Mark {
     Mill = 12,
     /// A standing giant oak (D87), till it is felled.
     Giant = 13,
+    /// An acorn growing at a giant's place (D87), paler, till it stands.
+    Acorn = 14,
 }
 
 /// A standing giant oak's mark, the dark green of its crown, ringed in ink
 /// so it stands off the woods drawn round it (D87).
 pub const GIANT_COLOR: Color = Color::hex(0x3a6b51);
+
+/// A growing acorn's mark, the paler green of the grass in sun (D87).
+pub const ACORN_COLOR: Color = Color::hex(0x6f9a4e);
 
 /// The tractor's mark: its paint, the dark yellow (D56).
 pub const TRACTOR_COLOR: Color = Color::hex(0xb07a2a);
@@ -354,6 +359,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     for tree in giants(world) {
         dot(d, place_cell(map, MAP_AT, tree.trunk), 2.0, GIANT_COLOR, Mark::Giant);
     }
+    // And each acorn growing into one, paler, so it is easy to find again.
+    for young in acorns(world) {
+        dot(d, place_cell(map, MAP_AT, young.cell), 2.0, ACORN_COLOR, Mark::Acorn);
+    }
 
     // The cow and the truck, then the logger over them, blinking.
     if let Some(cow) = &world.cow {
@@ -393,6 +402,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// The giant oaks standing on the homestead's map (D87).
 pub fn giants(world: &World) -> impl Iterator<Item = &crate::trees::Tree> {
     world.trees.iter().filter(|tree| tree.giant)
+}
+
+/// The acorns growing on the homestead's map (D87).
+pub fn acorns(world: &World) -> impl Iterator<Item = &crate::Sapling> {
+    world.planted.iter().filter(|young| young.species == crate::Species::Oak)
 }
 
 /// The id the asks under the town's box are tagged with, under the HUD's tag.
@@ -446,6 +460,9 @@ pub fn key_at(world: &World) -> Vec<(f32, f32, Color, &'static str)> {
     entries.push((PLACE_COLOR, "Landing"));
     if giants(world).next().is_some() {
         entries.push((GIANT_COLOR, "Giant oak"));
+    }
+    if acorns(world).next().is_some() {
+        entries.push((ACORN_COLOR, "Young oak"));
     }
     if !river::repaired(world) {
         entries.push((Color::hex(0xd4594a), "Bridge out"));

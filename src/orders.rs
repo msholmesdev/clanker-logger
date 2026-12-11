@@ -152,7 +152,8 @@ pub fn on_board(world: &World) -> Vec<Species> {
         .collect()
 }
 
-/// Whether any oak is still to come (D87): a giant standing, or oak anywhere
+/// Whether any oak is still to come (D87): a giant standing or an acorn
+/// growing into one, or oak anywhere
 /// on the way to the board, lying in the woods, on the jinker, in the cradle,
 /// in stock, carried, on the sled, the trailer or the truck, in the grapple's
 /// jaws or on the station's car. A beam is not oak for the board, and oak gone
@@ -162,6 +163,7 @@ pub fn on_board(world: &World) -> Vec<Species> {
 pub fn oak_left(world: &World) -> bool {
     let oak = |piece: &Piece| piece.species == Species::Oak && !crate::shed::is_beam(piece);
     world.trees.iter().any(|tree| tree.giant)
+        || world.planted.iter().any(|young| young.species == Species::Oak)
         || world.trunks.iter().any(|trunk| trunk.species == Species::Oak)
         || world.jinker.as_ref().is_some_and(|jinker| jinker.log.is_some())
         || crate::shed::in_cradle(world).is_some()

@@ -1,0 +1,304 @@
+//! Regrowing the giants and the maple (D87, M17f): Otto's ask for oak
+//! quarters, 3 m or longer, posted once oak is known, and Hank's for maple;
+//! each done, the farm sells acorns or maple saplings, a few a week, refused
+//! once the week's are bought until the seventh morning after the first; an
+//! acorn planted only at a giant's place, clearing its stump, growing over 30
+//! mornings into a giant, a paler dot on the map while it grows and keeping
+//! the oak rows on the board; a maple sapling only on the far bank, a maple in
+//! 12 mornings; and a save keeping them. The plan's check: from `regrow`,
+//! Otto's ask finished, 2 acorns bought and a third refused until the 7th
+//! morning, one planted on a giant's stump, a save made halfway loading with
+//! it still growing, and the grown giant felled.
+
+mod common;
+
+use common::{A, held, no_calls, press, world_at};
+use engine::prelude::*;
+use logger::overview::{self, Mark};
+use logger::planting::{self, Plant, Refusal};
+use logger::quests::{self, Quest};
+use logger::save::{self, Kept};
+use logger::shop::{self, Item};
+use logger::{Event, Piece, Species, Store, World, clock, giants, orders, river};
+
+fn mornings(world: &mut World, count: u32) -> Vec<Event> {
+    let mut events = Vec::new();
+    for _ in 0..count {
+        clock::morning(world, false, &mut events);
+    }
+    world.check_invariants().unwrap();
+    events
+}
+
+fn quarter(world: &mut World, half_meters: u32) -> Piece {
+    Piece {
+        id: world.ids.next_id(),
+        species: Species::Oak,
+        tree: 0,
+        half_meters,
+        crown: false,
+    }
+}
+
+/// The site of the giant felled at `regrow`, by its stump.
+fn stump_site(world: &World) -> (u32, u32) {
+    let stump = world.stumps.iter().find(|stump| stump.giant).expect("the giant's stump");
+    giants::site_at(stump.cell).expect("a giant's place")
+}
+
+/// Hands Otto twelve oak quarters off the truck's bed, six at a time, the
+/// last of them 4 m long.
+fn finish_otto(world: &mut World) -> Vec<Event> {
+    world.bought.push(Item::Truck);
+    logger::truck::arrive(world);
+    let mut events = Vec::new();
+    for half in [6, 6] {
+        let mut bed = Vec::new();
+        for index in 0..6 {
+            bed.push(quarter(world, if half == 6 && index == 5 { 8 } else { 6 }));
+        }
+        world.truck.as_mut().unwrap().load = bed;
+        quests::give_from_bed(world, Quest::Oaks, &mut events);
+    }
+    events
+}
+
+#[test]
+fn otto_asks_for_oak_once_it_is_known_and_three_meters_or_longer_will_do() {
+    let mut world = world_at("square");
+    assert!(!quests::board(&world).contains(&Quest::Oaks));
+    world.known.push(Species::Oak);
+    assert!(quests::board(&world).contains(&Quest::Oaks));
+    assert_eq!(quests::wanted(Quest::Oaks), "12 oak 3m+");
+    assert_eq!(Quest::Oaks.giver(), logger::folk::Who::Otto);
+    // A short quarter is not wanted, one of 3 m or longer is.
+    world.quests.taken.push(Quest::Oaks);
+    world.bought.push(Item::Truck);
+    logger::truck::arrive(&mut world);
+    let (short, long, longer) = (quarter(&mut world, 4), quarter(&mut world, 6), quarter(&mut world, 8));
+    world.truck.as_mut().unwrap().load = vec![short, long, longer];
+    assert_eq!(quests::on_bed(&world, Quest::Oaks), 2);
+}
+
+#[test]
+fn the_farm_sells_acorns_once_otto_has_his_oak_two_a_week() {
+    let mut world = world_at("regrow");
+    assert!(!shop::for_sale(&world, Store::Farm).contains(&Item::Acorn));
+    let money = world.money;
+    let events = finish_otto(&mut world);
+    assert!(events.iter().any(|event| matches!(event, Event::Given { quest: Quest::Oaks, count: 6, given: 6 })), "{events:?}");
+    assert!(events.contains(&Event::QuestDone { quest: Quest::Oaks, pay: 1100, money: money + 1100 }), "{events:?}");
+    assert!(world.truck.as_ref().unwrap().load.is_empty());
+    let farm = shop::for_sale(&world, Store::Farm);
+    assert!(farm.contains(&Item::Acorn) && !farm.contains(&Item::MapleSapling), "{farm:?}");
+
+    // Two this week; a third refused until the seventh morning.
+    let day = world.clock.day;
+    assert_eq!(shop::left(&world, Item::Acorn), Some(2));
+    for left in [1, 0] {
+        assert!(shop::buy(&mut world, Item::Acorn, &mut Vec::new()));
+        assert_eq!(shop::left(&world, Item::Acorn), Some(left));
+    }
+    assert_eq!(world.acorns, 2);
+    assert_eq!(world.money, money + 1100 - 2000);
+    let mut events = Vec::new();
+    assert!(!shop::buy(&mut world, Item::Acorn, &mut events));
+    assert_eq!(events, [Event::ShelfEmpty { item: Item::Acorn, refill: day + 7 }]);
+    assert_eq!(logger::sound::of(&events[0]), Some("refused"));
+    mornings(&mut world, 6);
+    assert_eq!(shop::left(&world, Item::Acorn), Some(0));
+    mornings(&mut world, 1);
+    assert_eq!(shop::left(&world, Item::Acorn), Some(2));
+    assert!(shop::buy(&mut world, Item::Acorn, &mut Vec::new()));
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn the_farm_menu_shows_what_is_left_this_week() {
+    let mut world = common::at_door(common::priced("town"), Store::Farm);
+    world.known.push(Species::Oak);
+    world.quests.done.push(Quest::Oaks);
+    world.money = 5000;
+    press(&mut world, A);
+    assert_eq!(world.menu.map(|menu| menu.store), Some(Store::Farm));
+    let rows = logger::menu::lines(&world);
+    assert!(rows.iter().any(|row| row.contains("Acorn") && row.contains("2 left") && row.contains("$1000")), "{rows:?}");
+    world.seeds.acorns = shop::Shelf { bought: 2, refill: world.clock.day + 7 };
+    let rows = logger::menu::lines(&world);
+    assert!(rows.iter().any(|row| row.contains("Acorn") && row.contains("0 left")), "{rows:?}");
+}
+
+#[test]
+fn an_acorn_grows_only_where_a_giant_stood_clearing_its_stump() {
+    let mut world = world_at("regrow");
+    world.acorns = 1;
+    let site = stump_site(&world);
+    let spot = planting::spot(&world).expect("planting offered");
+    assert_eq!(spot.plant, Plant::Acorn);
+    assert_eq!(spot.cell, giants::trunk_of(site));
+    assert_eq!(spot.refused, None);
+    assert_eq!(logger::hud::line(&logger::hud::hints(&world)), "Z plant acorn 1");
+
+    // A giant still standing at its place takes none.
+    let standing = world.trees.iter().find(|tree| tree.giant).unwrap();
+    let other = giants::SITES[giants::site_of(standing).unwrap()];
+    assert_eq!(planting::acorn_refusal(&world, other), Some(Refusal::Taken { id: standing.id }));
+
+    // Away from a giant's place, with only acorns in hand, it is refused.
+    let mut away = world.clone();
+    away.player.body.y -= 10 * 8;
+    assert_eq!(giants::site_at(planting::ahead(&away.player, &away.map).unwrap()), None);
+    assert_eq!(planting::spot(&away).and_then(|spot| spot.refused), Some(Refusal::Hills));
+
+    let events = no_calls(press(&mut world, A));
+    assert!(matches!(events[..], [Event::Planted { left: 0, .. }]), "{events:?}");
+    assert_eq!(world.acorns, 0);
+    assert!(!world.stumps.iter().any(|stump| stump.giant), "the stump is cleared");
+    let young = world.planted.last().unwrap().clone();
+    assert_eq!((young.species, young.cell), (Species::Oak, giants::trunk_of(site)));
+    for cell in young.cells() {
+        assert_eq!(world.map.kind(cell), Some(planting::SAPLING_KIND));
+    }
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn a_growing_acorn_is_a_paler_dot_on_the_map_and_keeps_oak_on_the_board() {
+    let mut world = world_at("regrow");
+    world.acorns = 1;
+    press(&mut world, A);
+    // Every other giant gone, the acorn alone keeps oak coming.
+    let site = stump_site_or_planted(&world);
+    world.trees.retain(|tree| !tree.giant);
+    for &other in &giants::SITES {
+        if other != site {
+            for cell in giants::site_cells(other) {
+                if world.map.kind(cell) == Some(logger::trees::TRUNK_KIND) {
+                    world.map.set(cell, logger::trees::GROUND_KIND);
+                }
+            }
+        }
+    }
+    world.stumps.clear();
+    world.check_invariants().unwrap();
+    assert!(orders::oak_left(&world));
+    assert!(orders::on_board(&world).contains(&Species::Oak));
+    let start = Input { start: true, ..Input::NONE };
+    common::hold(&mut world, start, 1);
+    common::hold(&mut world, Input::NONE, 1);
+    assert!(overview::open(&world));
+    let list = common::draw_list(&world);
+    let marks: Vec<_> = (list.tagged(logger::hud::HUD_TAG))
+        .filter(|command| command.tag.is_some_and(|tag| tag.id == Mark::Acorn.id()))
+        .collect();
+    assert_eq!(marks.len(), 2, "one ringed dot");
+    assert!(marks.iter().any(|command| matches!(command.op, Op::Rect { color, .. } if color == overview::ACORN_COLOR)));
+    assert!(overview::key_at(&world).iter().any(|&(.., text)| text == "Young oak"));
+}
+
+fn stump_site_or_planted(world: &World) -> (u32, u32) {
+    let young = world.planted.iter().find(|young| young.species == Species::Oak).unwrap();
+    giants::site_at(young.cell).unwrap()
+}
+
+#[test]
+fn hank_asks_for_maple_and_a_maple_sapling_grows_only_on_the_far_bank() {
+    let mut world = world_at("regrow");
+    assert!(!quests::board(&world).contains(&Quest::Maples));
+    world.known.push(Species::Maple);
+    assert!(quests::board(&world).contains(&Quest::Maples));
+    assert_eq!(quests::wanted(Quest::Maples), "8 maple 4m");
+    quests::deliver(&mut world, Quest::Maples, &mut Vec::new());
+    assert!(shop::for_sale(&world, Store::Farm).contains(&Item::MapleSapling));
+    world.money = 1000;
+    for left in (0..5).rev() {
+        assert!(shop::buy(&mut world, Item::MapleSapling, &mut Vec::new()));
+        assert_eq!(shop::left(&world, Item::MapleSapling), Some(left));
+    }
+    assert!(!shop::buy(&mut world, Item::MapleSapling, &mut Vec::new()));
+    assert_eq!((world.maples, world.money), (5, 500));
+
+    // In the hills, maple saplings are refused.
+    assert_eq!(planting::spot(&world).map(|spot| (spot.plant, spot.refused)), Some((Plant::Maple, Some(Refusal::FarBank))));
+    // On the far bank's grass, one is planted and is a maple in 12 mornings.
+    let cell = far_bank_grass(&world);
+    assert!(river::far_bank(&world.map, cell));
+    assert_eq!(planting::refusal(&world, cell), None);
+    planting::plant_as(&mut world, Plant::Maple, cell, &mut Vec::new());
+    assert_eq!(world.maples, 4);
+    world.check_invariants().unwrap();
+    let id = world.planted.last().unwrap().id;
+    assert!(mornings(&mut world, 11).iter().all(|event| !matches!(event, Event::TreeGrown { .. })));
+    let events = mornings(&mut world, 1);
+    assert!(events.contains(&Event::TreeGrown { tree: id }), "{events:?}");
+    let tree = world.trees.iter().find(|tree| tree.id == id).unwrap();
+    assert_eq!((tree.species, tree.giant, tree.trunk), (Species::Maple, false, cell));
+    // The homestead is no far bank.
+    assert!(!river::far_bank(&world.map, Cell::new(20, 20)));
+}
+
+/// A cell of grass on the far bank that takes a sapling, by the maples.
+fn far_bank_grass(world: &World) -> Cell {
+    let maple = world.trees.iter().find(|tree| tree.species == Species::Maple).unwrap().trunk;
+    (0..20)
+        .flat_map(|dy| (0..20).map(move |dx| Cell::new(maple.col + dx, maple.row + dy)))
+        .find(|&cell| planting::refusal(world, cell).is_none() && river::far_bank(&world.map, cell))
+        .expect("grass by a maple")
+}
+
+#[test]
+fn the_plan_s_check_acorns_bought_planted_on_a_stump_and_the_grown_giant_felled() {
+    let mut world = world_at("regrow");
+    finish_otto(&mut world);
+    assert!(quests::done(&world, Quest::Oaks));
+    let day = world.clock.day;
+    for _ in 0..2 {
+        assert!(shop::buy(&mut world, Item::Acorn, &mut Vec::new()));
+    }
+    let mut events = Vec::new();
+    assert!(!shop::buy(&mut world, Item::Acorn, &mut events));
+    assert_eq!(events, [Event::ShelfEmpty { item: Item::Acorn, refill: day + 7 }]);
+
+    // Planted on the giant's stump.
+    let site = stump_site(&world);
+    let events = no_calls(press(&mut world, A));
+    assert!(matches!(events[..], [Event::Planted { left: 1, .. }]), "{events:?}");
+    let acorn = world.planted.last().unwrap().id;
+    assert!(mornings(&mut world, 6).iter().all(|event| !matches!(event, Event::TreeGrown { .. })));
+    assert!(!shop::buy(&mut world, Item::Acorn, &mut Vec::new()), "not before the seventh morning");
+    mornings(&mut world, 1);
+    assert!(shop::buy(&mut world, Item::Acorn, &mut Vec::new()));
+    mornings(&mut world, 8);
+
+    // A save made halfway loads with the acorn still growing.
+    let kept = save::kept(&world);
+    assert_eq!((kept.acorns, kept.seeds.acorns.bought), (2, 0), "the shelf full again");
+    let loaded = World::load(1, common::tuning_at("clearing"), &Save::of(&kept)).unwrap();
+    loaded.check_invariants().unwrap();
+    let young = loaded.planted.iter().find(|young| young.id == acorn).expect("the acorn growing");
+    assert_eq!((young.species, young.stage, young.cell), (Species::Oak, 15, giants::trunk_of(site)));
+    assert_eq!(loaded.acorns, 2);
+    assert_eq!(loaded.seeds, world.seeds);
+    assert_eq!(Kept::default().acorns, 0);
+
+    // Thirty mornings in, a giant stands at its place, to fell.
+    assert!(mornings(&mut world, 14).iter().all(|event| !matches!(event, Event::TreeGrown { .. })));
+    let events = mornings(&mut world, 1);
+    assert!(events.contains(&Event::TreeGrown { tree: acorn }), "{events:?}");
+    let tree = world.trees.iter().find(|tree| tree.id == acorn).unwrap();
+    assert!(tree.giant);
+    assert_eq!(giants::site_of(tree), Some(giants::SITES.iter().position(|&s| s == site).unwrap()));
+    let events = held(&mut world, A, 48 * 10 + 60);
+    assert!(events.iter().any(|event| matches!(event, Event::TreeFelled { tree, .. } if *tree == acorn)), "{events:?}");
+    assert!(world.trunks.iter().any(|trunk| trunk.tree == acorn && trunk.species == Species::Oak));
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn a_save_from_before_the_farm_sold_seeds_has_none() {
+    let kept = Kept::default();
+    assert_eq!((kept.acorns, kept.maples, kept.seeds), (0, 0, shop::Seeds::default()));
+    let world = world_at("regrow");
+    assert_eq!(save::kept(&world).acorns, 0);
+    assert!(Plant::Acorn.in_hand(&world) == 0);
+}

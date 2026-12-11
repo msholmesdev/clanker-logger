@@ -22,6 +22,11 @@
 //! warehouse sells a
 //! second and a third bigger warehouse, each once the one before it is owned,
 //! and the garage the truck's small trailer once the truck is (D67, D68).
+//! The farm sells acorns once Otto's ask for oak is done and maple saplings
+//! once Hank's ask for maple is (D87), each a few a week: the shelf holds
+//! `acorns_a_week` and `maple_saplings_a_week` and is full again `WEEK`
+//! mornings after the first of the week's is bought (`Seeds`); an empty shelf
+//! refuses.
 
 use serde::{Deserialize, Serialize};
 
@@ -95,13 +100,21 @@ pub enum Item {
     /// The saw shed (D87), built of timber from stock once the jinker is
     /// owned, which cuts a giant oak's log into quarters.
     Shed,
+    /// An acorn (D87), at the farm once Otto's ask for oak is done, a few a
+    /// week, which grows into a giant oak at a giant's place in the hills.
+    Acorn,
+    /// A maple sapling (D87), at the farm once Hank's ask for maple is done,
+    /// a few a week, which grows into a maple on the far bank.
+    MapleSapling,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 23] = [
+    pub const ALL: [Item; 25] = [
         Item::Cow,
         Item::Planter,
+        Item::Acorn,
+        Item::MapleSapling,
         Item::Capacity,
         Item::Capacity2,
         Item::Capacity3,
@@ -156,6 +169,8 @@ impl Item {
             Item::Planter => tuning.planter_price,
             Item::SaplingCrate => tuning.sapling_crate_price,
             Item::Mill => tuning.mill_price,
+            Item::Acorn => tuning.acorn_price,
+            Item::MapleSapling => tuning.maple_sapling_price,
         }
     }
 
@@ -190,6 +205,8 @@ impl Item {
             Item::Planter => "Seed planter".to_string(),
             Item::SaplingCrate => format!("{} pine saplings", tuning.sapling_crate),
             Item::Mill => "Mill".to_string(),
+            Item::Acorn => "Acorn".to_string(),
+            Item::MapleSapling => "Maple sapling".to_string(),
         }
     }
 
@@ -206,6 +223,14 @@ impl Item {
                 tuning.planting.grow_mornings
             ),
             Item::Planter => "The cow pulls it. Hold Shift to plant a row as you walk.".to_string(),
+            Item::Acorn => format!(
+                "Plant it where a giant oak stood. A giant in {} mornings.",
+                tuning.planting.oak_grow_mornings
+            ),
+            Item::MapleSapling => format!(
+                "Plant it on the far bank. A maple in {} mornings.",
+                tuning.planting.maple_grow_mornings
+            ),
             Item::BowSaw => "Cuts logs twice as fast as the axe. Trees still need the axe.".to_string(),
             Item::Chainsaw => "Fells trees and cuts logs, both faster than any other tool.".to_string(),
             Item::Truck => format!(
@@ -276,7 +301,7 @@ impl Item {
             | Item::Barn
             | Item::Kiln
             | Item::Shed => Some(Store::Warehouse),
-            Item::Cow | Item::Planter => Some(Store::Farm),
+            Item::Cow | Item::Planter | Item::Acorn | Item::MapleSapling => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck
             | Item::TruckTrailer
@@ -293,7 +318,7 @@ impl Item {
 
     /// Whether it is bought once and owned, or bought again and again.
     pub fn once(self) -> bool {
-        !matches!(self, Item::Saplings | Item::SaplingCrate)
+        !matches!(self, Item::Saplings | Item::SaplingCrate | Item::Acorn | Item::MapleSapling)
     }
 
     /// The saplings it brings into the hands, if it is saplings.
@@ -376,6 +401,59 @@ pub struct ShopTuning {
     /// The price of a crate of saplings, and the saplings in it (D73).
     pub sapling_crate_price: u32,
     pub sapling_crate: u32,
+    /// The price of an acorn and how many the farm holds a week (D87).
+    pub acorn_price: u32,
+    pub acorns_a_week: u32,
+    /// The price of a maple sapling and how many the farm holds a week.
+    pub maple_sapling_price: u32,
+    pub maple_saplings_a_week: u32,
+}
+
+/// Days from the first of a week's acorns or maple saplings bought to the
+/// morning the farm's shelf holds its full count again (D87).
+pub const WEEK: u32 = 7;
+
+/// A row of the farm's that sells only a few a week (D87): how many are bought
+/// this week, and the day the shelf is full again, 0 while none are bought.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shelf {
+    pub bought: u32,
+    pub refill: u32,
+}
+
+/// The farm's acorns and maple saplings this week.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Seeds {
+    pub acorns: Shelf,
+    pub maples: Shelf,
+}
+
+/// The weekly shelf of `item`, if it sells a few a week, and its count a week.
+pub fn shelf(world: &World, item: Item) -> Option<(Shelf, u32)> {
+    match item {
+        Item::Acorn => Some((world.seeds.acorns, world.tuning.shop.acorns_a_week)),
+        Item::MapleSapling => Some((world.seeds.maples, world.tuning.shop.maple_saplings_a_week)),
+        _ => None,
+    }
+}
+
+/// How many of `item` are left on the farm's shelf this week, if it sells a
+/// few a week.
+pub fn left(world: &World, item: Item) -> Option<u32> {
+    shelf(world, item).map(|(shelf, week)| week.saturating_sub(shelf.bought))
+}
+
+/// The morning's refill of the farm's shelf, slept or not: a row whose week
+/// is out holds its full count again.
+pub fn morning(world: &mut World) {
+    let day = world.clock.day;
+    for shelf in [&mut world.seeds.acorns, &mut world.seeds.maples] {
+        if shelf.refill > 0 && day >= shelf.refill {
+            *shelf = Shelf::default();
+        }
+    }
 }
 
 /// Whether `item` has been bought.
@@ -404,6 +482,8 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::StationCar3 => owned(world, Item::StationCar2),
         Item::Kiln => world.kilns.fired,
         Item::Shed => owned(world, Item::Jinker),
+        Item::Acorn => crate::quests::done(world, crate::quests::Quest::Oaks),
+        Item::MapleSapling => crate::quests::done(world, crate::quests::Quest::Maples),
         _ => true,
     }
 }
@@ -431,6 +511,11 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
             price,
             money: world.money,
         });
+        return false;
+    }
+    if left(world, item) == Some(0) {
+        let refill = shelf(world, item).map_or(0, |(shelf, _)| shelf.refill);
+        events.push(Event::ShelfEmpty { item, refill });
         return false;
     }
     if item == Item::Barn {
@@ -491,6 +576,24 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     } else {
         world.saplings += item.saplings(&world.tuning.shop);
     }
+    let day = world.clock.day;
+    let week = match item {
+        Item::Acorn => {
+            world.acorns += 1;
+            Some(&mut world.seeds.acorns)
+        }
+        Item::MapleSapling => {
+            world.maples += 1;
+            Some(&mut world.seeds.maples)
+        }
+        _ => None,
+    };
+    if let Some(shelf) = week {
+        if shelf.bought == 0 {
+            shelf.refill = day + WEEK;
+        }
+        shelf.bought += 1;
+    }
     match item {
         Item::Cow => crate::cow::arrive_at(world, town::COW_ROAD),
         Item::Truck => crate::truck::arrive_at(world, town::TRUCK_ROAD),
@@ -535,6 +638,12 @@ pub fn check(world: &World) -> Result<(), String> {
     ] {
         if owned(world, item) && !owned(world, before) {
             return Err(format!("{item:?} is owned without {before:?}"));
+        }
+    }
+    for item in [Item::Acorn, Item::MapleSapling] {
+        let (shelf, week) = shelf(world, item).unwrap_or_default();
+        if shelf.bought > week || (shelf.bought > 0) != (shelf.refill > 0) {
+            return Err(format!("{item:?}: {} bought this week of {week}, full again on day {}", shelf.bought, shelf.refill));
         }
     }
     for (index, item) in world.bought.iter().enumerate() {

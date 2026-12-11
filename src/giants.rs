@@ -109,6 +109,13 @@ pub fn trunk_of(site: (u32, u32)) -> Cell {
     Cell::new(site.0 + 1, site.1 + 1)
 }
 
+/// The site whose 4 by 4 cells hold `cell`, if any (D87).
+pub fn site_at(cell: Cell) -> Option<(u32, u32)> {
+    SITES.iter().copied().find(|&(col, row)| {
+        (col..col + SIDE).contains(&cell.col) && (row..row + SIDE).contains(&cell.row)
+    })
+}
+
 /// The map cells of site `site`, 4 by 4.
 pub fn site_cells(site: (u32, u32)) -> Vec<Cell> {
     (0..SIDE).flat_map(|row| (0..SIDE).map(move |col| Cell::new(site.0 + col, site.1 + row))).collect()
@@ -173,9 +180,12 @@ pub fn stand(world: &mut World, kept: Option<&[Option<u32>]>) {
             continue;
         }
         world.stumps.retain(|stump| !cells.contains(&stump.cell));
-        let before = world.planted.len();
-        world.planted.retain(|young| !cells.contains(&young.cell));
-        world.saplings += (before - world.planted.len()) as u32;
+        let (out, kept_young): (Vec<_>, Vec<_>) =
+            world.planted.drain(..).partition(|young| young.cells().iter().any(|cell| cells.contains(cell)));
+        world.planted = kept_young;
+        for young in &out {
+            crate::planting::back_in_hand(world, young);
+        }
         for &cell in &cells {
             if [TRUNK_KIND, SAPLING_KIND].contains(&world.map.kind(cell).unwrap_or(GROUND_KIND)) {
                 world.map.set(cell, GROUND_KIND);

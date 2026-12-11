@@ -75,9 +75,12 @@ pub fn clear(world: &mut World, cells: &[Cell]) {
     let on: BTreeSet<Cell> = cells.iter().copied().collect();
     world.trees.retain(|tree| !on.contains(&tree.trunk));
     world.stumps.retain(|stump| !on.contains(&stump.cell));
-    let before = world.planted.len();
-    world.planted.retain(|young| !on.contains(&young.cell));
-    world.saplings += (before - world.planted.len()) as u32;
+    let (out, kept): (Vec<_>, Vec<_>) =
+        world.planted.drain(..).partition(|young| young.cells().iter().any(|cell| on.contains(cell)));
+    world.planted = kept;
+    for young in &out {
+        crate::planting::back_in_hand(world, young);
+    }
     for &cell in cells {
         let cleared = [GRASS_KIND, crate::trees::TRUNK_KIND, crate::planting::SAPLING_KIND];
         if world.map.kind(cell).is_some_and(|kind| cleared.contains(&kind)) {

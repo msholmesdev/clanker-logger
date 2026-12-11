@@ -1091,6 +1091,18 @@ What M17d builds, **Decided**:
 
 Where M17d differs from the draft: a beam on the truck is a load of goods rather than a piece, so only the general store takes it; the rack's beams are drawn with rects, not a sprite, and a beam in the jaws as a 6 m oak log; and oak gone to the train, the mill, the cabin or a kiln does not keep the oak rows.
 
-Left for later milestones: the paler dot of a growing giant (M17f), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
+What M17f builds, **Decided**:
+
+- **Otto's and Hank's asks.** Once oak is known, Otto asks for 12 oak quarters of 3 m or longer (`Quest::Oaks`, `Want::Longer`, $1,100); once maple is, Hank asks for 8 pieces of 4 m maple, for a boathouse (`Quest::Maples`, $1,950). Each is taken and delivered as any ask (D55, D57), and once done adds its row to the farm's menu for good.
+- **The farm's weekly shelf.** `Item::Acorn`, $1,000, 2 a week, and `Item::MapleSapling`, $100, 5 a week (`[shop] acorn_price`, `acorns_a_week`, `maple_sapling_price`, `maple_saplings_a_week`). The menu shows "2 left" on the row; once the week's are bought a fresh press is refused, "more on day 9" (`Event::ShelfEmpty`), and the shelf is full again on the 7th morning after the week's first buy (`shop::Seeds`, `shop::morning`). What is not bought does not pile up.
+- **Acorns at a giant's place.** With an acorn in hand, facing any cell of one of the 24 giants' places with no giant standing there, the hint bar says "plant acorn 1"; `a` plants it on the place's 2 by 2 trunk cells, clearing a stump there without the grinder. Anywhere else it is refused, "acorn: where a giant stood"; a giant or a sapling there, as a pine's spot is; the logger on the trunk cells, "step back to plant".
+- **Maple saplings on the far bank.** With a maple sapling in hand, a clear cell south of the river (`river::far_bank`) takes one, as a pine's does; anywhere else, "maple: on the far bank". Pine saplings come first where both would do; the cow's planter keeps to pine.
+- **Growing.** 30 mornings for an acorn and 12 for maple (`[planting] oak_grow_mornings`, `maple_grow_mornings`), drawn as a young oak or a young maple through the same four frames as a pine. A grown acorn is a giant at its place, felled, moved and cut as the first 24 are; a grown maple is a maple tree.
+- **The board and the map.** The oak rows stay while an acorn grows (`orders::oak_left`). On the map screen each growing acorn is a paler green dot (`Mark::Acorn`), and the key says "Young oak" while one grows.
+- **Kept.** A save keeps the acorns and maple saplings in hand and the shelf (`Kept::acorns`, `maples`, `seeds`), and each growing tree with its species; a save made before M17f has none, with no version bump.
+
+Where M17f differs from the draft: acorns go only at the 24 giants' places, not on any clear 2 by 2 spot in the hills, so a grown giant keeps its place's id in the save; Hank's ask opens once maple is known, not once maple is first sold on the board; neither ask waits on another; the shelf refills 7 mornings after the week's first buy rather than on a fixed morning; and the grown acorn keeps the id its sapling took, as a planted pine does.
+
+Left for later milestones: the tree shear if wanted (M17e), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.

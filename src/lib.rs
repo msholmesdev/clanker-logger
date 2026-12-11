@@ -210,6 +210,15 @@ pub struct World {
     /// Saplings put back in the warehouse (D73), which offer no planting.
     #[serde(default)]
     pub saplings_kept: u32,
+    /// Acorns and maple saplings bought at the farm and not yet planted, in
+    /// the logger's hands (D87).
+    #[serde(default)]
+    pub acorns: u32,
+    #[serde(default)]
+    pub maples: u32,
+    /// The farm's acorns and maple saplings bought this week (D87).
+    #[serde(default)]
+    pub seeds: shop::Seeds,
     /// The felled trunks and the pieces bucked from them, lying on the ground:
     /// in the order the trees fell, each trunk's pieces in order along it.
     pub trunks: Vec<Trunk>,
@@ -488,6 +497,9 @@ impl Game for World {
             planted: Vec::new(),
             saplings: 0,
             saplings_kept: 0,
+            acorns: 0,
+            maples: 0,
+            seeds: shop::Seeds::default(),
             trunks: Vec::new(),
             cut: None,
             press: None,
