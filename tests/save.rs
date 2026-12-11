@@ -180,3 +180,15 @@ struct MoneyOnly {
 fn the_esc_menu_has_no_save() {
     const { assert!(!<World as Game>::SAVE_ANYWHERE, "a save anywhere would wake mid-day saves at that morning") }
 }
+
+/// A slot on the engine's title screen (its A147, D87) says the day the save
+/// wakes to and the money, short enough for its row.
+#[test]
+fn three_save_slots_and_a_slots_line_of_the_day_and_the_money() {
+    assert_eq!(World::SLOTS, 3);
+    let mut world = lived_in();
+    world.clock.day = 12;
+    let line = world.summary().expect("a line");
+    assert_eq!(line, "Day 12, $345");
+    assert!(line.len() <= 19, "{line} is too long for a slot's row");
+}
