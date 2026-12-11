@@ -160,9 +160,10 @@ fn the_saw_tab_cuts_quarters_off_the_giant_into_stock() {
     let giant = shed::in_cradle(&world).cloned().unwrap();
     assert_eq!(bar(&world), "Z saw shed");
     open(&mut world);
-    // A row for each length of quarters, 2 to 4 m.
+    // A row for each length of quarters, 2 to 4 m, and the beam's last.
     let cuts = shed::cuts(&world);
-    assert_eq!(cuts.len(), 5);
+    assert_eq!(cuts.len(), 6);
+    assert_eq!(cuts[5], Cut::Beam);
     assert_eq!(cuts[0], Cut::Quarters { half_meters: 4 });
     assert_eq!(cuts[4], Cut::Quarters { half_meters: 8 });
     assert_eq!(bar(&world), "Z saw (hold)  ^v pick  X close");

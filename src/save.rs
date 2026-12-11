@@ -15,7 +15,8 @@
 //! the mill (D77), which a load stands with its logs waiting at the boom;
 //! and the goods set down on the homestead (D70), standing where they were;
 //! which giant oaks still stand, with their ids (D87); and the saw shed,
-//! which a load stands built with the giant in its cradle (D87).
+//! which a load stands built with the giant in its cradle and the beams on
+//! its rack (D87).
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -92,6 +93,9 @@ pub struct Kept {
     /// The giant in the saw shed's cradle, with what is left of it (D87);
     /// the shed itself is among what was bought.
     pub cradle: Option<Trunk>,
+    /// The oak beams on the saw shed's rack (D87).
+    #[serde(default)]
+    pub beams: u32,
     /// What the tractor carries on its front, the head if nothing or the
     /// trailer (D60): all a save made before the two ends (D64) has, read
     /// only when `ends` is not there.
@@ -152,6 +156,7 @@ impl Default for Kept {
             trailer: None,
             jinker: None,
             cradle: None,
+            beams: 0,
             attachment: Attachment::Head,
             ends: None,
             jaws: None,
@@ -229,6 +234,7 @@ pub fn kept(world: &World) -> Kept {
         trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
         jinker: world.jinker.as_ref().and_then(|jinker| jinker.log.clone()),
         cradle: crate::shed::in_cradle(world).cloned(),
+        beams: crate::shed::beams(world),
         attachment: (world.tractor.as_ref())
             .and_then(|tractor| tractor.front)
             .filter(|&on| on != Attachment::Trailer)
@@ -336,12 +342,14 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         crate::barn::raise(&mut world);
         world.barn = Some(crate::Barn { built: true });
     }
-    // And so does a saw shed, with the giant in its cradle (D87).
+    // And so does a saw shed, with the giant in its cradle and the beams on
+    // its rack (D87).
     if crate::shed::owned(&world) {
         crate::shed::raise(&mut world);
         world.shed = Some(crate::Shed {
             built: true,
             cradle: kept.cradle,
+            beams: kept.beams.min(crate::shed::RACK),
         });
     }
     world.saplings = kept.saplings;

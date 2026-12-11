@@ -98,6 +98,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::RolledOff { .. } | Event::LaidIn { .. } => "thud",
         Event::ShedSawing { .. } => "chainsaw",
         Event::Sawn { .. } => "stack",
+        Event::BeamCut { .. } | Event::BeamRacked { .. } => "thud",
+        Event::BeamGrappled { .. } => "head",
         Event::GotOut => "door",
         Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } | Event::CarLoaded { .. } => "bed",
         Event::Shipped { .. } => "thud",

@@ -21,6 +21,13 @@
 //! one giant never floods the stock. Under 2 m left, the crown's end, the one
 //! row is Ends: 4 short pieces of `END_HALF_METERS` into stock, the offcut
 //! rack first (D69), and the cradle is empty.
+//!
+//! With 6 m or more left, a last row, Beam, takes `BEAM_HALF_METERS` off the
+//! butt and lays one oak beam on the beam rack east of the cradle, `RACK`
+//! beams at most; with the rack full it is refused, "rack full". A beam is
+//! too heavy to lift: the grapple takes it off the rack, and lays it on the
+//! truck's bed, a load of its own, or back on the rack (`crate::grapple`), and
+//! the general store in town buys it (`Good::Beam`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -35,6 +42,7 @@ pub const SHED_TAG: &str = "saw_shed";
 pub const SHED_SHADOW_TAG: &str = "saw_shed_shadow";
 pub const SKID_TAG: &str = "cradle_skid";
 pub const CRADLE_LOG_TAG: &str = "cradle_log";
+pub const RACK_TAG: &str = "beam_rack";
 pub const ZONE_TAG: &str = "saw_shed_zone";
 
 /// The shed's bottom-left cell, in cells from the warehouse's spawn: east of
@@ -47,6 +55,12 @@ pub const SIZE: (u32, u32) = (4, 4);
 /// The cradle's cells east of the shed, its bottom row the shed's: 15 long,
 /// room for the longest giant, 28 m, and 2 deep, a giant's girth.
 pub const CRADLE: (u32, u32) = (15, 2);
+/// The beam rack's cells, across and down, east of the cradle on its rows.
+pub const RACK_CELLS: (u32, u32) = (4, 2);
+/// Beams the rack holds.
+pub const RACK: u32 = 4;
+/// What a beam takes off the giant, in half meters: 6 m.
+pub const BEAM_HALF_METERS: u32 = 12;
 
 /// The zone at the shed's door where `a` opens its menu: its first cell this
 /// many cells east of the shed's bottom-left one and down from it, and its
@@ -95,6 +109,9 @@ pub struct Shed {
     pub built: bool,
     #[serde(default)]
     pub cradle: Option<Trunk>,
+    /// The oak beams on the rack.
+    #[serde(default)]
+    pub beams: u32,
 }
 
 /// A cut on the Saw tab.
@@ -105,14 +122,17 @@ pub enum Cut {
     Quarters { half_meters: u32 },
     /// The crown's end, under 2 m, into short pieces.
     Ends,
+    /// One oak beam, 6 m, onto the rack.
+    Beam,
 }
 
 impl Cut {
-    /// How long each piece it makes is, in half meters.
+    /// How long each piece it makes is, in half meters; a beam's length.
     pub fn piece(self) -> u32 {
         match self {
             Cut::Quarters { half_meters } => half_meters,
             Cut::Ends => END_HALF_METERS,
+            Cut::Beam => BEAM_HALF_METERS,
         }
     }
 }
@@ -123,6 +143,8 @@ impl Cut {
 pub enum Refusal {
     /// The stock has room for fewer than the cut's pieces.
     Room { room: u32 },
+    /// The beam rack is full.
+    RackFull,
 }
 
 /// The shed's bottom-left cell.
@@ -150,10 +172,17 @@ pub fn cradle_cells(world: &World) -> Vec<Cell> {
     block(Cell::new(corner.col + SIZE.0, corner.row), CRADLE)
 }
 
-/// Every cell of the lot, the shed's and the cradle's.
+/// The beam rack's cells, in reading order.
+pub fn rack_cells(world: &World) -> Vec<Cell> {
+    let corner = corner(world);
+    block(Cell::new(corner.col + SIZE.0 + CRADLE.0, corner.row), RACK_CELLS)
+}
+
+/// Every cell of the lot, the shed's, the cradle's and the rack's.
 pub fn cells(world: &World) -> Vec<Cell> {
     let mut cells = shed_cells(world);
     cells.extend(cradle_cells(world));
+    cells.extend(rack_cells(world));
     cells
 }
 
@@ -165,6 +194,38 @@ pub fn shed_rect(world: &World) -> Rect {
 /// The cradle's box in the world.
 pub fn cradle_rect(world: &World) -> Rect {
     crate::barn::rect_of(world, &cradle_cells(world))
+}
+
+/// The beam rack's box in the world.
+pub fn rack_rect(world: &World) -> Rect {
+    crate::barn::rect_of(world, &rack_cells(world))
+}
+
+/// The beams on the rack.
+pub fn beams(world: &World) -> u32 {
+    world.shed.as_ref().map_or(0, |shed| shed.beams)
+}
+
+/// A beam as the grapple holds it: an oak piece of its length, `id` fresh.
+pub fn beam_piece(id: u32) -> Piece {
+    Piece {
+        id,
+        species: Species::Oak,
+        tree: 0,
+        half_meters: BEAM_HALF_METERS,
+        crown: false,
+    }
+}
+
+/// Whether `piece` is a beam: oak of a beam's length, which no other cut
+/// makes.
+pub fn is_beam(piece: &Piece) -> bool {
+    piece.species == Species::Oak && piece.half_meters == BEAM_HALF_METERS && !piece.crown
+}
+
+/// What one beam weighs, as an oak piece of its length.
+pub fn beam_kg(world: &World) -> u32 {
+    world.tuning.haul.kg(Species::Oak, BEAM_HALF_METERS)
 }
 
 /// The bottom-left corner of the shed, where its sprite's origin goes.
@@ -232,7 +293,7 @@ const CLEARED: [&str; 3] = [crate::log_deck::GRASS_KIND, crate::trees::TRUNK_KIN
 /// or a sapling, which the clearing takes.
 pub fn blocker(world: &World) -> Option<Blocker> {
     let cells = cells(world);
-    let lots = [shed_rect(world), cradle_rect(world)];
+    let lots = [shed_rect(world), cradle_rect(world), rack_rect(world)];
     let on = |rect: Rect| lots.iter().any(|lot| lot.overlaps(rect));
     if on(world.player.body.rect()) {
         return Some(Blocker::Logger);
@@ -284,6 +345,7 @@ pub fn start(world: &mut World) {
     world.shed = Some(Shed {
         built: false,
         cradle: None,
+        beams: 0,
     });
 }
 
@@ -338,13 +400,18 @@ pub fn in_zone(world: &World) -> bool {
 }
 
 /// The cuts the Saw tab offers for the giant in the cradle: quarters of each
-/// length from 2 to 4 m that it still has, or, under 2 m left, its ends.
+/// length from 2 to 4 m that it still has, and with 6 m left a beam; or,
+/// under 2 m left, its ends.
 pub fn cuts(world: &World) -> Vec<Cut> {
     let Some(log) = in_cradle(world) else { return Vec::new() };
     if log.half_meters < SHORTEST {
         return vec![Cut::Ends];
     }
-    (SHORTEST..=LONGEST.min(log.half_meters)).map(|half_meters| Cut::Quarters { half_meters }).collect()
+    let mut cuts: Vec<Cut> = (SHORTEST..=LONGEST.min(log.half_meters)).map(|half_meters| Cut::Quarters { half_meters }).collect();
+    if log.half_meters >= BEAM_HALF_METERS {
+        cuts.push(Cut::Beam);
+    }
+    cuts
 }
 
 /// The cut on the row picked, with the shed's menu open on it.
@@ -374,9 +441,13 @@ fn pieces(log: &Trunk, cut: Cut) -> Vec<Piece> {
         .collect()
 }
 
-/// Why `cut` cannot be made now, if it cannot: the stock's room.
+/// Why `cut` cannot be made now, if it cannot: the stock's room, or for a
+/// beam the rack's.
 pub fn refusal(world: &World, cut: Cut) -> Option<Refusal> {
     let log = in_cradle(world)?;
+    if cut == Cut::Beam {
+        return (beams(world) >= RACK).then_some(Refusal::RackFull);
+    }
     let made = pieces(log, cut);
     let room = warehouse::would_take(world, &made) as u32;
     (room < made.len() as u32).then_some(Refusal::Room { room })
@@ -410,10 +481,28 @@ pub fn work(world: &mut World, menu: &mut Menu, held: bool, fresh: bool, events:
     }
 }
 
-/// Makes `cut` off the giant's butt end: its pieces into stock, the giant
-/// shorter by its length, or gone from the cradle with its ends cut.
+/// Makes `cut` off the giant's butt end: its pieces into stock, or a beam
+/// onto the rack, the giant shorter by its length, or gone from the cradle
+/// with its ends cut.
 pub fn saw(world: &mut World, cut: Cut, events: &mut Vec<Event>) {
     let Some(log) = in_cradle(world).cloned() else { return };
+    if cut == Cut::Beam {
+        let left = log.half_meters.saturating_sub(BEAM_HALF_METERS);
+        if let Some(shed) = world.shed.as_mut() {
+            shed.beams += 1;
+            shed.cradle = (left > 0).then(|| Trunk {
+                half_meters: left,
+                ..log.clone()
+            });
+        }
+        events.push(Event::BeamCut {
+            log: log.id,
+            rack: beams(world),
+            left,
+        });
+        crate::orders::top_up(world);
+        return;
+    }
     let mut made = pieces(&log, cut);
     for piece in &mut made {
         piece.id = world.ids.next_id();
@@ -421,7 +510,7 @@ pub fn saw(world: &mut World, cut: Cut, events: &mut Vec<Event>) {
     let count = made.len() as u32;
     let left = match cut {
         Cut::Quarters { half_meters } => log.half_meters.saturating_sub(half_meters),
-        Cut::Ends => 0,
+        Cut::Ends | Cut::Beam => 0,
     };
     let refused = warehouse::take_in(world, made);
     debug_assert!(refused.is_empty(), "the stock's room was checked");
@@ -498,6 +587,7 @@ pub fn draw_cradle(world: &World, d: &mut DrawList) {
         x += SKID_EVERY;
         id += 1;
     }
+    draw_rack(world, shed.beams, d);
     if let Some(log) = &shed.cradle {
         let (butt, way) = cradle_line(world);
         let piece = Piece::of(log);
@@ -505,10 +595,34 @@ pub fn draw_cradle(world: &World, d: &mut DrawList) {
     }
 }
 
+/// The beam rack: two trestles with a bar along them, and the beams on it,
+/// squared oak stacked from the bar up, each ringed in ink and tagged by its
+/// place; the trestles and the bar are tagged `RACK`.
+fn draw_rack(world: &World, beams: u32, d: &mut DrawList) {
+    let rect = rack_rect(world);
+    let long = (BEAM_HALF_METERS * crate::wood::PX_PER_M / 2) as f32;
+    let left = rect.x + ((rect.w - long) / 2.0).floor();
+    let bar = rect.bottom() - 6.0;
+    let [bark, bark_dark, cut_light, _] = Species::Oak.colors();
+    let ink = crate::hud::BAND_COLOR;
+    for x in [left + 2.0, left + long - 4.0] {
+        d.rect(Rect::new(x, bar, 2.0, 5.0), bark_dark).tag(RACK_TAG, RACK);
+    }
+    d.rect(Rect::new(left, bar, long, 1.0), bark_dark).tag(RACK_TAG, RACK);
+    for k in 0..beams {
+        let top = bar - 5.0 * (k + 1) as f32;
+        d.rect(Rect::new(left - 1.0, top - 1.0, long + 2.0, 6.0), ink).tag(RACK_TAG, k);
+        d.rect(Rect::new(left, top, long, 1.0), cut_light).tag(RACK_TAG, k);
+        d.rect(Rect::new(left, top + 1.0, long, 2.0), bark).tag(RACK_TAG, k);
+        d.rect(Rect::new(left, top + 3.0, long, 1.0), bark_dark).tag(RACK_TAG, k);
+    }
+}
+
 /// A shed there is has been bought, and one bought is there; its lot is
 /// building through and through; a giant in the cradle is a giant's log with
-/// some length left, in a shed built; and the head saw, at work, works on a
-/// cut and is not past its last step.
+/// some length left, in a shed built; the rack holds no more than it can, and
+/// beams only once built; and the head saw, at work, works on a cut and is
+/// not past its last step.
 pub fn check(world: &World) -> Result<(), String> {
     if world.shed.is_some() != owned(world) {
         return Err(format!("the saw shed is {:?} but bought {}", world.shed.is_some(), owned(world)));
@@ -530,6 +644,9 @@ pub fn check(world: &World) -> Result<(), String> {
         if world.trunks.iter().any(|trunk| trunk.id == log.id) {
             return Err(format!("the cradle's giant {} also lies on the ground", log.id));
         }
+    }
+    if beams(world) > RACK || (beams(world) > 0 && !built(world)) {
+        return Err(format!("{} beams on the rack, of {RACK}, the shed built {}", beams(world), built(world)));
     }
     if let Some(menu) = world.menu
         && menu.tab == crate::Tab::Saw

@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 84] = [
+pub const STARTS: [&str; 85] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -95,6 +95,7 @@ pub const STARTS: [&str; 84] = [
     "shed_ready",
     "shed",
     "saw_shed",
+    "beams",
 ];
 
 /// The landings of the hill road (D87), cells on the dirt where a giant felled
@@ -677,6 +678,7 @@ pub fn build(world: &mut World, name: &str) {
             world.shed = Some(crate::Shed {
                 built: true,
                 cradle: None,
+                beams: 0,
             });
             tractor::arrive(world);
             crate::jinker::hitch(world, Some(log));
@@ -699,6 +701,25 @@ pub fn build(world: &mut World, name: &str) {
             let feet = crate::shed::zone(world).center() + vec2(0.0, 2.0);
             world.player = Player::standing_at((feet.x as i32, feet.y as i32));
             world.player.facing = Facing::Up;
+        }
+        // `saw_shed` with 3 oak beams on the rack, the grapple bought and on
+        // the tractor's front, the truck bought and at home, and the logger in
+        // the tractor below the rack facing it: `a` takes a beam (D87).
+        "beams" => {
+            build(world, "saw_shed");
+            if let Some(shed) = world.shed.as_mut() {
+                shed.beams = 3;
+            }
+            world.bought.extend([Item::Grapple, Item::Truck]);
+            truck::arrive(world);
+            tractor::put_on(world, tractor::Attachment::Grapple);
+            let at = rack_spot(world).expect("room for the tractor below the rack");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, Facing::Up);
+            }
+            let log = world.jinker.as_mut().and_then(|jinker| jinker.log.take());
+            crate::jinker::hitch(world, log);
+            tractor::board(world, &mut Vec::new());
         }
         // On grass in the clearing, as `planting` with no saplings, and one of
         // each animal standing calm in view (D36), each further than its `shy`,
@@ -1562,6 +1583,34 @@ pub fn bay_spot(world: &mut World) -> Option<(i32, i32)> {
             crate::jinker::hitch(world, log.clone());
             let body = world.tractor.as_ref().map(|tractor| tractor.rect());
             if body.is_some_and(|body| truck::fits(&world.map, body)) && crate::shed::in_bay(world) {
+                found = Some((x, y));
+                break 'search;
+            }
+        }
+    }
+    world.tractor = keep;
+    crate::jinker::hitch(world, log);
+    found
+}
+
+/// Where the tractor stands facing up below the saw shed's beam rack, the
+/// grapple on its front reaching it (D87): the first place, from the left on
+/// the nearest row, where it and the jinker behind it fit off the truck.
+pub fn rack_spot(world: &mut World) -> Option<(i32, i32)> {
+    let rack = crate::shed::rack_rect(world);
+    let keep = world.tractor.clone();
+    let log = world.jinker.as_ref().and_then(|jinker| jinker.log.clone());
+    let truck = world.truck.as_ref().map(|truck| truck.rect());
+    let mut found = None;
+    'search: for y in rack.bottom() as i32..rack.bottom() as i32 + 40 {
+        for x in (rack.x as i32 - 8..rack.right() as i32 + 8).step_by(2) {
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = ((x, y), Facing::Up);
+            }
+            crate::jinker::hitch(world, log.clone());
+            let body = world.tractor.as_ref().map(|tractor| tractor.rect());
+            let fits = body.is_some_and(|body| truck::fits(&world.map, body) && !truck.is_some_and(|truck| truck.overlaps(body)));
+            if fits && crate::grapple::rack_at(world) && crate::jinker::check(world).is_ok() {
                 found = Some((x, y));
                 break 'search;
             }

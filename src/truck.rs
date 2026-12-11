@@ -356,7 +356,7 @@ pub fn get_out(world: &mut World, events: &mut Vec<Event>) {
 
 /// Puts what the bed holds into the warehouse, the oldest first: the pieces
 /// into stock and the goods onto the shelf, as much as each has room for;
-/// with no room for any of it, refuses.
+/// with no room for any of it, refuses. An oak beam stays on the bed (D87).
 pub fn unload(world: &mut World, events: &mut Vec<Event>) {
     let mut shelf = world.tuning.workshop.shelf.saturating_sub(world.goods.len() as u32);
     let Some(truck) = world.truck.as_mut() else { return };
@@ -379,9 +379,9 @@ pub fn unload(world: &mut World, events: &mut Vec<Event>) {
         }
     }
     let Some(truck) = world.truck.as_mut() else { return };
-    let Some(&first) = truck.goods.first() else { return };
+    let Some(&first) = truck.goods.iter().find(|load| !load.good.heavy()) else { return };
     let mut goods = 0;
-    for load in &mut truck.goods {
+    for load in truck.goods.iter_mut().filter(|load| !load.good.heavy()) {
         let off = load.count.min(shelf);
         world.goods.extend(std::iter::repeat_n(load.good, off as usize));
         (load.count, shelf, goods) = (load.count - off, shelf - off, goods + off);

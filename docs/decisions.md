@@ -1080,6 +1080,17 @@ What M17c builds, **Decided**:
 
 Where M17c differs from the draft: the Saw tab's lengths are rows, picked with up and down, not one row's lengths turned with left and right; the Ends make 4 pieces of 1 m and empty the cradle, whatever under 2 m is left; and the lot's trees are cleared rather than refusing the shed.
 
-Left for later milestones: beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
+What M17d builds, **Decided**:
+
+- **Beams.** With 6 m or more left in the cradle, the Saw tab's last row is "Beam, oak 6 m": the same 1 s at the head saw takes 6 m off the butt and lays one oak beam on the beam rack east of the cradle (`Event::BeamCut`), 4 at most (`shed::RACK`); full, the row says "rack full" and a fresh press is refused (`Refusal::RackFull`). The foot reads "Stock 4/18, rack 1/4." The rack's 4 by 2 cells are part of the shed's lot. A beam is a good, `Good::Beam`, "Oak beam", never made at the bench.
+- **The grapple.** At the rack, its jaws empty, a fresh press of its key takes a beam off ("take beam", `Event::BeamGrappled`); held, a beam goes only onto the truck's bed, as a load of goods of its own, one of the bed's 12 (`Event::GoodsLoaded`), or back on the rack ("rack beam", `Event::BeamRacked`), and away from both the hint bar says "beam: truck or rack". It is never set down, put in stock or taken by the station, the mill, the cabin or a kiln.
+- **The general store.** A beam is too heavy to lift: unloading at the warehouse leaves it on the bed, and in town its Bed tab row is refused as too heavy. The general store buys it off the bed of the truck parked at its door, $1,000 (`[workshop] beam`), half again on market day.
+- **When the oak runs out.** The board asks for oak only while some is still to come (`orders::oak_left`): a giant standing, or oak lying in the woods, on the jinker, in the cradle, in stock, carried, on the sled, the trailer or the truck, in the grapple's jaws or on the station's car. A beam is not oak for the board. Once none is, the oak rows leave the board.
+- **The map screen.** Each giant still standing is a dark green dot ringed in ink (`Mark::Giant`), gone when it is felled, and the key says "Giant oak" while any stands.
+- **Kept.** A save keeps the beams on the rack (`Kept::beams`); a beam in the grapple's jaws is kept as its log is.
+
+Where M17d differs from the draft: a beam on the truck is a load of goods rather than a piece, so only the general store takes it; the rack's beams are drawn with rects, not a sprite, and a beam in the jaws as a 6 m oak log; and oak gone to the train, the mill, the cabin or a kiln does not keep the oak rows.
+
+Left for later milestones: the paler dot of a growing giant (M17f), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.

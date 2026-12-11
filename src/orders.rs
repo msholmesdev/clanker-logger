@@ -13,7 +13,8 @@
 //! reaches stock (D47); from then on it holds `slots` maple orders beside the
 //! pine ones, so either wood always has its own (D61). Oak, likewise, once a
 //! quarter from the saw shed first reaches stock (D87), its rows under
-//! maple's.
+//! maple's, until the oak runs out: with no giant standing and no oak left on
+//! its way to the board, the oak rows leave it (`oak_left`).
 
 use serde::{Deserialize, Serialize};
 
@@ -142,11 +143,35 @@ pub fn learn(world: &mut World) {
 }
 
 /// The species the board asks for: pine, and each other it knows, in
-/// `Species::WOODS`'s order (D61, D87).
+/// `Species::WOODS`'s order (D61, D87); oak only while there is oak to come
+/// (`oak_left`).
 pub fn on_board(world: &World) -> Vec<Species> {
     (Species::WOODS.into_iter())
         .filter(|species| *species == Species::Pine || world.known.contains(species))
+        .filter(|species| *species != Species::Oak || oak_left(world))
         .collect()
+}
+
+/// Whether any oak is still to come (D87): a giant standing, or oak anywhere
+/// on the way to the board, lying in the woods, on the jinker, in the cradle,
+/// in stock, carried, on the sled, the trailer or the truck, in the grapple's
+/// jaws or on the station's car. A beam is not oak for the board, and oak gone
+/// to the train, the mill, the cabin or a kiln is not coming back. Once none
+/// is, the oak rows leave the board, so an order never waits for wood that
+/// cannot come.
+pub fn oak_left(world: &World) -> bool {
+    let oak = |piece: &Piece| piece.species == Species::Oak && !crate::shed::is_beam(piece);
+    world.trees.iter().any(|tree| tree.giant)
+        || world.trunks.iter().any(|trunk| trunk.species == Species::Oak)
+        || world.jinker.as_ref().is_some_and(|jinker| jinker.log.is_some())
+        || crate::shed::in_cradle(world).is_some()
+        || world.stock.iter().any(oak)
+        || world.carry.iter().any(oak)
+        || world.cow.iter().filter_map(|cow| cow.load.as_ref()).any(oak)
+        || world.trailer.iter().flat_map(|trailer| trailer.load.iter()).any(oak)
+        || world.truck.iter().flat_map(|truck| truck.load.iter()).any(oak)
+        || world.tractor.iter().filter_map(|tractor| tractor.jaws.as_ref()).any(oak)
+        || world.station.iter().flat_map(|station| station.car.iter()).any(oak)
 }
 
 /// Learns the species in stock, then brings the board to the tuning's `slots`

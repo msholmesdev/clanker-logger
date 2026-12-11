@@ -118,6 +118,7 @@ picnic = { pay = 150, strokes = 12 }    # 3 pine 2 m
 signpost = { pay = 50, strokes = 6 }    # pine 1.5 m and 0.5 m
 mailbox = { pay = 45, strokes = 5 }     # pine 1 m and 0.5 m
 charcoal = { pay = 20, strokes = 0 }    # a bag of charcoal, made by the kilns (D86), not the workshop: its strokes unused
+beam = { pay = 1000, strokes = 0 }      # an oak beam, 6 m of giant cut in the saw shed (D87), not the workshop: its strokes unused
 
 [cow]
 gap = 16                # pixels of trail between the logger's feet and the cow's (D27)

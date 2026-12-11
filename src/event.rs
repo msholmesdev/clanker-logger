@@ -133,7 +133,15 @@ pub enum Event {
     /// The head saw cut `pieces` pieces `half_meters` long off giant `log`
     /// into stock, leaving `left` half meters of it in the cradle.
     Sawn { log: u32, pieces: u32, half_meters: u32, left: u32 },
-    /// A cut of giant `log` was refused, `why`: the stock's room.
+    /// The head saw cut an oak beam off giant `log` onto the rack, which now
+    /// holds `rack`, leaving `left` half meters of it in the cradle (D87).
+    BeamCut { log: u32, rack: u32, left: u32 },
+    /// The grapple took a beam off the rack, leaving `rack` (D87).
+    BeamGrappled { rack: u32 },
+    /// The grapple laid its beam back on the rack, which now holds `rack`.
+    BeamRacked { rack: u32 },
+    /// A cut of giant `log` was refused, `why`: the stock's room, or the
+    /// beam rack full.
     SawRefused { log: u32, why: crate::shed::Refusal },
     /// The saw shed's site stood as a shed at morning (D87).
     ShedBuilt,
