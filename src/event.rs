@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, errand, folk, kiln, planting, quests, town, warehouse, workshop};
+use crate::{Facing, Item, Tool, animals, errand, folk, giants, kiln, planting, quests, town, warehouse, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -14,6 +14,8 @@ pub enum Event {
     Chopped { tree: u32, chops: u32, tool: Tool },
     /// The last chop of tree `tree` was refused: its fall `toward` is blocked.
     FellRefused { tree: u32, toward: Facing },
+    /// Giant `id`, a tree or its log, was refused `why` (D87).
+    GiantRefused { id: u32, why: giants::Refusal },
     /// Tree `tree` fell `toward` and is now trunk `trunk`, `meters` long, and a
     /// stump.
     TreeFelled {

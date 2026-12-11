@@ -37,6 +37,9 @@ pub struct OrdersTuning {
     /// for as scrap (D47).
     pub maple_pay_per_m: u32,
     pub maple_scrap_per_m: u32,
+    /// And of oak, from a giant (D87), though no order asks for it yet.
+    pub oak_pay_per_m: u32,
+    pub oak_scrap_per_m: u32,
 }
 
 impl OrdersTuning {
@@ -46,6 +49,7 @@ impl OrdersTuning {
         let per_m = match species {
             Species::Pine => self.pine_pay_per_m,
             Species::Maple => self.maple_pay_per_m,
+            Species::Oak => self.oak_pay_per_m,
         };
         count * half_meters * per_m / 2
     }
@@ -56,6 +60,7 @@ impl OrdersTuning {
         let per_m = match species {
             Species::Pine => self.pine_scrap_per_m,
             Species::Maple => self.maple_scrap_per_m,
+            Species::Oak => self.oak_scrap_per_m,
         };
         half_meters * per_m / 2
     }

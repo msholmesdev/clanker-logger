@@ -16,6 +16,8 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::Facing;
+
 /// A tree cell is this many map cells on a side.
 pub const TREE_CELL: u32 = 2;
 
@@ -70,10 +72,11 @@ pub const FRAMES: u32 = 3 * LOOKS;
 /// look's leaning west on screen, which for a flipped tree is the frame leaning
 /// right.
 pub fn frame(tree: &Tree, lean: bool) -> u32 {
+    let looks = if tree.giant { crate::giants::LOOKS } else { LOOKS };
     match (lean, tree.look.flip) {
         (false, _) => tree.look.frame,
-        (true, false) => LOOKS + tree.look.frame,
-        (true, true) => 2 * LOOKS + tree.look.frame,
+        (true, false) => looks + tree.look.frame,
+        (true, true) => 2 * looks + tree.look.frame,
     }
 }
 
@@ -86,9 +89,13 @@ pub enum Species {
     Pine,
     /// The far bank's wood (D47): heavier, longer and better paid than pine.
     Maple,
+    /// The giant oaks of the hills (D87), and no other tree yet: never a
+    /// spawn of the map, so not in `ALL`.
+    Oak,
 }
 
 impl Species {
+    /// The species the map's spawns are of, in their order.
     pub const ALL: [Species; 2] = [Species::Pine, Species::Maple];
 
     /// Its name in the menu's text.
@@ -96,6 +103,7 @@ impl Species {
         match self {
             Species::Pine => "pine",
             Species::Maple => "maple",
+            Species::Oak => "oak",
         }
     }
 
@@ -106,7 +114,10 @@ impl Species {
 
     /// The name of its sprite.
     pub fn sprite(self) -> &'static str {
-        self.name()
+        match self {
+            Species::Oak => "giant_oak",
+            _ => self.name(),
+        }
     }
 
     /// The name of its stump's sprite.
@@ -114,6 +125,7 @@ impl Species {
         match self {
             Species::Pine => "pine_stump",
             Species::Maple => "maple_stump",
+            Species::Oak => "giant_oak_stump",
         }
     }
 
@@ -122,6 +134,7 @@ impl Species {
         match self {
             Species::Pine => "pine_shadow",
             Species::Maple => "maple_shadow",
+            Species::Oak => "giant_oak_shadow",
         }
     }
 
@@ -129,15 +142,17 @@ impl Species {
         match self {
             Species::Pine => "pine_stump_shadow",
             Species::Maple => "maple_stump_shadow",
+            Species::Oak => "giant_oak_stump_shadow",
         }
     }
 
     /// The shortest and longest its trunks are, in half meters (D19): pine 8 to
-    /// 11 m, maple 10 to 14 (D47).
+    /// 11 m, maple 10 to 14 (D47), and a giant oak 22 to 28 (D87).
     pub fn lengths(self) -> (u32, u32) {
         match self {
             Species::Pine => (16, 22),
             Species::Maple => (20, 28),
+            Species::Oak => (44, 56),
         }
     }
 
@@ -149,6 +164,10 @@ impl Species {
             (Species::Pine, false) => ["log_butt_down", "log_down", "log_tip_down"],
             (Species::Maple, true) => ["maple_log_butt_across", "maple_log_across", "maple_log_tip_across"],
             (Species::Maple, false) => ["maple_log_butt_down", "maple_log_down", "maple_log_tip_down"],
+            // A giant's log, 2 cells thick: oak lies on the ground only as a
+            // giant in D87.
+            (Species::Oak, true) => ["oak_log_butt_across", "oak_log_across", "oak_log_tip_across"],
+            (Species::Oak, false) => ["oak_log_butt_down", "oak_log_down", "oak_log_tip_down"],
         }
     }
 
@@ -159,6 +178,7 @@ impl Species {
         match self {
             Species::Pine => [Color::hex(0x85603f), Color::hex(0x36262a), cut[0], cut[1]],
             Species::Maple => [Color::hex(0x9a9ba3), Color::hex(0x45475a), cut[0], cut[1]],
+            Species::Oak => [Color::hex(0x5c3f2f), Color::hex(0x36262a), cut[0], cut[1]],
         }
     }
 }
@@ -213,12 +233,53 @@ pub struct Tree {
     pub chops: u32,
     /// Steps it has left to shake from the last chop, or 0.
     pub shake: u32,
+    /// Whether it is a giant oak (D87): its trunk on 2 by 2 map cells from
+    /// `trunk`, its top-left, one in each of the 2 by 2 tree cells it owns.
+    #[serde(default)]
+    pub giant: bool,
 }
 
 impl Tree {
-    /// The cell of the tree grid it owns.
+    /// The cell of the tree grid that holds its trunk's top-left.
     pub fn grid_cell(&self) -> (u32, u32) {
         tree_cell(self.trunk)
+    }
+
+    /// The map cells its trunk stands on: one, or a giant's four.
+    pub fn trunk_cells(&self) -> Vec<Cell> {
+        if !self.giant {
+            return vec![self.trunk];
+        }
+        let Cell { col, row } = self.trunk;
+        vec![self.trunk, Cell::new(col + 1, row), Cell::new(col, row + 1), Cell::new(col + 1, row + 1)]
+    }
+
+    /// Whether its trunk stands on `cell`.
+    pub fn stands_on(&self, cell: Cell) -> bool {
+        self.trunk_cells().contains(&cell)
+    }
+
+    /// Whether it owns the tree cell `grid`.
+    pub fn owns(&self, grid: (u32, u32)) -> bool {
+        self.trunk_cells().into_iter().any(|cell| tree_cell(cell) == grid)
+    }
+
+    /// How many map cells across its log lies: a giant's 2 (D87), every
+    /// other tree's 1.
+    pub fn girth(&self) -> u32 {
+        if self.giant { 2 } else { 1 }
+    }
+
+    /// The map cell whose edge the line of its log starts at, falling
+    /// `toward`: its trunk's, or for a giant the one of its four on that side
+    /// and nearest the top-left, whose log lies `girth` cells across from it.
+    pub fn base(&self, toward: Facing) -> Cell {
+        let Cell { col, row } = self.trunk;
+        match (self.giant, toward) {
+            (true, Facing::Right) => Cell::new(col + 1, row),
+            (true, Facing::Down) => Cell::new(col, row + 1),
+            _ => self.trunk,
+        }
     }
 
     /// The length of its trunk once felled, in half meters: one of its species'
@@ -243,6 +304,9 @@ pub struct Stump {
     /// The bites of the stump grinder it has taken (D49).
     #[serde(default)]
     pub ground: u32,
+    /// Whether it is a giant's, on the 2 by 2 map cells from `cell` (D87).
+    #[serde(default)]
+    pub giant: bool,
 }
 
 impl Stump {
@@ -253,7 +317,16 @@ impl Stump {
             cell: tree.trunk,
             look: tree.look,
             ground: 0,
+            giant: tree.giant,
         }
+    }
+
+    /// Whether it stands in the tree cell `grid`: a giant's in each of its
+    /// 2 by 2.
+    pub fn owns(&self, grid: (u32, u32)) -> bool {
+        let Cell { col, row } = self.cell;
+        let reach = if self.giant { 1 } else { 0 };
+        (0..=reach).any(|down| (0..=reach).any(|across| tree_cell(Cell::new(col + across, row + down)) == grid))
     }
 }
 
@@ -277,17 +350,24 @@ pub fn from_map(map: &Map, ids: &mut Ids) -> Vec<Tree> {
             look: Look::of(trunk),
             chops: 0,
             shake: 0,
+            giant: false,
         })
         .collect()
 }
 
 /// Where the tree's sprite origin goes: the foot of its trunk.
 pub fn root(map: &Map, tree: &Tree) -> Vec2 {
+    if tree.giant {
+        return crate::giants::root_in(map, tree.trunk, tree.look);
+    }
     root_in(map, tree.trunk, tree.look)
 }
 
 /// Where the stump's sprite origin goes: where its tree's root was.
 pub fn stump_root(map: &Map, stump: &Stump) -> Vec2 {
+    if stump.giant {
+        return crate::giants::root_in(map, stump.cell, stump.look);
+    }
     root_in(map, stump.cell, stump.look)
 }
 
@@ -312,6 +392,9 @@ pub fn step(trees: &mut [Tree]) {
 /// down to the lowest tier, 8 either side; for a maple, inside the oval of its
 /// crown, 8 either side of the trunk's line.
 pub fn hides(map: &Map, tree: &Tree, point: Vec2) -> bool {
+    if tree.giant {
+        return crate::giants::hides(map, tree, point);
+    }
     let foot = root(map, tree);
     let top = foot.y - 27.0 - tree.look.stretch as f32;
     match tree.species {
@@ -323,7 +406,7 @@ pub fn hides(map: &Map, tree: &Tree, point: Vec2) -> bool {
             let half = 1.0 + 7.0 * (point.y - top) / (bottom - top);
             (point.x - foot.x).abs() <= half
         }
-        Species::Maple => {
+        Species::Maple | Species::Oak => {
             let bottom = foot.y - 8.0;
             let (middle, tall) = ((top + bottom) / 2.0, (bottom - top) / 2.0);
             let (dx, dy) = ((point.x - foot.x) / 8.0, (point.y - middle) / tall);
@@ -336,6 +419,12 @@ pub fn hides(map: &Map, tree: &Tree, point: Vec2) -> bool {
 /// and tallest, overlaps it.
 pub fn may_show(root: Vec2, view: Rect) -> bool {
     Rect::new(root.x - 10.0, root.y - 32.0, 20.0, 36.0).overlaps(view)
+}
+
+/// Whether `tree`, rooted at `root`, may show in `view`: a giant's sprite is
+/// larger (D87).
+pub fn tree_may_show(tree: &Tree, root: Vec2, view: Rect) -> bool {
+    if tree.giant { crate::giants::may_show(root, view) } else { may_show(root, view) }
 }
 
 /// A tree, shaken by a blow, or leaning west in the wind (D71): its lean frame,
@@ -356,7 +445,7 @@ pub fn draw(tree: &Tree, map: &Map, lean: bool, d: &mut DrawList) {
 pub fn draw_shadows(trees: &[Tree], stumps: &[Stump], map: &Map, view: Rect, d: &mut DrawList) {
     for tree in trees {
         let root = root(map, tree);
-        if shadow_may_show(root, view) {
+        if shadow_may_show(root, view) || tree.giant && crate::giants::shadow_may_show(root, view) {
             d.sprite(tree.species.shadow_sprite(), root)
                 .blend(Blend::Darker)
                 .tag(TREE_SHADOW_TAG, tree.id);
@@ -364,7 +453,7 @@ pub fn draw_shadows(trees: &[Tree], stumps: &[Stump], map: &Map, view: Rect, d: 
     }
     for stump in stumps {
         let root = stump_root(map, stump);
-        if shadow_may_show(root, view) {
+        if shadow_may_show(root, view) || stump.giant && crate::giants::shadow_may_show(root, view) {
             d.sprite(stump.species.stump_shadow_sprite(), root)
                 .blend(Blend::Darker)
                 .tag(STUMP_SHADOW_TAG, stump.id);
@@ -386,8 +475,8 @@ pub fn draw_stump(stump: &Stump, map: &Map, d: &mut DrawList) {
 
 /// The trunk cells in `view`, outlined in the debug layer.
 pub fn draw_debug(trees: &[Tree], map: &Map, view: Rect, d: &mut DrawList) {
-    for tree in trees {
-        let cell = map.cell_rect(tree.trunk);
+    for cell in trees.iter().flat_map(Tree::trunk_cells) {
+        let cell = map.cell_rect(cell);
         if cell.overlaps(view) {
             d.debug().rect_outline(cell, TRUNK_COLOR);
         }
@@ -414,30 +503,33 @@ pub fn check(trees: &[Tree], map: &Map) -> Result<(), String> {
     // dense and this runs every step a test checks.
     let across = map.width().div_ceil(TREE_CELL);
     let mut owners: Vec<Option<u32>> = vec![None; (across * map.height().div_ceil(TREE_CELL)) as usize];
+    let mut cells = 0;
     for tree in trees {
-        if map.kind(tree.trunk) != Some(TRUNK_KIND) {
-            return Err(format!(
-                "tree {} stands on cell {}, which is {:?}, not a trunk",
-                tree.id,
-                tree.trunk,
-                map.kind(tree.trunk)
-            ));
-        }
-        let (col, row) = tree.grid_cell();
-        let Some(slot) = owners.get_mut((row * across + col) as usize) else {
-            return Err(format!("tree {} is off the map's tree grid at ({col}, {row})", tree.id));
-        };
-        if let Some(other) = slot.replace(tree.id) {
-            return Err(format!(
-                "trees {other} and {} share the tree cell ({col}, {row})",
-                tree.id
-            ));
+        for trunk in tree.trunk_cells() {
+            cells += 1;
+            if map.kind(trunk) != Some(TRUNK_KIND) {
+                return Err(format!(
+                    "tree {} stands on cell {trunk}, which is {:?}, not a trunk",
+                    tree.id,
+                    map.kind(trunk)
+                ));
+            }
+            let (col, row) = tree_cell(trunk);
+            let Some(slot) = owners.get_mut((row * across + col) as usize) else {
+                return Err(format!("tree {} is off the map's tree grid at ({col}, {row})", tree.id));
+            };
+            if let Some(other) = slot.replace(tree.id) {
+                return Err(format!(
+                    "trees {other} and {} share the tree cell ({col}, {row})",
+                    tree.id
+                ));
+            }
         }
     }
     let trunks = count_kind(map, TRUNK_KIND);
-    if trunks != trees.len() {
+    if trunks != cells {
         return Err(format!(
-            "the map has {trunks} trunk cells and there are {} trees",
+            "the map has {trunks} trunk cells and the {} trees stand on {cells}",
             trees.len()
         ));
     }

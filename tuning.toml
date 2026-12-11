@@ -17,6 +17,9 @@ shake_steps = 8         # steps a tree shakes after a chop
 sapling_chops = 2       # chops that clear a sapling, the first on a fresh press of `a` (D49)
 stump_bites = 4         # bites of the stump grinder that clear a stump: 2 s (D49)
 
+[giant]
+chops = 48              # chainsaw strokes that fell a giant oak: 8 s held (D87)
+
 [bucking]
 bites = 3               # strokes of the tool at the mark that cut a trunk (D22, D34)
 slide_delay = 15        # steps an arrow is held before the mark slides on by itself
@@ -34,6 +37,7 @@ grinder = { steps = 30, strike = 15 }       # a bite of the stump grinder: a stu
 [haul]
 pine_kg_per_m = 20      # what a meter of pine weighs
 maple_kg_per_m = 30     # and of maple (D47): 2.5 m lifts, over 1.3 m is heavy
+oak_kg_per_m = 40       # and of a giant's oak (D87), which no one lifts
 limit_kg = 80           # the most the logger lifts: 4 m of pine (D23)
 heavy_kg = 40           # over this they walk at the loaded speeds: over 2 m of pine
 lift_steps = 18         # steps `a` is held at a piece to lift it: 0.3 s; a shorter tap opens cut mode
@@ -50,6 +54,8 @@ pine_pay_per_m = 10                     # dollars an order pays for a meter of p
 pine_scrap_per_m = 2                    # dollars a meter of pine sells for as scrap
 maple_pay_per_m = 40                    # and of maple (D47, D61): four times pine's
 maple_scrap_per_m = 8
+oak_pay_per_m = 20                      # and of a giant's oak (D87), though no order asks for it yet
+oak_scrap_per_m = 4
 
 [shop]
 cow_price = 500         # the cow and its sled (D27)

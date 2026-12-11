@@ -28,9 +28,16 @@ fn each_pine_and_maple_spawn_is_a_standing_tree_on_a_solid_trunk_cell() {
         .flat_map(|species| world.map.spawns_of(species.spawn()).map(move |cell| (cell, species)))
         .collect();
     spawns.sort_by_key(|(cell, _)| (cell.row, cell.col));
-    assert_eq!(world.trees.len(), spawns.len());
+    // But those under a giant oak's site, taken out for it (D87).
+    let in_a_site = |cell: &engine::prelude::Cell| {
+        (logger::giants::SITES.iter())
+            .any(|&(col, row)| (col..col + 4).contains(&cell.col) && (row..row + 4).contains(&cell.row))
+    };
+    spawns.retain(|(cell, _)| !in_a_site(cell));
+    let map_trees: Vec<&logger::Tree> = world.trees.iter().filter(|tree| !tree.giant).collect();
+    assert_eq!(map_trees.len(), spawns.len());
     assert!(spawns.len() > 500, "the woods are woods: {} trees", spawns.len());
-    for (tree, &(spawn, species)) in world.trees.iter().zip(&spawns) {
+    for (tree, &(spawn, species)) in map_trees.into_iter().zip(&spawns) {
         assert_eq!((tree.trunk, tree.species), (spawn, species));
         assert_eq!(world.map.kind(tree.trunk), Some(TRUNK_KIND));
         assert!(world.map.is_solid(tree.trunk), "trunk cell {} is solid", tree.trunk);
@@ -85,12 +92,15 @@ fn the_check_catches_a_trunk_cell_with_no_tree() {
 fn a_look_keeps_the_trunk_inside_its_cell() {
     let world = world_at("clearing");
     for tree in &world.trees {
-        let cell = world.map.cell_rect(tree.trunk);
+        let mut cell = world.map.cell_rect(tree.trunk);
+        // A giant's trunk is its 2 by 2 cells (D87).
+        cell.w *= tree.girth() as f32;
+        cell.h *= tree.girth() as f32;
         let foot = root(&world.map, tree);
         // The trunk is 4 pixels wide, 2 left of the root to 1 right, and 5 tall.
         assert!(foot.x - 2.0 >= cell.x && foot.x + 2.0 <= cell.right(), "tree {}", tree.id);
         assert!(foot.y - 4.0 >= cell.y && foot.y + 1.0 <= cell.bottom(), "tree {}", tree.id);
-        assert!(tree.look.frame < LOOKS);
+        assert!(tree.look.frame < if tree.giant { logger::giants::LOOKS } else { LOOKS });
         assert!(tree.look.nudge.0.abs() <= MAX_NUDGE && tree.look.nudge.1.abs() <= MAX_NUDGE);
         assert!(tree.look.stretch.abs() <= MAX_STRETCH);
     }

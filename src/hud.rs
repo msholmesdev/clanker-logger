@@ -316,7 +316,10 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(index) = felling::target(&world.player, &world.map, &world.trees) {
         let tree = &world.trees[index];
-        let last = tree.chops + 1 >= world.tuning.felling.chops;
+        if let Some(why) = felling::refusal(tree, crate::tools::best(world, crate::tools::Job::Fell)) {
+            return vec![note(why.hint())];
+        }
+        let last = tree.chops + 1 >= felling::chops(world, tree);
         let ghost = felling::ghost(world);
         if last && ghost.is_some_and(|ghost| ghost.blocked.is_some()) {
             return vec![note("blocked: fell another way")];
@@ -330,7 +333,13 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(index) = haul::piece_at_hand(world) {
         let tuning = &world.tuning.haul;
         let trunk = &world.trunks[index];
-        if tuning.kg(trunk.species, trunk.half_meters) <= tuning.limit_kg {
+        if crate::wood::too_big(trunk) {
+            // A giant's log (D87): the jinker moves it, the saw shed cuts it.
+            if bucking::at_hand(world).is_none() {
+                hints.push(note(crate::giants::Refusal::Shed.hint()));
+            }
+            hints.push(note(crate::giants::Refusal::Jinker.hint()));
+        } else if tuning.kg(trunk.species, trunk.half_meters) <= tuning.limit_kg {
             hints.push(key("hold Z", "lift"));
         } else if cow::can_load(world) {
             hints.push(key("hold Z", "load sled"));
@@ -528,7 +537,9 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
         }
         match on {
             Some(Attachment::Head) => {
-                if let Some(ghost) = felling::ghost(world) {
+                if tractor::target(world).is_some_and(|index| world.trees[index].giant) {
+                    hints.push(note(crate::giants::Refusal::Grip.hint()));
+                } else if let Some(ghost) = felling::ghost(world) {
                     hints.push(if ghost.blocked.is_some() { note("blocked: fell another way") } else { key(end.hold(), "fell") });
                 }
             }
@@ -536,6 +547,9 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
             Some(Attachment::Grapple) => grapple_hints(world, end, hints),
             Some(Attachment::Processor) if crate::processor::at_hand(world).is_some() => {
                 hints.push(key(end.key(), "process"));
+            }
+            Some(Attachment::Processor) if crate::processor::giant_at_hand(world).is_some() => {
+                hints.push(note(crate::giants::Refusal::Shed.hint()));
             }
             Some(Attachment::Grinder) if tractor::grind_target(world).is_some() => hints.push(key(end.hold(), "grind")),
             _ => {}
@@ -549,6 +563,7 @@ fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
     let Some(offer) = grapple::offer(world) else { return };
     let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
     hints.push(match offer {
+        Offer::Grip(index) if crate::wood::too_big(&world.trunks[index]) => note(crate::giants::Refusal::Jinker.hint()),
         Offer::Grip(_) => key(end.key(), "grip"),
         Offer::Stock => deliver_with(world, held, end.key()),
         Offer::Car => load_car_with(world, end.key()),
@@ -598,8 +613,10 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
     } else if count > 0 && crate::trailer::in_zone(world) {
         let load = trailer.map_or(&[][..], |trailer| &trailer.load[..]);
         hints.push(unload_with(world, load, 0, end.key()));
-    } else if crate::trailer::target(world).is_some() {
-        hints.push(if crate::trailer::full(world) {
+    } else if let Some(index) = crate::trailer::target(world) {
+        hints.push(if crate::wood::too_big(&world.trunks[index]) {
+            note(crate::giants::Refusal::Jinker.hint())
+        } else if crate::trailer::full(world) {
             note(&format!("trailer full {count}/{capacity}"))
         } else {
             key(end.hold(), &format!("winch {count}/{capacity}"))

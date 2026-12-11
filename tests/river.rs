@@ -41,10 +41,16 @@ fn the_far_side_is_laid_out_with_its_ways_over_and_its_maple() {
     let maples = world.trees.iter().filter(|tree| tree.species == Species::Maple).count();
     assert!(maples > 1000, "{maples} maples");
     assert!(world.trees.iter().filter(|tree| tree.species == Species::Maple).all(|tree| tree.trunk.row > ford.row));
-    assert!(world.trees.iter().filter(|tree| tree.trunk.row < 100).all(|tree| tree.species == Species::Pine));
-    // Every tree takes its id in reading order, whatever its species, so a save
-    // names the same trees.
-    assert!(world.trees.windows(2).all(|pair| {
+    assert!(
+        (world.trees.iter())
+            .filter(|tree| tree.trunk.row < 100 && !tree.giant)
+            .all(|tree| tree.species == Species::Pine)
+    );
+    // Every map tree takes its id in reading order, whatever its species, so a
+    // save names the same trees; the giant oaks, placed by code, come after
+    // them (D87).
+    let map_trees: Vec<&logger::Tree> = world.trees.iter().filter(|tree| !tree.giant).collect();
+    assert!(map_trees.windows(2).all(|pair| {
         (pair[0].trunk.row, pair[0].trunk.col) < (pair[1].trunk.row, pair[1].trunk.col) && pair[0].id < pair[1].id
     }));
 }

@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 78] = [
+pub const STARTS: [&str; 80] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -89,6 +89,8 @@ pub const STARTS: [&str; 78] = [
     "truck_west",
     "town_truck",
     "truck_parked",
+    "giant",
+    "giant_felled",
 ];
 
 /// The open block `decorating` and `yard` find near the start (D70), in
@@ -594,6 +596,22 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "ready_to_fell");
             world.bought.extend([crate::Item::BowSaw, crate::Item::Chainsaw]);
         }
+        // In reach of the giant oak nearest the start (D87), facing it the
+        // first way its fall is clear, with the bow saw and the chainsaw
+        // bought: the chainsaw fells it.
+        "giant" => {
+            let (index, toward) = giant_to_fell(world).expect("a giant to fell");
+            world.player = stand_by(world, index, toward);
+            world.bought.extend([crate::Item::BowSaw, crate::Item::Chainsaw]);
+        }
+        // Just after felling that giant: its log lies 2 cells wide past its
+        // stump, and the logger stands where they swung.
+        "giant_felled" => {
+            build(world, "giant");
+            let index = felling::target(&world.player, &world.map, &world.trees).expect("the giant is in reach");
+            let toward = world.player.facing;
+            felling::fell(world, index, toward, &mut Vec::new());
+        }
         // On grass in the clearing, as `planting` with no saplings, and one of
         // each animal standing calm in view (D36), each further than its `shy`,
         // for a minute, south of them over the clearing's grass.
@@ -1050,6 +1068,7 @@ pub fn plant_spot(world: &World, toward: Facing) -> Option<Player> {
             look: crate::Look::of(spot.cell),
             chops: 0,
             shake: 0,
+            giant: false,
         };
         let fall = felling::preview(&tree, toward, &world.map, &world.trunks, &player);
         let row = (0..GROVE).all(|k| {
@@ -1120,7 +1139,8 @@ pub fn tree_near_start(world: &World) -> usize {
     (world.trees.iter().enumerate())
         .filter(|(_, tree)| {
             let Cell { col, row } = tree.trunk;
-            row >= 2
+            !tree.giant
+                && row >= 2
                 && row + 2 < world.map.height()
                 && [row - 2, row - 1, row + 1, row + 2]
                     .iter()
@@ -1132,9 +1152,13 @@ pub fn tree_near_start(world: &World) -> usize {
 }
 
 /// The logger standing flush against the trunk of tree `index`, on its far side
-/// from `toward`, facing `toward`, so the tree is in reach.
+/// from `toward`, facing `toward`, so the tree is in reach: a giant's 2 by 2
+/// trunk across its middle (D87).
 pub fn stand_by(world: &World, index: usize, toward: Facing) -> Player {
-    let trunk = world.map.cell_rect(world.trees[index].trunk);
+    let tree = &world.trees[index];
+    let first = world.map.cell_rect(tree.trunk);
+    let side = first.w * tree.girth() as f32;
+    let trunk = Rect::new(first.x, first.y, side, side);
     let (cx, bottom) = (trunk.center().x as i32, trunk.bottom() as i32);
     let feet = match toward {
         Facing::Up => (cx, bottom + BODY_H),
@@ -1223,7 +1247,7 @@ pub fn tree_to_fell_from(
     (0..world.trees.len())
         .filter(|&index| {
             let tree = &world.trees[index];
-            if species.is_some_and(|species| species != tree.species) {
+            if tree.giant || species.is_some_and(|species| species != tree.species) {
                 return false;
             }
             let player = stand_by(world, index, toward);
@@ -1251,6 +1275,9 @@ pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> 
     let (w, h) = tractor::SIZE.facing(toward);
     let mut found: Vec<(i64, u32, usize, (i32, i32))> = Vec::new();
     for (index, tree) in world.trees.iter().enumerate() {
+        if tree.giant {
+            continue;
+        }
         let trunk = world.map.cell_rect(tree.trunk);
         let (cx, cy) = (trunk.center().x as i32, trunk.center().y as i32);
         let at = match toward {
@@ -1278,6 +1305,30 @@ pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> 
         found.push((distance(tree.trunk), tree.id, index, at));
     }
     found.into_iter().min().map(|(_, _, index, at)| (index, at))
+}
+
+/// The giant oak nearest the map's start that the logger can stand by and
+/// fell with the way clear (D87), and the first way, of up, left, right and
+/// down, that its fall is clear.
+pub fn giant_to_fell(world: &World) -> Option<(usize, Facing)> {
+    let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    let distance = |cell: Cell| {
+        let dx = i64::from(cell.col) - i64::from(start.col);
+        let dy = i64::from(cell.row) - i64::from(start.row);
+        dx * dx + dy * dy
+    };
+    let mut giants: Vec<usize> = (0..world.trees.len()).filter(|&index| world.trees[index].giant).collect();
+    giants.sort_by_key(|&index| (distance(world.trees[index].trunk), world.trees[index].id));
+    giants.into_iter().find_map(|index| {
+        let tree = &world.trees[index];
+        [Facing::Up, Facing::Left, Facing::Right, Facing::Down].into_iter().find_map(|toward| {
+            let player = stand_by(world, index, toward);
+            (can_stand(world, &player)
+                && felling::target(&player, &world.map, &world.trees) == Some(index)
+                && felling::preview(tree, toward, &world.map, &world.trunks, &player).blocked.is_none())
+            .then_some((index, toward))
+        })
+    })
 }
 
 /// The barn, the tractor and `item` bought, `attachment` on, and the logger
@@ -1426,6 +1477,9 @@ pub fn trunk_to_buck(world: &World) -> Option<usize> {
     (0..world.trees.len())
         .filter(|&index| {
             let tree = &world.trees[index];
+            if tree.giant {
+                return false;
+            }
             let player = stand_by(world, index, Facing::Right);
             let lying = crate::Trunk {
                 id: 0,
@@ -1436,6 +1490,7 @@ pub fn trunk_to_buck(world: &World) -> Option<usize> {
                 offset: 0,
                 half_meters: tree.length(),
                 crown: true,
+                girth: 1,
             };
             tree.length() == BY_TRUNK_LENGTH
                 && can_stand(world, &player)

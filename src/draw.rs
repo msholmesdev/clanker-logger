@@ -153,7 +153,7 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     things.push((world.warehouse_base().y as i32, Thing::Warehouse));
     for (index, tree) in world.trees.iter().enumerate() {
         let root = trees::root(&world.map, tree);
-        if trees::may_show(root, view) {
+        if trees::tree_may_show(tree, root, view) {
             things.push((root.y as i32, Thing::Tree(index)));
         }
     }

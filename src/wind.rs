@@ -211,7 +211,7 @@ pub fn draw(world: &World, map: &Map, trees: &[Tree], d: &mut DrawList) {
     for tree in trees {
         let foot = trees::root(map, tree);
         let near = Rect::new(view.x, view.y - 16.0, view.w + 32.0, view.h + 32.0);
-        if !trees::may_show(foot, near) {
+        if !trees::tree_may_show(tree, foot, near) {
             continue;
         }
         if let Some((at, since)) = leaf(world, map, tree) {
@@ -219,7 +219,7 @@ pub fn draw(world: &World, map: &Map, trees: &[Tree], d: &mut DrawList) {
                 continue;
             }
             match tree.species {
-                Species::Maple => {
+                Species::Maple | Species::Oak => {
                     let turn = (since / 6) % 2 == 0;
                     let (w, h) = if turn { (2.0, 1.0) } else { (1.0, 1.0) };
                     d.rect(Rect::new(at.x, at.y, w, h), MAPLE_LEAF[0]).tag(LEAF_TAG, tree.id);

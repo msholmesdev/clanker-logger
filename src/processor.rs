@@ -49,11 +49,30 @@ pub fn at_hand(world: &World) -> Option<(usize, u32)> {
     best.map(|(_, index, mark)| (index, mark))
 }
 
+/// The giant's log in the processor's reach, which it cannot cut (D87), with
+/// none it can.
+pub fn giant_at_hand(world: &World) -> Option<u32> {
+    if !on(world) || world.cut.is_some() || at_hand(world).is_some() {
+        return None;
+    }
+    let tractor = world.tractor.as_ref()?;
+    let end = tractor.end_of(Attachment::Processor)?;
+    let near = tractor::edge(tractor, end, REACH);
+    (world.trunks.iter())
+        .find(|trunk| crate::wood::too_big(trunk) && trunk.rect(&world.map).overlaps(near))
+        .map(|trunk| trunk.id)
+}
+
 /// The processor's part of a step in the tractor, after `b` and the barn's
 /// swap, with the key of its end: a fresh press at a log opens cut mode on
-/// it. Returns whether it did, the tractor standing still.
-pub fn press(world: &mut World, key: Button) -> bool {
+/// it, and at a giant's log is refused out loud. Returns whether it opened,
+/// the tractor standing still.
+pub fn press(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     if !key.fresh {
+        return false;
+    }
+    if let Some(id) = giant_at_hand(world) {
+        events.push(Event::GiantRefused { id, why: crate::giants::Refusal::Shed });
         return false;
     }
     let Some((index, mark)) = at_hand(world) else { return false };
