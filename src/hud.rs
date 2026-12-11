@@ -469,6 +469,9 @@ fn keys(world: &World) -> Vec<Hint> {
     if crate::trailer::roll_spot(world).is_some() {
         hints.push(if crate::trailer::roll_spots(world).is_empty() { note("no room to roll off") } else { key("X", "roll off") });
     }
+    if let Some((_, clear)) = crate::jinker::roll_spot(world) {
+        hints.push(if clear { key("X", "roll off giant") } else { note("no room to roll off") });
+    }
     planter_hints(world, &mut hints);
     road(world, &mut hints);
     hints
@@ -525,7 +528,7 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
         let on = tractor.on(end);
         if barn && let Some(next) = tractor::next(world, end) {
             hints.push(if tractor::holding(world, end) > 0 {
-                note(if on == Some(Attachment::Trailer) { "unload to swap" } else { "let go to swap" })
+                note(if on.is_some_and(Attachment::towed) { "unload to swap" } else { "let go to swap" })
             } else {
                 match (next, on) {
                     (Some(next), _) => key(end.key(), next.name()),
@@ -544,6 +547,7 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
                 }
             }
             Some(Attachment::Trailer) => trailer_hints(world, end, hints),
+            Some(Attachment::Jinker) => jinker_hints(world, end, hints),
             Some(Attachment::Grapple) => grapple_hints(world, end, hints),
             Some(Attachment::Processor) if crate::processor::at_hand(world).is_some() => {
                 hints.push(key(end.key(), "process"));
@@ -623,6 +627,19 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
         });
     } else if count > 0 {
         hints.push(note(&format!("load {count}/{capacity}")));
+    }
+}
+
+/// The jinker's key (D87), on `end`: the winch at a giant's butt, refused
+/// with one on, and the giant's length while it is on.
+fn jinker_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) {
+    let Some(jinker) = world.jinker.as_ref() else { return };
+    let on = jinker.log.as_ref().map(|log| crate::bucking::meters_text(log.half_meters));
+    match (crate::jinker::target(world), on) {
+        (Some(_), Some(_)) => hints.push(note("jinker full")),
+        (Some(_), None) => hints.push(key(end.hold(), "winch giant")),
+        (None, Some(meters)) => hints.push(note(&format!("giant {meters} m"))),
+        (None, None) => {}
     }
 }
 

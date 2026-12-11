@@ -85,6 +85,7 @@ trailer_price = 1000    # the trailer (D58), at the garage once the tractor is o
 grapple_price = 1500    # the grapple (D60), at the garage once the tractor is owned
 processor_price = 2000  # the processor (D60), likewise
 tractor_grinder_price = 1500  # the tractor's stump grinder (D64), likewise
+jinker_price = 7500     # the jinker (D87), at the garage once the tractor is owned: hauls one giant oak
 station_price = 4000    # the rail station (D66), paid at the sign on its site
 station_car_2_price = 3000  # the station's second flatcar (D85), paid at the same sign once it stands
 station_car_3_price = 5000  # its third, once the second is owned
@@ -139,6 +140,10 @@ gap = 20                # px of the tractor's path between its middle and the fr
 span = 28               # px of the path between the front bunk and the rear: the reach pole
 capacity = 4            # logs it holds, whole trunks or pieces (D64)
 winch_steps = 60        # steps Shift is held at a log for the winch to pull it on: 1 s
+
+[jinker]
+gap = 20                # px of the tractor's path between its middle and the front bunk's (D87)
+winch_steps = 180       # steps Shift is held at a giant's butt for the winch to pull it on: 3 s
 
 [rail]
 first = 30.0            # seconds from the start until the first train enters the map (D28)

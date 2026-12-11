@@ -120,6 +120,9 @@ pub enum Event {
     Winched { piece: u32, load: u32 },
     /// The trailer is full, and log `piece` stays where it lies (D58).
     TrailerFull { piece: u32 },
+    /// The jinker holds a giant already, and giant `log` stays where it lies
+    /// (D87).
+    JinkerFull { log: u32 },
     /// The last log on the trailer was rolled off onto the ground (D58).
     RolledOff { trunk: u32 },
     /// The barn's site stood as a barn at morning (D56).

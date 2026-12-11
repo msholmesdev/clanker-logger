@@ -95,16 +95,19 @@ pub enum Attachment {
     Processor,
     /// The stump grinder (D64).
     Grinder,
+    /// The jinker, which hauls a giant oak's log (D87): the rear only.
+    Jinker,
 }
 
 impl Attachment {
     /// Every attachment, in the order the apron swaps them.
-    pub const ALL: [Attachment; 5] = [
+    pub const ALL: [Attachment; 6] = [
         Attachment::Head,
         Attachment::Trailer,
         Attachment::Grapple,
         Attachment::Processor,
         Attachment::Grinder,
+        Attachment::Jinker,
     ];
 
     /// Its name in the hint bar.
@@ -115,6 +118,7 @@ impl Attachment {
             Attachment::Grapple => "grapple",
             Attachment::Processor => "processor",
             Attachment::Grinder => "grinder",
+            Attachment::Jinker => "jinker",
         }
     }
 
@@ -126,17 +130,26 @@ impl Attachment {
             Attachment::Grapple => Some(Item::Grapple),
             Attachment::Processor => Some(Item::Processor),
             Attachment::Grinder => Some(Item::TractorGrinder),
+            Attachment::Jinker => Some(Item::Jinker),
         }
     }
 
-    /// Whether it goes on `end`: the trailer only behind, the rest on either.
-    pub fn fits(self, end: End) -> bool {
-        self != Attachment::Trailer || end == End::Rear
+    /// Whether it is towed behind on its own wheels: the trailer and the
+    /// jinker, the rear only.
+    pub fn towed(self) -> bool {
+        matches!(self, Attachment::Trailer | Attachment::Jinker)
     }
 
-    /// The end it goes on put on alone: the trailer's rear, the rest's front.
+    /// Whether it goes on `end`: the trailer and the jinker only behind, the
+    /// rest on either.
+    pub fn fits(self, end: End) -> bool {
+        !self.towed() || end == End::Rear
+    }
+
+    /// The end it goes on put on alone: the trailer's and the jinker's rear,
+    /// the rest's front.
     pub fn home(self) -> End {
-        if self == Attachment::Trailer { End::Rear } else { End::Front }
+        if self.towed() { End::Rear } else { End::Front }
     }
 
     /// Its sprites, drawn on the front: from the side facing right, from the
@@ -145,7 +158,7 @@ impl Attachment {
     fn views(self) -> Option<[&'static str; 3]> {
         match self {
             Attachment::Head => Some(["head_side", "head_near", "head_far"]),
-            Attachment::Trailer => None,
+            Attachment::Trailer | Attachment::Jinker => None,
             Attachment::Grapple => Some(["grapple_side", "grapple_near", "grapple_far"]),
             Attachment::Processor => Some(["processor_side", "processor_near", "processor_far"]),
             Attachment::Grinder => Some(["grinder_side", "grinder_near", "grinder_far"]),
@@ -386,6 +399,7 @@ pub fn holding(world: &World, end: End) -> u32 {
     match tractor.on(end) {
         Some(Attachment::Trailer) => world.trailer.as_ref().map_or(0, |trailer| trailer.load.len() as u32),
         Some(Attachment::Grapple) => u32::from(tractor.jaws.is_some()),
+        Some(Attachment::Jinker) => u32::from(crate::jinker::loaded(world)),
         _ => 0,
     }
 }
@@ -432,6 +446,12 @@ pub fn fit(world: &mut World, end: End, attachment: Option<Attachment>) {
         world.trailer = None;
     } else if world.trailer.is_none() {
         crate::trailer::hitch(world, Vec::new());
+    }
+    let Some(tractor) = world.tractor.as_ref() else { return };
+    if !tractor.has(Attachment::Jinker) {
+        world.jinker = None;
+    } else if world.jinker.is_none() {
+        crate::jinker::hitch(world, None);
     }
 }
 
@@ -498,6 +518,9 @@ fn let_go(world: &mut World) {
     }
     if let Some(trailer) = world.trailer.as_mut() {
         trailer.winch = None;
+    }
+    if let Some(jinker) = world.jinker.as_mut() {
+        jinker.winch = None;
     }
 }
 
@@ -685,6 +708,7 @@ fn work(world: &mut World, end: End, input: &Input, events: &mut Vec<Event>) -> 
         Some(Attachment::Grapple) => crate::grapple::drive(world, button, events),
         Some(Attachment::Processor) => crate::processor::press(world, button, events),
         Some(Attachment::Grinder) => grind(world, button, events),
+        Some(Attachment::Jinker) => crate::jinker::drive(world, button, events),
         None => false,
     }
 }
@@ -698,6 +722,11 @@ fn settle(world: &mut World, end: End) {
         Some(Attachment::Trailer) => {
             if let Some(trailer) = world.trailer.as_mut() {
                 trailer.winch = None;
+            }
+        }
+        Some(Attachment::Jinker) => {
+            if let Some(jinker) = world.jinker.as_mut() {
+                jinker.winch = None;
             }
         }
         _ => {}
@@ -933,6 +962,9 @@ pub fn check(world: &World) -> Result<(), String> {
     }
     if tractor.has(Attachment::Trailer) != world.trailer.is_some() {
         return Err(format!("the rear's {:?}, and the trailer hitched {}", tractor.rear, world.trailer.is_some()));
+    }
+    if tractor.has(Attachment::Jinker) != world.jinker.is_some() {
+        return Err(format!("the rear's {:?}, and the jinker hitched {}", tractor.rear, world.jinker.is_some()));
     }
     if tractor.jaws.is_some() && !tractor.has(Attachment::Grapple) {
         return Err("a log in the grapple's jaws with no grapple on".to_string());

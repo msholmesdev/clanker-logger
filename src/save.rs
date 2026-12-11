@@ -86,6 +86,8 @@ pub struct Kept {
     pub truck: Vec<Piece>,
     /// The logs on the trailer, if it is hitched to the tractor (D58).
     pub trailer: Option<Vec<Piece>>,
+    /// The giant's log on the jinker, if it is hitched and holds one (D87).
+    pub jinker: Option<Trunk>,
     /// What the tractor carries on its front, the head if nothing or the
     /// trailer (D60): all a save made before the two ends (D64) has, read
     /// only when `ends` is not there.
@@ -144,6 +146,7 @@ impl Default for Kept {
             saplings_kept: 0,
             truck: Vec::new(),
             trailer: None,
+            jinker: None,
             attachment: Attachment::Head,
             ends: None,
             jaws: None,
@@ -219,6 +222,7 @@ pub fn kept(world: &World) -> Kept {
         saplings_kept: world.saplings_kept,
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
+        jinker: world.jinker.as_ref().and_then(|jinker| jinker.log.clone()),
         attachment: (world.tractor.as_ref())
             .and_then(|tractor| tractor.front)
             .filter(|&on| on != Attachment::Trailer)
@@ -357,6 +361,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
         if let (Some(load), Some(trailer)) = (kept.trailer, world.trailer.as_mut()) {
             trailer.load = load;
         }
+        if let Some(log) = kept.jinker
+            && crate::jinker::hitched(&world)
+        {
+            crate::jinker::hitch(&mut world, Some(log));
+        }
     } else if let Some(load) = kept.trailer {
         crate::trailer::hitch(&mut world, load);
     } else if crate::tractor::owned(&world, kept.attachment) {
@@ -443,7 +452,7 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     for young in &mut kept.planted {
         young.id = id(young.id);
     }
-    for trunk in &mut kept.trunks {
+    for trunk in kept.trunks.iter_mut().chain(kept.jinker.iter_mut()) {
         (trunk.id, trunk.tree) = (id(trunk.id), id(trunk.tree));
     }
     kept.next_id = kept.next_id.max(old) + later;

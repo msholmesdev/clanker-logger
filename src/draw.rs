@@ -37,6 +37,8 @@ enum Thing {
     Tractor,
     /// Its trailer (D58).
     Trailer,
+    /// Its jinker, with any giant's log on it (D87).
+    Jinker,
     /// An animal on the ground: an index into the wildlife's animals.
     Animal(usize),
     Player,
@@ -86,6 +88,7 @@ pub fn world(world: &World, d: &mut DrawList) {
     bucking::draw(world, d);
     haul::draw(world, d);
     trailer::draw_over(world, d);
+    crate::jinker::draw_over(world, d);
     grapple::draw_over(world, d);
     planting::draw_ghost(world, d);
     decor::draw_ghost(world, d);
@@ -123,6 +126,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     truck_trailer::draw_shadow(world, d);
     tractor::draw_shadow(world, d);
     trailer::draw_shadow(world, d);
+    crate::jinker::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
     if !truck::riding(world) && !decor::seated(world) {
@@ -138,6 +142,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     crate::kiln::draw_ground(world, d);
     cow::draw_ground(world, d);
     trailer::draw_ground(world, d);
+    crate::jinker::draw_ground(world, d);
     truck_trailer::draw_ground(world, d);
     grapple::draw_ground(world, d);
     felling::draw_ground(world, d);
@@ -186,6 +191,9 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(trailer) = &world.trailer {
         things.push((trailer::foot(trailer, world.tuning.trailer.span), Thing::Trailer));
+    }
+    if let Some(jinker) = &world.jinker {
+        things.push((crate::jinker::foot(jinker), Thing::Jinker));
     }
     if let Some(foot) = barn::foot(world) {
         things.push((foot, Thing::Barn));
@@ -274,6 +282,7 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::TruckTrailer => truck_trailer::draw(world, d),
             Thing::Tractor => tractor::draw(world, d),
             Thing::Trailer => trailer::draw(world, d),
+            Thing::Jinker => crate::jinker::draw(world, d),
             Thing::Barn => barn::draw(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
@@ -313,6 +322,7 @@ fn debug(world: &World, view: Rect, d: &mut DrawList) {
     truck_trailer::draw_debug(world, d);
     tractor::draw_debug(world, d);
     trailer::draw_debug(world, d);
+    crate::jinker::draw_debug(world, d);
     animals::draw_debug(world, d);
     rail::draw_debug(world, d);
 }

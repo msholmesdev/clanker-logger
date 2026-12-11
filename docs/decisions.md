@@ -1058,6 +1058,17 @@ What M17a builds, **Decided**:
 - **Lying.** The log lies 2 cells wide (`Trunk::girth`, 1 for every other tree), butt at the stump, walked over like any trunk (D8). The stump is decoration on the giant's four trunk cells, and planting on any of its tree cells clears it.
 - **Nothing yet moves or cuts it.** Lifting and the cow's sled, the trailer's winch and the grapple refuse it out loud, "needs the jinker"; cut mode on foot and the processor refuse it, "too thick: saw shed". No other way in can meet one, since each takes only what those hand on.
 
-Left for later milestones: the jinker (M17b), the saw shed and oak orders (M17c), beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
+What M17b builds, **Decided**:
+
+- **The jinker.** `Item::Jinker`, $7,500 at the garage once the tractor is owned (`[shop] jinker_price`), kept in the barn and swapped onto the tractor's rear with Shift near the apron, last in the rear's turn (`Attachment::Jinker`, rear only, `towed` like the trailer). Folded behind the tractor it covers the trailer's front bunk; loaded, it is refused a swap, "unload to swap". `src/jinker.rs`.
+- **One giant's log.** With the rear backed to a giant's butt, "hold Shift winch giant": 3 s held (`[jinker] winch_steps` 180) pulls the whole log on, let go and it stays where it lay. The jinker's dolly runs back along the log (`reach_back`), so the log rides with its butt on the tractor's bunk and its top on the dolly, `[jinker] gap` 20 px behind, the dolly following the tractor's path as the trailer's bunks do (`trailer::follow`). Anything but a giant is refused, and a second, "jinker full" (`Event::JinkerFull`). The hint bar says "giant 24.5 m" while it rides.
+- **Rolled off on foot.** Beside the log's middle, the logger's X rolls it off sideways, butt level with where it lay on the bunks, 2 cells wide, or the hint bar says "no room to roll off". Until the saw shed (M17c) that is the only way off.
+- **In the way.** The jinker and its log block a fall, a put-down, planting, the boom, the log deck and the train as the trailer does; the train waits while any part is over the track.
+- **Kept.** A save keeps the jinker on the rear with its log (`Kept::jinker`).
+- **Drawn.** The giant's log is drawn as wide as it lies (`cow::draw_wide_log`), over the dolly and the bunk. The test drives the loop from the north landing to the east and the south and back, loaded, and reports each frame the log is drawn over a crown: 50 of 2,736 frames, in five short runs past four trees, left as they are.
+
+M17b also mends the put-down's check for a giant's log, which counted one cell of its width and refused every giant as "edge".
+
+Left for later milestones: the saw shed and oak orders (M17c), beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.

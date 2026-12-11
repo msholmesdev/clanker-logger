@@ -11,7 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
-- Giant oaks stand in the hills now. Only the chainsaw can fell one, and nothing can move or cut its log yet, until the jinker and the saw shed come.
+- Giant oaks stand in the hills now. Only the chainsaw can fell one.
+- The garage sells a jinker for $7,500 once you own the tractor. Swap it onto the tractor's rear at the barn, back up to a felled giant's butt and hold Shift to winch the whole log on, then haul it home and roll it off on foot with X beside its middle. Nothing cuts a giant's log yet, until the saw shed comes.
 
 ## Controls
 
