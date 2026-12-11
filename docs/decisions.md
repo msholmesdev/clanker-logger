@@ -1069,6 +1069,17 @@ What M17b builds, **Decided**:
 
 M17b also mends the put-down's check for a giant's log, which counted one cell of its width and refused every giant as "edge".
 
-Left for later milestones: the saw shed and oak orders (M17c), beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
+What M17c builds, **Decided**:
+
+- **The saw shed.** `Item::Shed`, $6,000 and 12 pieces of 4 m pine in the warehouse's menu once the jinker is owned (`[shop] shed_price`, `shed_pieces`, `shed_half_meters`), as the barn is. It stands on a fixed lot east of the barn, the shed's 4 by 4 cells and its cradle's 15 by 2 east of it along the road. Bought, the lot is a site at once, the trees on it taken out as felled with their ids kept, as the log deck's are; the logger, the cow, a vehicle, the jinker or wood lying there refuses it, "shed lot not clear". It stands the next morning (`Event::ShedBuilt`). `src/shed.rs`.
+- **The bay and the cradle.** The jinker driven into the bay on the road below the cradle, its giant lying along it from butt to tip, the hint bar says "Shift into cradle"; a fresh Shift rolls it in, its butt at the head saw (`Event::LaidIn`). The cradle holds one giant; with one there, "cradle full" (`Event::CradleFull`).
+- **The Saw tab.** At the shed's door, empty-handed, `a` opens its menu (`Store::Shed`), one tab, Saw: a row for each length of quarters the giant still has, 2 to 4 m by half meters, "wanted" beside a length an oak order asks for, and its foot "Cradle: giant 23.5 m. Stock 4/18." `a` held on a row works the head saw, 1 s in ten strokes (`[shed] saw_steps` 60, `stroke_steps` 6), let go and the work waits, as the workshop's does; the last stroke takes that length off the butt end and puts 4 oak pieces of it into stock (`Event::Sawn`). With no room for all 4, a fresh press is refused, "room for 4" (`Event::SawRefused`). Under 2 m left, the one row is Ends: 4 pieces of 1 m into stock, the offcut rack first, and the cradle is empty.
+- **Oak orders.** Once oak first reaches stock, the board keeps `slots` oak orders under pine's and maple's, 2 to 4 m and 2 to 4 pieces as the others, at $20 a meter (`Species::WOODS`).
+- **Kept.** A save stands the shed built, with the giant in the cradle and what is left of it (`Kept::cradle`).
+- **Drawn.** `assets/shed.sprites` by `scripts/make_shed.py`: the shed (32 by 40, a steel roof, plank walls, its door open on the head saw), its site, and the cradle's skids, the giant drawn 2 wide over them.
+
+Where M17c differs from the draft: the Saw tab's lengths are rows, picked with up and down, not one row's lengths turned with left and right; the Ends make 4 pieces of 1 m and empty the cradle, whatever under 2 m is left; and the lot's trees are cleared rather than refusing the shed.
+
+Left for later milestones: beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.

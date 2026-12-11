@@ -66,6 +66,7 @@ pub mod player;
 pub mod rail;
 pub mod river;
 pub mod save;
+pub mod shed;
 pub mod scenarios;
 pub mod shop;
 pub mod station;
@@ -119,6 +120,7 @@ pub use tools::{Tool, ToolsTuning};
 pub use tractor::{Attachment, End, Tractor, TractorTuning};
 pub use trailer::{Trailer, TrailerTuning};
 pub use jinker::{Jinker, JinkerTuning};
+pub use shed::{Shed, ShedTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
@@ -157,6 +159,8 @@ pub struct Tuning {
     pub trailer: TrailerTuning,
     /// The jinker (D87).
     pub jinker: JinkerTuning,
+    /// The saw shed (D87).
+    pub shed: ShedTuning,
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
@@ -268,6 +272,9 @@ pub struct World {
     /// in the barn, empty.
     #[serde(default)]
     pub jinker: Option<Jinker>,
+    /// The saw shed, once bought, and the giant in its cradle (D87).
+    #[serde(default)]
+    pub shed: Option<Shed>,
     /// The rail station, once bought, and the logs on its car (D66).
     #[serde(default)]
     pub station: Option<Station>,
@@ -364,6 +371,10 @@ impl Game for World {
         AssetFile {
             name: "tractor.sprites",
             bytes: include_bytes!("../assets/tractor.sprites"),
+        },
+        AssetFile {
+            name: "shed.sprites",
+            bytes: include_bytes!("../assets/shed.sprites"),
         },
         AssetFile {
             name: "animals.sprites",
@@ -499,6 +510,7 @@ impl Game for World {
             tractor: None,
             trailer: None,
             jinker: None,
+            shed: None,
             station: None,
             mill: None,
             cabin: Cabin::default(),
@@ -659,6 +671,7 @@ impl Game for World {
         tractor::check(self)?;
         trailer::check(self)?;
         jinker::check(self)?;
+        shed::check(self)?;
         rail::check(self)?;
         river::check(self)?;
         station::check(self)?;

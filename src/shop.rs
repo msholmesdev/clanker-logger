@@ -92,11 +92,14 @@ pub enum Item {
     /// The big kiln (D86), on sale once the old kiln at the cabin has fired,
     /// which burns short wood from stock into bags of charcoal.
     Kiln,
+    /// The saw shed (D87), built of timber from stock once the jinker is
+    /// owned, which cuts a giant oak's log into quarters.
+    Shed,
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 22] = [
+    pub const ALL: [Item; 23] = [
         Item::Cow,
         Item::Planter,
         Item::Capacity,
@@ -108,6 +111,7 @@ impl Item {
         Item::Rack,
         Item::Barn,
         Item::Kiln,
+        Item::Shed,
         Item::BowSaw,
         Item::Truck,
         Item::TruckTrailer,
@@ -144,6 +148,7 @@ impl Item {
             Item::Processor => tuning.processor_price,
             Item::TractorGrinder => tuning.tractor_grinder_price,
             Item::Jinker => tuning.jinker_price,
+            Item::Shed => tuning.shed_price,
             Item::Station => tuning.station_price,
             Item::StationCar2 => tuning.station_car_2_price,
             Item::StationCar3 => tuning.station_car_3_price,
@@ -177,6 +182,7 @@ impl Item {
             Item::Processor => "Processor head".to_string(),
             Item::TractorGrinder => "Tractor grinder".to_string(),
             Item::Jinker => "Jinker".to_string(),
+            Item::Shed => "Saw shed".to_string(),
             Item::Station => "Rail station".to_string(),
             Item::StationCar2 => "Second flatcar".to_string(),
             Item::StationCar3 => "Third flatcar".to_string(),
@@ -229,6 +235,11 @@ impl Item {
             Item::Processor => "Cuts a log at the mark you slide, in a moment.".to_string(),
             Item::TractorGrinder => "Grinds a stump away in a moment. Fit it front or rear.".to_string(),
             Item::Jinker => "Hauls one giant oak's log. Swap it on at the barn.".to_string(),
+            Item::Shed => format!(
+                "Takes {} pieces of {} m pine. Saws giant oaks into quarters.",
+                tuning.shop.shed_pieces,
+                crate::bucking::meters_text(tuning.shop.shed_half_meters)
+            ),
             Item::Station => format!(
                 "Load {} logs on its flatcar. The train north takes them home.",
                 tuning.station.capacity
@@ -263,7 +274,8 @@ impl Item {
             | Item::SaplingCrate
             | Item::Workshop
             | Item::Barn
-            | Item::Kiln => Some(Store::Warehouse),
+            | Item::Kiln
+            | Item::Shed => Some(Store::Warehouse),
             Item::Cow | Item::Planter => Some(Store::Farm),
             Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
             Item::Truck
@@ -340,6 +352,11 @@ pub struct ShopTuning {
     pub tractor_grinder_price: u32,
     /// The price of the jinker, at the garage once the tractor is owned (D87).
     pub jinker_price: u32,
+    /// The saw shed (D87): its price, and the pieces of pine and their
+    /// length in half meters it takes from stock.
+    pub shed_price: u32,
+    pub shed_pieces: u32,
+    pub shed_half_meters: u32,
     /// The price of the rail station, paid at its sign (D66).
     pub station_price: u32,
     /// The prices of its second and third flatcars, paid at the same sign
@@ -386,6 +403,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::StationCar2 => owned(world, Item::Station),
         Item::StationCar3 => owned(world, Item::StationCar2),
         Item::Kiln => world.kilns.fired,
+        Item::Shed => owned(world, Item::Jinker),
         _ => true,
     }
 }
@@ -422,6 +440,17 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
             return false;
         }
         if let Some(by) = crate::barn::blocker(world) {
+            events.push(Event::LotBlocked { item, by });
+            return false;
+        }
+    }
+    if item == Item::Shed {
+        let (need, have) = (crate::shed::timber(world).0, crate::shed::have(world));
+        if have < need {
+            events.push(Event::TimberShort { item, have, need });
+            return false;
+        }
+        if let Some(by) = crate::shed::blocker(world) {
             events.push(Event::LotBlocked { item, by });
             return false;
         }
@@ -470,6 +499,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::StationCar2 | Item::StationCar3 => crate::station::couple(world),
         Item::Mill => crate::mill::build(world),
         Item::Barn => crate::barn::start(world),
+        Item::Shed => crate::shed::start(world),
         Item::Workshop => crate::workshop::raise(world),
         Item::Kiln => crate::kiln::raise(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),
@@ -501,6 +531,7 @@ pub fn check(world: &World) -> Result<(), String> {
         (Item::Planter, Item::Cow),
         (Item::StationCar2, Item::Station),
         (Item::StationCar3, Item::StationCar2),
+        (Item::Shed, Item::Jinker),
     ] {
         if owned(world, item) && !owned(world, before) {
             return Err(format!("{item:?} is owned without {before:?}"));

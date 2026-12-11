@@ -246,7 +246,8 @@ pub fn spot(world: &World) -> Option<Spot> {
 
 /// The boxes kept clear of decorations: the drop zone, the barn's lot and
 /// its apron, the track, the workshop's lean-to and the zone at its bench
-/// (D69), the rail station's depot, car and loading zone (D66), and round the
+/// (D69), the saw shed's lot, cradle, zone and bay (D87), the rail station's
+/// depot, car and loading zone (D66), and round the
 /// spawns of `KEEP_CLEAR`.
 pub fn kept_clear(world: &World) -> Vec<Rect> {
     let map = &world.map;
@@ -257,6 +258,10 @@ pub fn kept_clear(world: &World) -> Vec<Rect> {
     rects.push(Rect::new(x as f32 - 2.5 * w, y as f32 - 1.5 * h, 5.0 * w, 3.0 * h));
     rects.extend(crate::workshop::cells(world).into_iter().map(|cell| map.cell_rect(cell)));
     rects.push(crate::workshop::zone(world));
+    // The saw shed's lot, its cradle, the zone at its door and the bay
+    // below, bought or not (D87).
+    rects.extend([crate::shed::shed_rect(world), crate::shed::cradle_rect(world)]);
+    rects.extend([crate::shed::zone(world), crate::shed::bay(world)]);
     // Where the one of the cow's sled and planter not hitched waits (D73).
     rects.extend(crate::planter::spare(world).and_then(|_| crate::planter::spare_touch(world)));
     if crate::station::site(map).is_some() {

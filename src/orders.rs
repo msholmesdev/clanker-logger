@@ -11,7 +11,9 @@
 //!
 //! The board knows pine from the start and maple once a maple piece first
 //! reaches stock (D47); from then on it holds `slots` maple orders beside the
-//! pine ones, so either wood always has its own (D61).
+//! pine ones, so either wood always has its own (D61). Oak, likewise, once a
+//! quarter from the saw shed first reaches stock (D87), its rows under
+//! maple's.
 
 use serde::{Deserialize, Serialize};
 
@@ -37,7 +39,7 @@ pub struct OrdersTuning {
     /// for as scrap (D47).
     pub maple_pay_per_m: u32,
     pub maple_scrap_per_m: u32,
-    /// And of oak, from a giant (D87), though no order asks for it yet.
+    /// And of oak, the saw shed's quarters of a giant (D87).
     pub oak_pay_per_m: u32,
     pub oak_scrap_per_m: u32,
 }
@@ -140,9 +142,9 @@ pub fn learn(world: &mut World) {
 }
 
 /// The species the board asks for: pine, and each other it knows, in
-/// `Species::ALL`'s order (D61).
+/// `Species::WOODS`'s order (D61, D87).
 pub fn on_board(world: &World) -> Vec<Species> {
-    (Species::ALL.into_iter())
+    (Species::WOODS.into_iter())
         .filter(|species| *species == Species::Pine || world.known.contains(species))
         .collect()
 }
@@ -158,9 +160,9 @@ pub fn top_up(world: &mut World) {
     if !world.orders.is_sorted_by_key(rank) {
         world.orders.sort_by_key(rank);
     }
-    let mut seen = [0; Species::ALL.len()];
+    let mut seen = [0; Species::WOODS.len()];
     world.orders.retain(|order| {
-        let Some(at) = Species::ALL.iter().position(|s| *s == order.species) else { return false };
+        let Some(at) = Species::WOODS.iter().position(|s| *s == order.species) else { return false };
         seen[at] += 1;
         seen[at] <= slots && species.contains(&order.species)
     });
@@ -266,7 +268,7 @@ pub fn sell_scrap(world: &mut World, species: Species, half_meters: u32, events:
 /// least one piece of some length, and each with an id of its own.
 pub fn check(world: &World) -> Result<(), String> {
     let slots = world.tuning.orders.slots as usize;
-    for species in Species::ALL {
+    for species in Species::WOODS {
         let count = world.orders.iter().filter(|order| order.species == species).count();
         if count > slots {
             return Err(format!("{count} {} orders on a board of {slots} each", species.name()));

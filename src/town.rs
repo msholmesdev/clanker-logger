@@ -160,6 +160,9 @@ pub enum Store {
     /// The workshop at home (D69), whose menu is what it makes and its shop,
     /// opened in the zone at its bench.
     Workshop,
+    /// The saw shed at home (D87), whose menu is its head saw, opened in the
+    /// zone at its door.
+    Shed,
 }
 
 impl Store {
@@ -176,13 +179,13 @@ impl Store {
             Store::Goods => "goods",
             Store::Board => crate::folk::BOARD,
             Store::Truck => errand::TRUCK_IN,
-            Store::Workshop => "warehouse",
+            Store::Workshop | Store::Shed => "warehouse",
         }
     }
 
     /// Whether it is at home, the warehouse or the workshop, not in town.
     pub fn at_home(self) -> bool {
-        matches!(self, Store::Warehouse | Store::Workshop)
+        matches!(self, Store::Warehouse | Store::Workshop | Store::Shed)
     }
 
     /// Its name at the top of its menu.
@@ -196,6 +199,7 @@ impl Store {
             Store::Board => "NOTICES",
             Store::Truck => "TRUCK",
             Store::Workshop => "WORKSHOP",
+            Store::Shed => "SAW SHED",
         }
     }
 
@@ -210,6 +214,7 @@ impl Store {
             Store::Board => "read",
             Store::Truck => "truck",
             Store::Workshop => "workshop",
+            Store::Shed => "saw shed",
         }
     }
 
@@ -223,6 +228,7 @@ impl Store {
             Store::Board => &[Tab::Asks],
             Store::Truck => &[Tab::Bed, Tab::Drive],
             Store::Workshop => &[Tab::Make, Tab::Shop],
+            Store::Shed => &[Tab::Saw],
             _ => &[Tab::Shop],
         }
     }
@@ -238,6 +244,7 @@ impl Store {
             Store::Board => "board",
             Store::Truck => "truck_side",
             Store::Workshop => "workshop",
+            Store::Shed => "saw_shed",
         }
     }
 }

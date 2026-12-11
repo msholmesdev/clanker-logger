@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 81] = [
+pub const STARTS: [&str; 84] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -92,6 +92,9 @@ pub const STARTS: [&str; 81] = [
     "giant",
     "giant_felled",
     "jinker",
+    "shed_ready",
+    "shed",
+    "saw_shed",
 ];
 
 /// The landings of the hill road (D87), cells on the dirt where a giant felled
@@ -637,6 +640,65 @@ pub fn build(world: &mut World, name: &str) {
             }
             crate::jinker::hitch(world, None);
             tractor::board(world, &mut Vec::new());
+        }
+        // `barn` with the jinker bought too and hitched (D87), and the saw
+        // shed's price and timber, the logger at the warehouse's door: its
+        // menu sells the shed, and the lot is clear.
+        "shed_ready" => {
+            build(world, "barn");
+            world.bought.extend([Item::Jinker, Item::Capacity]);
+            crate::jinker::hitch(world, None);
+            let (count, species, half_meters) = crate::shed::timber(world);
+            for _ in 0..count {
+                let id = world.ids.next_id();
+                world.stock.push(Piece {
+                    id,
+                    species,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                });
+            }
+            world.money = world.tuning.shop.shed_price;
+            let feet = warehouse::drop_zone(&world.map, world.warehouse).center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
+        }
+        // The saw shed built (D87), and the tractor driven into the bay on
+        // the road below its cradle, facing west, the jinker behind it with a
+        // felled giant lying along the cradle: Shift rolls it in.
+        "shed" => {
+            build(world, "giant_felled");
+            let log = world.trunks.pop().expect("the giant's log");
+            world.bought.extend([Item::Barn, Item::Tractor, Item::Jinker, Item::Shed, Item::Capacity]);
+            barn::raise(world);
+            world.barn = Some(crate::Barn { built: true });
+            crate::shed::raise(world);
+            world.shed = Some(crate::Shed {
+                built: true,
+                cradle: None,
+            });
+            tractor::arrive(world);
+            crate::jinker::hitch(world, Some(log));
+            tractor::board(world, &mut Vec::new());
+            let at = bay_spot(world).expect("room in the bay for the tractor and the jinker");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, Facing::Left);
+            }
+            let log = world.jinker.as_mut().and_then(|jinker| jinker.log.take());
+            crate::jinker::hitch(world, log);
+            tractor::board(world, &mut Vec::new());
+        }
+        // `shed` with the giant rolled into the cradle and the logger off the
+        // tractor in the zone at the shed's door, facing it: `a` opens the
+        // Saw tab.
+        "saw_shed" => {
+            build(world, "shed");
+            crate::shed::lay_in(world, &mut Vec::new());
+            tractor::get_out(world, &mut Vec::new());
+            let feet = crate::shed::zone(world).center() + vec2(0.0, 2.0);
+            world.player = Player::standing_at((feet.x as i32, feet.y as i32));
+            world.player.facing = Facing::Up;
         }
         // On grass in the clearing, as `planting` with no saplings, and one of
         // each animal standing calm in view (D36), each further than its `shy`,
@@ -1483,6 +1545,31 @@ pub fn trailer_by(world: &World, index: usize) -> Option<(i32, i32)> {
         }
     }
     best.map(|(_, at)| at)
+}
+
+/// Where the tractor stands on the road below the saw shed's cradle, facing
+/// west, so the giant on the jinker behind it lies in the bay (D87): the
+/// westmost spot, along the road's middle, there is one.
+pub fn bay_spot(world: &mut World) -> Option<(i32, i32)> {
+    let bay = crate::shed::bay(world);
+    let (keep, log) = (world.tractor.clone(), world.jinker.as_ref().and_then(|jinker| jinker.log.clone()));
+    let mut found = None;
+    'search: for y in [bay.y as i32 + 12, bay.y as i32 + 16, bay.y as i32 + 20] {
+        for x in (bay.x as i32..bay.right() as i32).step_by(2) {
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = ((x, y), Facing::Left);
+            }
+            crate::jinker::hitch(world, log.clone());
+            let body = world.tractor.as_ref().map(|tractor| tractor.rect());
+            if body.is_some_and(|body| truck::fits(&world.map, body)) && crate::shed::in_bay(world) {
+                found = Some((x, y));
+                break 'search;
+            }
+        }
+    }
+    world.tractor = keep;
+    crate::jinker::hitch(world, log);
+    found
 }
 
 /// Where the tractor stands, and which way it faces, so the jinker's front

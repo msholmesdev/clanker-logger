@@ -54,7 +54,7 @@ pine_pay_per_m = 10                     # dollars an order pays for a meter of p
 pine_scrap_per_m = 2                    # dollars a meter of pine sells for as scrap
 maple_pay_per_m = 40                    # and of maple (D47, D61): four times pine's
 maple_scrap_per_m = 8
-oak_pay_per_m = 20                      # and of a giant's oak (D87), though no order asks for it yet
+oak_pay_per_m = 20                      # and of a giant's oak (D87), once a quarter from the saw shed reaches stock
 oak_scrap_per_m = 4
 
 [shop]
@@ -86,6 +86,9 @@ grapple_price = 1500    # the grapple (D60), at the garage once the tractor is o
 processor_price = 2000  # the processor (D60), likewise
 tractor_grinder_price = 1500  # the tractor's stump grinder (D64), likewise
 jinker_price = 7500     # the jinker (D87), at the garage once the tractor is owned: hauls one giant oak
+shed_price = 6000       # the saw shed (D87), in the warehouse's menu once the jinker is owned, with timber from stock:
+shed_pieces = 12        #   pieces of pine it takes,
+shed_half_meters = 8    #   each 4 m long
 station_price = 4000    # the rail station (D66), paid at the sign on its site
 station_car_2_price = 3000  # the station's second flatcar (D85), paid at the same sign once it stands
 station_car_3_price = 5000  # its third, once the second is owned
@@ -144,6 +147,10 @@ winch_steps = 60        # steps Shift is held at a log for the winch to pull it 
 [jinker]
 gap = 20                # px of the tractor's path between its middle and the front bunk's (D87)
 winch_steps = 180       # steps Shift is held at a giant's butt for the winch to pull it on: 3 s
+
+[shed]
+saw_steps = 60          # steps Z is held on a row of the saw shed's menu for its head saw to cut (D87): 10 strokes of 0.1 s
+stroke_steps = 6        # steps of each stroke, heard on its first
 
 [rail]
 first = 30.0            # seconds from the start until the first train enters the map (D28)

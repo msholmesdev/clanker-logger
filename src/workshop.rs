@@ -543,6 +543,7 @@ pub fn check(world: &World) -> Result<(), String> {
     }
     if let Some(menu) = world.menu
         && menu.work > 0
+        && menu.tab != crate::Tab::Saw
     {
         let Some(good) = picked(world) else {
             return Err(format!("work under way on the {:?} tab", menu.tab));

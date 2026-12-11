@@ -95,7 +95,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Sawing { .. } => "chainsaw",
         Event::Winching { .. } => "winch",
         Event::Winched { .. } => "bed",
-        Event::RolledOff { .. } => "thud",
+        Event::RolledOff { .. } | Event::LaidIn { .. } => "thud",
+        Event::ShedSawing { .. } => "chainsaw",
+        Event::Sawn { .. } => "stack",
         Event::GotOut => "door",
         Event::TruckLoaded { .. } | Event::GoodsLoaded { .. } | Event::CarLoaded { .. } => "bed",
         Event::Shipped { .. } => "thud",
@@ -121,6 +123,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::SleepRefused
         | Event::TrailerFull { .. }
         | Event::JinkerFull { .. }
+        | Event::CradleFull { .. }
+        | Event::SawRefused { .. }
         | Event::SwapRefused { .. }
         | Event::HitchRefused { .. }
         | Event::BedTooShort { .. }
@@ -160,6 +164,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::OrderRotated { .. }
         | Event::TreeGrown { .. }
         | Event::BarnBuilt
+        | Event::ShedBuilt
         | Event::CharcoalMade { .. }
         | Event::Startled { .. }
         | Event::Traveled { .. }

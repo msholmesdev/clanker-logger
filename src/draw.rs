@@ -33,6 +33,9 @@ enum Thing {
     TruckTrailer,
     /// The barn or its site (D56).
     Barn,
+    /// The saw shed or its site, and its cradle with any giant in it (D87).
+    Shed,
+    Cradle,
     /// The tractor (D56).
     Tractor,
     /// Its trailer (D58).
@@ -111,8 +114,10 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     water::draw(world, &world.map, view, d);
     warehouse::draw_zone(world, d);
     crate::workshop::draw_zone(world, d);
+    crate::shed::draw_zone(world, d);
     warehouse::draw_shadow(world, d);
     barn::draw_shadow(world, d);
+    crate::shed::draw_shadow(world, d);
     station::draw_shadow(world, d);
     crate::mill::draw_shadow(world, d);
     crate::cabin::draw_shadow(world, d);
@@ -197,6 +202,12 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(foot) = barn::foot(world) {
         things.push((foot, Thing::Barn));
+    }
+    if let Some(foot) = crate::shed::foot(world) {
+        things.push((foot, Thing::Shed));
+    }
+    if let Some(foot) = crate::shed::cradle_foot(world) {
+        things.push((foot, Thing::Cradle));
     }
     if let Some(foot) = river::sign_foot(world) {
         things.push((foot, Thing::Sign));
@@ -284,6 +295,8 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Trailer => trailer::draw(world, d),
             Thing::Jinker => crate::jinker::draw(world, d),
             Thing::Barn => barn::draw(world, d),
+            Thing::Shed => crate::shed::draw(world, d),
+            Thing::Cradle => crate::shed::draw_cradle(world, d),
             Thing::Animal(index) => animals::draw(world, index, d),
             Thing::Rail(index) => rail::draw_one(world, index, d),
             Thing::Sign => river::draw_sign(world, d),

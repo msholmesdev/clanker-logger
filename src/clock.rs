@@ -255,6 +255,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     planting::grow(world, events);
     // The barn's site stands as a barn, slept or not (D56).
     crate::barn::morning(world, events);
+    // And the saw shed's (D87).
+    crate::shed::morning(world, events);
     // A kiln burning is charcoal by morning, slept or not (D86).
     crate::kiln::morning(world, events);
 }
