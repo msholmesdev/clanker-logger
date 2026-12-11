@@ -91,14 +91,14 @@ pub fn preview(
     trunks: &[Trunk],
     player: &Player,
 ) -> Preview {
-    let length = tree.length();
-    let cells = wood::cells_of(map, tree.trunk, toward, length);
-    let count = wood::cell_count(map, toward, length);
+    let (length, base, girth) = (tree.length(), tree.base(toward), tree.girth());
+    let cells = wood::wide_cells(map, base, toward, 0, length, girth);
+    let count = girth * wood::cell_count(map, toward, length);
     let blocked = blocker(map, &cells, count, trunks, Some(player.body.rect()));
     Preview {
         tree: tree.id,
         toward,
-        rect: wood::footprint(map, tree.trunk, toward, length),
+        rect: wood::widen(map, wood::footprint(map, base, toward, length), toward, girth),
         cells,
         blocked,
     }
@@ -157,7 +157,7 @@ pub fn reach(player: &Player) -> Rect {
 /// face, ties to the first in reading order.
 pub fn target(player: &Player, map: &Map, trees: &[Tree]) -> Option<usize> {
     let cell = nearest_in_reach(player, map, |kind| kind == TRUNK_KIND)?;
-    trees.iter().position(|tree| tree.trunk == cell)
+    trees.iter().position(|tree| tree.stands_on(cell))
 }
 
 /// Of the cells in reach in front of the logger whose kind `wanted` takes, the
@@ -207,6 +207,18 @@ pub fn hands_free(world: &World) -> bool {
         && crate::cow::offer(world).is_none()
         && crate::river::offer(world).is_none()
         && !crate::menu::can_open(world)
+}
+
+/// The chops that fell `tree`: a giant's own (D87), every other tree's the
+/// tuning's.
+pub fn chops(world: &World, tree: &Tree) -> u32 {
+    if tree.giant { world.tuning.giant.chops } else { world.tuning.felling.chops }
+}
+
+/// Why `tool`, the best owned for felling, may not fell `tree`: only the
+/// chainsaw fells a giant (D87).
+pub fn refusal(tree: &Tree, tool: Tool) -> Option<crate::giants::Refusal> {
+    (tree.giant && tool != Tool::Chainsaw).then_some(crate::giants::Refusal::Chainsaw)
 }
 
 /// The job a stroke at `aim` does.
@@ -293,14 +305,21 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
         return true;
     };
     let tree = &world.trees[index];
-    if tree.chops + 1 >= tuning.chops && fall(world, tree, world.player.facing).blocked.is_some() {
+    let tool = tools::best(world, Job::Fell);
+    if let Some(why) = refusal(tree, tool) {
+        if input.newly_pressed(&world.prev_input).a {
+            events.push(Event::GiantRefused { id: tree.id, why });
+        }
+        return false;
+    }
+    if tree.chops + 1 >= chops(world, tree) && fall(world, tree, world.player.facing).blocked.is_some() {
         if input.newly_pressed(&world.prev_input).a {
             events.push(Event::FellRefused { tree: tree.id, toward: world.player.facing });
         }
         return false;
     }
     world.player.chop = Some(Chop {
-        tool: tools::best(world, Job::Fell),
+        tool,
         at: Aim::Tree(tree.id),
         step: 0,
         struck: false,
@@ -324,7 +343,8 @@ fn strike(
     };
     let toward = world.player.facing;
     let tree = &world.trees[index];
-    if tree.chops + 1 >= tuning.chops && fall(world, tree, toward).blocked.is_some() {
+    let needed = chops(world, tree);
+    if tree.chops + 1 >= needed && fall(world, tree, toward).blocked.is_some() {
         events.push(Event::FellRefused { tree: id, toward });
         return;
     }
@@ -332,7 +352,7 @@ fn strike(
     tree.chops += 1;
     tree.shake = tuning.shake_steps;
     events.push(Event::Chopped { tree: id, chops: tree.chops, tool });
-    if tree.chops >= tuning.chops {
+    if tree.chops >= needed {
         fell(world, index, toward, events);
     }
 }
@@ -342,17 +362,20 @@ fn strike(
 /// way must be clear.
 pub fn fell(world: &mut World, index: usize, toward: Facing, events: &mut Vec<Event>) {
     let tree = world.trees.remove(index);
-    world.map.set(tree.trunk, GROUND_KIND);
+    for cell in tree.trunk_cells() {
+        world.map.set(cell, GROUND_KIND);
+    }
     world.stumps.push(Stump::of(&tree));
     let trunk = Trunk {
         id: world.ids.next_id(),
         species: tree.species,
         tree: tree.id,
-        base: tree.trunk,
+        base: tree.base(toward),
         toward,
         offset: 0,
         half_meters: tree.length(),
         crown: true,
+        girth: tree.girth(),
     };
     events.push(Event::TreeFelled {
         tree: tree.id,

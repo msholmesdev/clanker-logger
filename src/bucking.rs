@@ -77,8 +77,12 @@ pub fn line(trunks: &[Trunk], line: Line) -> Vec<usize> {
 
 /// The first and last mark, in half meters along the line, at which `trunk`
 /// may be cut, if any: inside it, and with the crown's tip at least
-/// `CROWN_MIN` long.
+/// `CROWN_MIN` long. None for a giant's log, which only the saw shed cuts
+/// (D87).
 pub fn cuttable(trunk: &Trunk) -> Option<(u32, u32)> {
+    if wood::too_big(trunk) {
+        return None;
+    }
     let last = if trunk.crown {
         trunk.end().checked_sub(CROWN_MIN)?
     } else {

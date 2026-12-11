@@ -109,6 +109,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Launched { .. } => "splash",
         Event::Landed { .. } => "stack",
         Event::FellRefused { .. }
+        | Event::GiantRefused { .. }
         | Event::LiftRefused { .. }
         | Event::PutDownRefused { .. }
         | Event::StockFull { .. }

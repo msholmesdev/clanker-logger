@@ -57,6 +57,7 @@ fn log_colors(species: Species) -> [Color; 6] {
     let middle = match species {
         Species::Pine => Color::hex(0x5c3f2f),
         Species::Maple => Color::hex(0x686b7a),
+        Species::Oak => Color::hex(0x5a4a3a),
     };
     let [light, dark, ..] = species.colors();
     [INK, light, middle, middle, dark, INK]

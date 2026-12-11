@@ -126,11 +126,16 @@ fn the_map_is_300_by_220_with_the_homestead_its_top_left_as_it_was() {
     let homestead = (world.trees.iter()).filter(|tree| tree.trunk.col < 100 && tree.trunk.row < 70).count();
     assert_eq!(homestead, 934, "the homestead's pines");
     // Every zone's trees, of their own letters, are pines for now but the far
-    // bank's, which are maple (D47).
+    // bank's, which are maple (D47), and the hills' giant oaks (D87).
     assert!(world.trees.len() > 7000, "{} trees", world.trees.len());
     let maple = |tree: &&logger::Tree| tree.species == logger::Species::Maple;
     assert!(world.trees.iter().filter(maple).all(|tree| tree.trunk.row > 115 && tree.trunk.col > 110));
-    assert!(world.trees.iter().filter(|tree| tree.trunk.row < 110).all(|tree| tree.species == logger::Species::Pine));
+    assert!(
+        (world.trees.iter())
+            .filter(|tree| tree.trunk.row < 110 && !tree.giant)
+            .all(|tree| tree.species == logger::Species::Pine)
+    );
+    assert!(world.trees.iter().filter(|tree| tree.giant).all(|tree| tree.species == logger::Species::Oak));
 }
 
 #[test]

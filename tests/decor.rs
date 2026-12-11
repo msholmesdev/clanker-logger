@@ -113,6 +113,7 @@ fn what_cannot_take_a_good_is_refused_and_it_stays_in_the_arms() {
         cell: spot.cells[0],
         look: logger::Look::of(spot.cells[0]),
         ground: 0,
+        giant: false,
     });
     assert_eq!(decor::spot(&world).and_then(|spot| spot.refused), Some(Refusal::Stump));
     assert_eq!(bar(&world), "stump in the way");

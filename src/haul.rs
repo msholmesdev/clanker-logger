@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::felling::{self, BLOCKED_COLOR, Blocker, CLEAR_COLOR};
 use crate::wood::{self, Look, Piece, Trunk};
-use crate::{Event, Facing, Good, Species, World, bucking, cow, truck, warehouse};
+use crate::{Event, Facing, Good, Species, World, bucking, cow, giants, truck, warehouse};
 
 /// The tag of the piece being carried, and of the ghost of where it would lie.
 pub const LOAD_TAG: &str = "load";
@@ -67,6 +67,8 @@ pub struct HaulTuning {
     /// What a meter of pine weighs, and of maple (D47).
     pub pine_kg_per_m: u32,
     pub maple_kg_per_m: u32,
+    /// And of a giant's oak (D87).
+    pub oak_kg_per_m: u32,
     /// The most the logger lifts.
     pub limit_kg: u32,
     /// Carrying more than this, they walk at the loaded speeds.
@@ -82,6 +84,7 @@ impl HaulTuning {
         match species {
             Species::Pine => self.pine_kg_per_m,
             Species::Maple => self.maple_kg_per_m,
+            Species::Oak => self.oak_kg_per_m,
         }
     }
 
@@ -136,8 +139,13 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
     if let Some(steps) = world.press {
         if !input.a {
             world.press = None;
-            if steps < tuning.lift_steps {
-                bucking::open(world);
+            if steps < tuning.lift_steps && !bucking::open(world) {
+                // A giant's log refuses the axe and the saw (D87).
+                if let Some(trunk) = piece_at_hand(world).map(|index| &world.trunks[index])
+                    && wood::too_big(trunk)
+                {
+                    events.push(Event::GiantRefused { id: trunk.id, why: giants::Refusal::Shed });
+                }
             }
             return true;
         }
@@ -170,6 +178,11 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool {
 pub fn lift(world: &mut World, index: usize, events: &mut Vec<Event>) {
     let tuning = &world.tuning.haul;
     let trunk = &world.trunks[index];
+    // Nothing but the jinker moves a giant's log (D87).
+    if wood::too_big(trunk) {
+        events.push(Event::GiantRefused { id: trunk.id, why: giants::Refusal::Jinker });
+        return;
+    }
     let kg = tuning.kg(trunk.species, trunk.half_meters);
     if kg > tuning.limit_kg {
         if !cow::can_load(world) {

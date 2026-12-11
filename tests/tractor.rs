@@ -150,6 +150,7 @@ fn a_stump_on_the_lot_is_cleared_and_the_lot_lies_clear_of_the_yard() {
         cell: lot[7],
         look: logger::Look::of(lot[7]),
         ground: 0,
+        giant: false,
     };
     world.stumps.push(stump);
     barn_row(&mut world);

@@ -582,14 +582,14 @@ pub fn target(world: &World) -> Option<usize> {
     let cell = felling::nearest_in(&world.map, reach(tractor, end), tractor.middle(), tractor.toward(end), |kind| {
         kind == TRUNK_KIND
     })?;
-    world.trees.iter().position(|tree| tree.trunk == cell)
+    world.trees.iter().position(|tree| tree.stands_on(cell))
 }
 
 /// The preview of the tree in the head's reach, the way its end faces.
 pub fn ghost(world: &World) -> Option<felling::Preview> {
     let tractor = driven(world)?;
     let end = tractor.end_of(Attachment::Head)?;
-    let index = target(world)?;
+    let index = target(world).filter(|&index| !world.trees[index].giant)?;
     Some(felling::fall(world, &world.trees[index], tractor.toward(end)))
 }
 
@@ -683,7 +683,7 @@ fn work(world: &mut World, end: End, input: &Input, events: &mut Vec<Event>) -> 
         }
         Some(Attachment::Trailer) => crate::trailer::drive(world, button, events),
         Some(Attachment::Grapple) => crate::grapple::drive(world, button, events),
-        Some(Attachment::Processor) => crate::processor::press(world, button),
+        Some(Attachment::Processor) => crate::processor::press(world, button, events),
         Some(Attachment::Grinder) => grind(world, button, events),
         None => false,
     }
@@ -714,6 +714,16 @@ fn grip(world: &mut World, index: usize, fresh: bool, events: &mut Vec<Event>) {
     let (toward, held) = (tractor.toward(end), tractor.grip);
     let tree = &world.trees[index];
     let id = tree.id;
+    // A giant is too big for the head to grip (D87).
+    if tree.giant {
+        if fresh {
+            events.push(Event::GiantRefused { id, why: crate::giants::Refusal::Grip });
+        }
+        if let Some(tractor) = world.tractor.as_mut() {
+            tractor.grip = None;
+        }
+        return;
+    }
     if felling::fall(world, tree, toward).blocked.is_some() {
         if fresh {
             events.push(Event::FellRefused { tree: id, toward });

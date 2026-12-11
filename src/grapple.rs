@@ -185,6 +185,12 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
 
 /// Takes the log at `index` in the jaws.
 fn grip(world: &mut World, index: usize, events: &mut Vec<Event>) {
+    // Nothing but the jinker moves a giant's log (D87).
+    if crate::wood::too_big(&world.trunks[index]) {
+        let id = world.trunks[index].id;
+        events.push(Event::GiantRefused { id, why: crate::giants::Refusal::Jinker });
+        return;
+    }
     let trunk = world.trunks.remove(index);
     events.push(Event::Grappled { piece: trunk.id });
     if let Some(tractor) = world.tractor.as_mut() {

@@ -13,7 +13,8 @@
 //! was on, with its logs (D58), and the grapple's log in its jaws; the rail
 //! station (D66), which a load stands on its site with the logs on its car;
 //! the mill (D77), which a load stands with its logs waiting at the boom;
-//! and the goods set down on the homestead (D70), standing where they were.
+//! and the goods set down on the homestead (D70), standing where they were;
+//! and which giant oaks still stand, with their ids (D87).
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -66,6 +67,10 @@ pub struct Kept {
     pub felled: Vec<Cell>,
     /// The pines grown from saplings, in the order they grew.
     pub grown: Vec<Grown>,
+    /// Each site's giant oak, its id if it stands, None if felled, in the
+    /// sites' order (D87). A save made before the giants has none, and a load
+    /// stands every one with a fresh id.
+    pub giants: Option<Vec<Option<u32>>>,
     pub stumps: Vec<Stump>,
     /// The saplings growing.
     pub planted: Vec<Sapling>,
@@ -130,6 +135,7 @@ impl Default for Kept {
             saplings: 0,
             felled: Vec::new(),
             grown: Vec::new(),
+            giants: None,
             stumps: Vec::new(),
             planted: Vec::new(),
             trunks: Vec::new(),
@@ -197,13 +203,14 @@ pub fn kept(world: &World) -> Kept {
         saplings: world.saplings,
         felled: (originals.iter()).filter(|tree| !standing.contains(&tree.id)).map(|tree| tree.trunk).collect(),
         grown: (world.trees.iter())
-            .filter(|tree| !original(tree))
+            .filter(|tree| !original(tree) && !tree.giant)
             .map(|tree| Grown {
                 id: tree.id,
                 species: tree.species,
                 cell: tree.trunk,
             })
             .collect(),
+        giants: Some(crate::giants::kept(world)),
         stumps: world.stumps.clone(),
         planted: world.planted.clone(),
         trunks: world.trunks.clone(),
@@ -256,21 +263,12 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.tuning.start = start;
 
     // The woods: clear every tree and sapling off the map, then stand the kept ones.
-    for cell in (world.trees.iter().map(|tree| tree.trunk)).chain(world.planted.iter().map(|young| young.cell)) {
+    for cell in (world.trees.iter().flat_map(Tree::trunk_cells)).chain(world.planted.iter().map(|young| young.cell)) {
         world.map.set(cell, GROUND_KIND);
     }
     let felled: BTreeSet<Cell> = kept.felled.iter().copied().collect();
-    world.trees = map_trees(&world.map)
-        .into_iter()
+    world.trees = (map_trees(&world.map).into_iter())
         .filter(|tree| !felled.contains(&tree.trunk))
-        .chain(kept.grown.iter().map(|grown| Tree {
-            id: grown.id,
-            species: grown.species,
-            trunk: grown.cell,
-            look: Look::of(grown.cell),
-            chops: 0,
-            shake: 0,
-        }))
         .collect();
     for tree in &world.trees {
         world.map.set(tree.trunk, TRUNK_KIND);
@@ -371,6 +369,28 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     }
     while world.ids.count() < kept.next_id {
         world.ids.next_id();
+    }
+    // The giant oaks that stand (D87), now that ids go on past the save's, so
+    // a save made before them gives them fresh ones; then the trees grown
+    // from saplings, in the order a game has them. One a save made before the
+    // giants grew where a giant now stands is a sapling in hand again.
+    crate::giants::stand(&mut world, kept.giants.as_deref());
+    for grown in &kept.grown {
+        let grid = trees::tree_cell(grown.cell);
+        if world.trees.iter().any(|tree| tree.owns(grid)) {
+            world.saplings += 1;
+            continue;
+        }
+        world.map.set(grown.cell, TRUNK_KIND);
+        world.trees.push(Tree {
+            id: grown.id,
+            species: grown.species,
+            trunk: grown.cell,
+            look: Look::of(grown.cell),
+            chops: 0,
+            shake: 0,
+            giant: false,
+        });
     }
     // The cabin as it was left, and the logger at its door if they slept
     // there (D79).

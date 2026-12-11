@@ -50,6 +50,21 @@ pub struct Trunk {
     pub half_meters: u32,
     /// Whether it ends in the crown's tip: a whole trunk and its last piece.
     pub crown: bool,
+    /// How many cells across it lies: 1, or a giant's 2 (D87), the second row
+    /// or column below or right of the base's.
+    #[serde(default = "one")]
+    pub girth: u32,
+}
+
+/// A trunk's girth in a save made before the giants (D87).
+fn one() -> u32 {
+    1
+}
+
+/// Whether `trunk` is a giant's log (D87), which nothing that lifts, pulls,
+/// grips or cuts a log takes.
+pub fn too_big(trunk: &Trunk) -> bool {
+    trunk.girth > 1
 }
 
 /// The line a trunk lies on: its tree, its base and its way. The pieces of one
@@ -97,6 +112,7 @@ impl Piece {
             offset: 0,
             half_meters: self.half_meters,
             crown: self.crown,
+            girth: 1,
         }
     }
 
@@ -126,19 +142,50 @@ impl Trunk {
 
     /// The box it lies in, in the world.
     pub fn rect(&self, map: &Map) -> Rect {
-        span_rect(map, self.base, self.toward, self.offset, self.half_meters)
+        widen(map, span_rect(map, self.base, self.toward, self.offset, self.half_meters), self.toward, self.girth)
     }
 
     /// The map cells it lies on, from the butt to the tip.
     pub fn cells(&self, map: &Map) -> Vec<Cell> {
-        span_cells(map, self.base, self.toward, self.offset, self.half_meters)
+        wide_cells(map, self.base, self.toward, self.offset, self.half_meters, self.girth)
     }
 
     /// The point on the line `at` half meters from the stump's edge, in the
     /// middle of the trunk's width.
     pub fn point(&self, map: &Map, at: u32) -> Vec2 {
-        line_point(map, self.base, self.toward, at)
+        let (cw, ch) = map.cell_size();
+        let half = (self.girth.max(1) - 1) as f32 / 2.0;
+        let across = if self.toward.is_across() { vec2(0.0, ch as f32 * half) } else { vec2(cw as f32 * half, 0.0) };
+        line_point(map, self.base, self.toward, at) + across
     }
+}
+
+/// `rect`, the box of a line a cell wide, made `girth` cells wide: down for a
+/// line across, right for one up or down.
+pub fn widen(map: &Map, rect: Rect, toward: Facing, girth: u32) -> Rect {
+    let (cw, ch) = map.cell_size();
+    let more = girth.max(1) - 1;
+    if toward.is_across() {
+        Rect::new(rect.x, rect.y, rect.w, rect.h + (more * ch) as f32)
+    } else {
+        Rect::new(rect.x, rect.y, rect.w + (more * cw) as f32, rect.h)
+    }
+}
+
+/// The map cells a span `girth` cells wide touches, from the butt side to the
+/// tip side, each step's cells across together, cells off the map among them.
+pub fn wide_cells(map: &Map, base: Cell, toward: Facing, offset: u32, half_meters: u32, girth: u32) -> Vec<Cell> {
+    let line = span_cells(map, base, toward, offset, half_meters);
+    if girth <= 1 {
+        return line;
+    }
+    let mut cells = Vec::new();
+    for cell in line {
+        for k in 0..girth {
+            cells.push(if toward.is_across() { Cell::new(cell.col, cell.row + k) } else { Cell::new(cell.col + k, cell.row) });
+        }
+    }
+    cells
 }
 
 /// The box a whole trunk of `half_meters` from a stump in `stump` lies in, fallen
@@ -353,9 +400,12 @@ pub fn check(trunks: &[Trunk], map: &Map) -> Result<(), String> {
         if trunk.half_meters == 0 {
             return Err(format!("trunk {} has no length", trunk.id));
         }
+        if trunk.girth == 0 {
+            return Err(format!("trunk {} has no girth", trunk.id));
+        }
         let cells = trunk.cells(map);
         if cells.len() as u32
-            != span_cell_count(map, trunk.toward, trunk.offset, trunk.half_meters)
+            != trunk.girth * span_cell_count(map, trunk.toward, trunk.offset, trunk.half_meters)
         {
             return Err(format!("trunk {} runs off the map", trunk.id));
         }

@@ -104,7 +104,7 @@ pub fn ahead(player: &Player, map: &Map) -> Option<Cell> {
 pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     let map = &world.map;
     let grid = trees::tree_cell(cell);
-    let taken = (world.trees.iter().find(|tree| tree.grid_cell() == grid).map(|tree| tree.id))
+    let taken = (world.trees.iter().find(|tree| tree.owns(grid)).map(|tree| tree.id))
         .or_else(|| (world.planted.iter().find(|young| trees::tree_cell(young.cell) == grid)).map(|young| young.id));
     if let Some(id) = taken {
         return Some(Refusal::Taken { id });
@@ -202,7 +202,7 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
 /// hand, clearing any stump in its tree cell.
 pub fn plant(world: &mut World, cell: Cell, events: &mut Vec<Event>) {
     let grid = trees::tree_cell(cell);
-    world.stumps.retain(|stump| trees::tree_cell(stump.cell) != grid);
+    world.stumps.retain(|stump| !stump.owns(grid));
     world.map.set(cell, SAPLING_KIND);
     world.saplings = world.saplings.saturating_sub(1);
     let id = world.ids.next_id();
@@ -240,6 +240,7 @@ pub fn grow(world: &mut World, events: &mut Vec<Event>) {
             look: young.look,
             chops: 0,
             shake: 0,
+            giant: false,
         });
         events.push(Event::TreeGrown { tree: young.id });
     }
@@ -335,7 +336,7 @@ pub fn check(world: &World) -> Result<(), String> {
         let grid = trees::tree_cell(young.cell);
         let shared = (world.planted[..index].iter().find(|other| trees::tree_cell(other.cell) == grid))
             .map(|other| other.id)
-            .or_else(|| world.trees.iter().find(|tree| tree.grid_cell() == grid).map(|tree| tree.id));
+            .or_else(|| world.trees.iter().find(|tree| tree.owns(grid)).map(|tree| tree.id));
         if let Some(other) = shared {
             return Err(format!("sapling {} shares its tree cell with {other}", young.id));
         }

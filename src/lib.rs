@@ -74,6 +74,7 @@ pub mod sound;
 pub mod tools;
 pub mod town;
 pub mod folk;
+pub mod giants;
 pub mod quests;
 pub mod tractor;
 pub mod trailer;
@@ -140,6 +141,8 @@ pub struct Tuning {
     pub bg_color: Color,
     pub player: PlayerTuning,
     pub felling: FellingTuning,
+    /// The giant oaks (D87).
+    pub giant: giants::GiantTuning,
     pub bucking: BuckingTuning,
     pub tools: ToolsTuning,
     pub haul: HaulTuning,
@@ -335,6 +338,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/world.sprites"),
         },
         AssetFile {
+            name: "giants.sprites",
+            bytes: include_bytes!("../assets/giants.sprites"),
+        },
+        AssetFile {
             name: "cow.sprites",
             bytes: include_bytes!("../assets/cow.sprites"),
         },
@@ -495,6 +502,7 @@ impl Game for World {
             ford,
             prev_input: Input::NONE,
         };
+        giants::stand(&mut world, None);
         cabin::stand(&mut world);
         kiln::stand(&mut world);
         let start = world.tuning.start.clone();
@@ -616,6 +624,7 @@ impl Game for World {
         player::check(&self.player, town::map(self))?;
         town::check(self)?;
         trees::check(&self.trees, &self.map)?;
+        giants::check(&self.trees)?;
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
         decor::check(self)?;

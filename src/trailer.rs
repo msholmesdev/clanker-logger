@@ -466,6 +466,13 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
 /// trailer. A full trailer is refused out loud on a fresh press.
 fn winch(world: &mut World, index: usize, fresh: bool, events: &mut Vec<Event>) {
     let id = world.trunks[index].id;
+    // Nothing but the jinker moves a giant's log (D87).
+    if crate::wood::too_big(&world.trunks[index]) {
+        if fresh {
+            events.push(Event::GiantRefused { id, why: crate::giants::Refusal::Jinker });
+        }
+        return;
+    }
     if full(world) {
         if fresh {
             events.push(Event::TrailerFull { piece: id });

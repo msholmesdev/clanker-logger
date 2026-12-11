@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Giant oaks stand in the hills now. Only the chainsaw can fell one, and nothing can move or cut its log yet, until the jinker and the saw shed come.
+
 ## Controls
 
 ## Interface
