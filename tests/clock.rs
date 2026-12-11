@@ -40,7 +40,7 @@ fn bar(world: &World) -> String {
 /// The light layer's ambient in the frame, if it has one.
 fn ambient(world: &World) -> Option<Color> {
     (draw_list(world).commands().iter()).find_map(|command| match command.op {
-        Op::Lights { ambient } => Some(ambient),
+        Op::Lights { ambient, .. } => Some(ambient),
         _ => None,
     })
 }
@@ -94,8 +94,7 @@ fn the_light_dims_to_a_blue_night_with_the_lantern_and_windows_lit() {
     world.clock.tick = NIGHT + 10;
     assert_eq!(ambient(&world), Some(tuning.night_ambient));
     let list = draw_list(&world);
-    // The lantern, whole or, beside the windows, in sectors that give way to
-    // them (D80): round the logger's hand, reaching 48 px where nothing is.
+    // The lantern, whole (D88): round the logger's hand, reaching 48 px.
     let mut reach = 0.0_f32;
     for lantern in list.tagged(LANTERN_TAG) {
         match lantern.op {

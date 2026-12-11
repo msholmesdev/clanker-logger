@@ -1061,3 +1061,16 @@ What M17a builds, **Decided**:
 Left for later milestones: the jinker (M17b), the saw shed and oak orders (M17c), beams and the giants' dots on the map screen (M17d), the tree shear if wanted (M17e), acorns and maple saplings (M17f), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.
+
+## D88. Headlights through lamp light: the cap moves into the engine
+
+**Decided** (2026-12-11) by the designer, at "Make the fix", after a player's report, "Lighting appears to have collision with other light. The tractor's light will get blocked by lamppost lights", and the agent's diagnosis. This changes D80's cap, not its aim.
+
+- **The bug.** D80 put each light down through `Lights`, the later giving way to the earlier, and cut a light that would pass the cap into 16 cones, each shortened and dimmed to fit. The headlights go down after the lamps, so where a lamp post's pool reached into the beam, the cones toward it were cut short: between two lamp posts the beam shrank to a sliver, as if the lamps blocked it.
+- **The fix.** The engine's light layer now has a most (its A148): `d.lights_max(ambient, max)` holds each channel of every pixel's light at `max` over the ambient where the layer closes, however many lights fall on it. `clock::draw_lights` opens the layer that way at `light_max` and puts every light down whole (`lights::put`). The cap is as exact as before, no pixel past one full light over the ambient, and no light gives way: under a lamp the lantern adds nothing past the lamp, and the beam runs through a lamp's pool to its whole reach.
+- **What went.** `Lights`, its sectors, its copy of the engine's falloff, bands, dither and cone test, and `[clock] light_sectors`. `src/lights.rs` keeps `Spec` and `put`.
+- **Checked.** `tests/lights.rs` `the_headlights_keep_their_whole_beam_between_lamp_posts`: the tractor at midnight between four lamp posts set as the player had them; every pixel the beam lights alone it lights between them, none darker. It fails on D80's code. The cap's tests round a lamp post and in the square pass unchanged.
+- **The engine.** Built with the engine on its branch `light-max` (A148), which `Cargo.toml` pins until that branch is merged; then `cargo ship pin` again from the engine's `main`.
+
+Turned down: drawing the headlights before the lamps, which cuts the lamps' pools instead; leaving the headlights out of the cap, which brings back the doubled light D80 fixed.
+
