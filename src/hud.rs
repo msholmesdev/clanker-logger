@@ -38,6 +38,10 @@ pub const COLUMNS: usize = 40;
 pub struct HudTuning {
     /// Whether the hint bar shows.
     pub hints: bool,
+    /// Whether tips show above it (D89), with the bar on.
+    pub tips: bool,
+    /// Seconds each tip shows.
+    pub tip_seconds: f32,
 }
 
 /// One hint: the key, in yellow, if it names one, and what it does.
@@ -332,7 +336,7 @@ fn keys(world: &World) -> Vec<Hint> {
     if let Some(index) = felling::target(&world.player, &world.map, &world.trees) {
         let tree = &world.trees[index];
         if let Some(why) = felling::refusal(tree, crate::tools::best(world, crate::tools::Job::Fell)) {
-            return vec![note(why.hint())];
+            return vec![note(&why.hint_in(world))];
         }
         let last = tree.chops + 1 >= felling::chops(world, tree);
         let ghost = felling::ghost(world);
@@ -349,11 +353,20 @@ fn keys(world: &World) -> Vec<Hint> {
         let tuning = &world.tuning.haul;
         let trunk = &world.trunks[index];
         if crate::wood::too_big(trunk) {
-            // A giant's log (D87): the jinker moves it, the saw shed cuts it.
-            if bucking::at_hand(world).is_none() {
-                hints.push(note(crate::giants::Refusal::Shed.hint()));
+            // A giant's log (D87): the jinker moves it, the saw shed cuts it;
+            // while either is not owned, the first of them and where it is
+            // sold (D89).
+            use crate::giants::Refusal;
+            if !crate::shop::owned(world, crate::Item::Jinker) {
+                hints.push(note(&Refusal::Jinker.hint_in(world)));
+            } else if !crate::shop::owned(world, crate::Item::Shed) {
+                hints.push(note(&Refusal::Shed.hint_in(world)));
+            } else {
+                if bucking::at_hand(world).is_none() {
+                    hints.push(note(Refusal::Shed.hint()));
+                }
+                hints.push(note(Refusal::Jinker.hint()));
             }
-            hints.push(note(crate::giants::Refusal::Jinker.hint()));
         } else if tuning.kg(trunk.species, trunk.half_meters) <= tuning.limit_kg {
             hints.push(key("hold Z", "lift"));
         } else if cow::can_load(world) {
@@ -575,7 +588,7 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
                 hints.push(key(end.key(), "process"));
             }
             Some(Attachment::Processor) if crate::processor::giant_at_hand(world).is_some() => {
-                hints.push(note(crate::giants::Refusal::Shed.hint()));
+                hints.push(note(&crate::giants::Refusal::Shed.hint_in(world)));
             }
             Some(Attachment::Grinder) if tractor::grind_target(world).is_some() => hints.push(key(end.hold(), "grind")),
             _ => {}
@@ -595,7 +608,7 @@ fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
     };
     let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
     hints.push(match offer {
-        Offer::Grip(index) if crate::wood::too_big(&world.trunks[index]) => note(crate::giants::Refusal::Jinker.hint()),
+        Offer::Grip(index) if crate::wood::too_big(&world.trunks[index]) => note(&crate::giants::Refusal::Jinker.hint_in(world)),
         Offer::Grip(_) => key(end.key(), "grip"),
         Offer::Stock => deliver_with(world, held, end.key()),
         Offer::Car => load_car_with(world, end.key()),
@@ -650,7 +663,7 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
         hints.push(unload_with(world, load, 0, end.key()));
     } else if let Some(index) = crate::trailer::target(world) {
         hints.push(if crate::wood::too_big(&world.trunks[index]) {
-            note(crate::giants::Refusal::Jinker.hint())
+            note(&crate::giants::Refusal::Jinker.hint_in(world))
         } else if crate::trailer::full(world) {
             note(&format!("trailer full {count}/{capacity}"))
         } else {
@@ -677,7 +690,11 @@ fn jinker_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) 
     match (crate::jinker::target(world), on) {
         (Some(_), Some(_)) => hints.push(note("jinker full")),
         (Some(_), None) => hints.push(key(end.hold(), "winch giant")),
+        // Near the bay but not lined up in it, or near a giant's log but not
+        // at its butt (D89).
+        (None, Some(_)) if crate::shed::near_bay(world) => hints.push(note("line up along the cradle")),
         (None, Some(meters)) => hints.push(note(&format!("giant {meters} m"))),
+        (None, None) if crate::jinker::near_log(world) => hints.push(note("back up to its butt")),
         (None, None) => {}
     }
 }
@@ -950,6 +967,7 @@ pub fn line(hints: &[Hint]) -> String {
 /// hints on it, each key in yellow and its words in cream. Nothing when there is
 /// nothing to do or the hints are off.
 pub fn draw(world: &World, d: &mut DrawList) {
+    crate::tips::draw(world, d);
     if !world.tuning.hud.hints {
         return;
     }
