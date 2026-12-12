@@ -14,7 +14,8 @@
 //! station (D66), which a load stands on its site with the logs on its car;
 //! the mill (D77), which a load stands with its logs waiting at the boom;
 //! and the goods set down on the homestead (D70), standing where they were;
-//! and which giant oaks still stand, with their ids (D87).
+//! which giant oaks still stand, with their ids (D87); and the saw shed,
+//! which a load stands built with the giant in its cradle (D87).
 //!
 //! A load wakes the logger at home on that morning: a fresh world, the map's
 //! start, not the tuning's, with the kept parts put back. What is not kept starts
@@ -88,6 +89,9 @@ pub struct Kept {
     pub trailer: Option<Vec<Piece>>,
     /// The giant's log on the jinker, if it is hitched and holds one (D87).
     pub jinker: Option<Trunk>,
+    /// The giant in the saw shed's cradle, with what is left of it (D87);
+    /// the shed itself is among what was bought.
+    pub cradle: Option<Trunk>,
     /// What the tractor carries on its front, the head if nothing or the
     /// trailer (D60): all a save made before the two ends (D64) has, read
     /// only when `ends` is not there.
@@ -147,6 +151,7 @@ impl Default for Kept {
             truck: Vec::new(),
             trailer: None,
             jinker: None,
+            cradle: None,
             attachment: Attachment::Head,
             ends: None,
             jaws: None,
@@ -223,6 +228,7 @@ pub fn kept(world: &World) -> Kept {
         truck: world.truck.as_ref().map(|truck| truck.load.clone()).unwrap_or_default(),
         trailer: world.trailer.as_ref().map(|trailer| trailer.load.clone()),
         jinker: world.jinker.as_ref().and_then(|jinker| jinker.log.clone()),
+        cradle: crate::shed::in_cradle(world).cloned(),
         attachment: (world.tractor.as_ref())
             .and_then(|tractor| tractor.front)
             .filter(|&on| on != Attachment::Trailer)
@@ -329,6 +335,14 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     if crate::barn::owned(&world) {
         crate::barn::raise(&mut world);
         world.barn = Some(crate::Barn { built: true });
+    }
+    // And so does a saw shed, with the giant in its cradle (D87).
+    if crate::shed::owned(&world) {
+        crate::shed::raise(&mut world);
+        world.shed = Some(crate::Shed {
+            built: true,
+            cradle: kept.cradle,
+        });
     }
     world.saplings = kept.saplings;
     world.saplings_kept = kept.saplings_kept;
@@ -452,7 +466,7 @@ pub fn renumber(mut kept: Kept, map: &Map) -> Kept {
     for young in &mut kept.planted {
         young.id = id(young.id);
     }
-    for trunk in kept.trunks.iter_mut().chain(kept.jinker.iter_mut()) {
+    for trunk in kept.trunks.iter_mut().chain(kept.jinker.iter_mut()).chain(kept.cradle.iter_mut()) {
         (trunk.id, trunk.tree) = (id(trunk.id), id(trunk.tree));
     }
     kept.next_id = kept.next_id.max(old) + later;

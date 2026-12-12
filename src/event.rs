@@ -123,6 +123,20 @@ pub enum Event {
     /// The jinker holds a giant already, and giant `log` stays where it lies
     /// (D87).
     JinkerFull { log: u32 },
+    /// The jinker in the saw shed's bay rolled giant `log` into its cradle
+    /// (D87).
+    LaidIn { log: u32 },
+    /// The cradle holds giant `log` already, and the jinker's stays on it.
+    CradleFull { log: u32 },
+    /// A stroke of the saw shed's head saw through giant `log`.
+    ShedSawing { log: u32 },
+    /// The head saw cut `pieces` pieces `half_meters` long off giant `log`
+    /// into stock, leaving `left` half meters of it in the cradle.
+    Sawn { log: u32, pieces: u32, half_meters: u32, left: u32 },
+    /// A cut of giant `log` was refused, `why`: the stock's room.
+    SawRefused { log: u32, why: crate::shed::Refusal },
+    /// The saw shed's site stood as a shed at morning (D87).
+    ShedBuilt,
     /// The last log on the trailer was rolled off onto the ground (D58).
     RolledOff { trunk: u32 },
     /// The barn's site stood as a barn at morning (D56).

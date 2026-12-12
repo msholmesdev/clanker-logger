@@ -98,6 +98,10 @@ impl Species {
     /// The species the map's spawns are of, in their order.
     pub const ALL: [Species; 2] = [Species::Pine, Species::Maple];
 
+    /// Every wood the orders board may ask for, in its order: the map's, then
+    /// oak, once a quarter from the saw shed reaches stock (D87).
+    pub const WOODS: [Species; 3] = [Species::Pine, Species::Maple, Species::Oak];
+
     /// Its name in the menu's text.
     pub fn name(self) -> &'static str {
         match self {

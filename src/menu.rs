@@ -40,7 +40,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
-use crate::{Event, Item, Store, World, clock, errand, felling, orders, quests, shop, warehouse, workshop};
+use crate::{Event, Item, Store, World, clock, errand, felling, orders, quests, shed, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
 pub const MENU_ID: u32 = 1;
@@ -108,6 +108,9 @@ pub enum Tab {
     Bed,
     /// The truck's stops in town, and home (D59).
     Drive,
+    /// The saw shed's head saw (D87): a row for each cut of the giant in its
+    /// cradle.
+    Saw,
 }
 
 impl Tab {
@@ -178,6 +181,10 @@ pub enum Offer {
     NotTired,
     /// Hold to make the good picked (D53).
     Make,
+    /// Hold to saw the cut picked off the giant in the cradle (D87).
+    Saw,
+    /// The stock has room for only this many of the cut's pieces (D87).
+    RoomFor(u32),
     /// The shelf holds all it can.
     ShelfFull,
     /// Take what is kept on the row into the arms (D59).
@@ -235,6 +242,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
         Tab::Asks => quests::board(world).len() as u32,
         Tab::Bed => errand::loads(world).len() as u32,
         Tab::Drive => errand::Dest::all().len() as u32,
+        Tab::Saw => shed::cuts(world).len() as u32,
     }
 }
 
@@ -275,6 +283,8 @@ pub fn offer(world: &World) -> Offer {
             Some(&item) => match item.price(&world.tuning.shop).saturating_sub(world.money) {
                 0 if item == Item::Barn && crate::barn::short(world) > 0 => Offer::Timber(crate::barn::short(world)),
                 0 if item == Item::Barn && crate::barn::blocker(world).is_some() => Offer::LotBlocked,
+                0 if item == Item::Shed && shed::short(world) > 0 => Offer::Timber(shed::short(world)),
+                0 if item == Item::Shed && shed::blocker(world).is_some() => Offer::LotBlocked,
                 0 if item == Item::Workshop && workshop::blocker(world).is_some() => Offer::LotBlocked,
                 0 => Offer::Buy,
                 short => Offer::Poor(short),
@@ -315,6 +325,13 @@ pub fn offer(world: &World) -> Offer {
             Some(errand::DriveOffer::Here) => Offer::Here,
             None => Offer::Nothing,
         },
+        Tab::Saw => match shed::cuts(world).get(row) {
+            Some(&cut) => match shed::refusal(world, cut) {
+                None => Offer::Saw,
+                Some(shed::Refusal::Room { room }) => Offer::RoomFor(room),
+            },
+            None => Offer::Nothing,
+        },
     }
 }
 
@@ -326,8 +343,10 @@ pub fn at_hand(world: &World) -> Option<Store> {
     }
     if warehouse::in_zone(world) {
         Some(Store::Warehouse)
+    } else if workshop::in_zone(world) {
+        Some(Store::Workshop)
     } else {
-        workshop::in_zone(world).then_some(Store::Workshop)
+        shed::in_zone(world).then_some(Store::Shed)
     }
 }
 
@@ -341,7 +360,7 @@ pub fn can_open(world: &World) -> bool {
         && world.cut.is_none()
         && world.press.is_none()
         && world.player.chop.is_none()
-        && (warehouse::in_zone(world) || workshop::in_zone(world))
+        && (warehouse::in_zone(world) || workshop::in_zone(world) || shed::in_zone(world))
         && felling::target(&world.player, &world.map, &world.trees).is_none()
         && crate::haul::piece_at_hand(world).is_none()
         && !crate::truck::riding(world)
@@ -411,6 +430,9 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     }
     if menu.tab == Tab::Make {
         workshop::work(world, &mut menu, input.a, pressed.a, events);
+    } else if menu.tab == Tab::Saw {
+        shed::work(world, &mut menu, input.a, pressed.a, events);
+        menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
     } else if pressed.a {
         let row = menu.row as usize;
         match menu.tab {
@@ -464,7 +486,7 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                     quests::take(world, quest, events);
                 }
             }
-            Tab::Make => {}
+            Tab::Make | Tab::Saw => {}
         }
         menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
     }
@@ -622,6 +644,33 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 parts
             })
             .collect(),
+        Tab::Saw => (shed::cuts(world).into_iter())
+            .map(|cut| {
+                let mut row = match cut {
+                    shed::Cut::Quarters { half_meters } => {
+                        let wood = format!("{} oak {} m", shed::QUARTERS, meters_text(half_meters));
+                        let mut row = vec![part(2, wood, TEXT_COLOR)];
+                        if orders::wanted(&world.orders, crate::Species::Oak, half_meters) {
+                            row.push(part(14, "wanted", KEY_COLOR));
+                        }
+                        row
+                    }
+                    shed::Cut::Ends => {
+                        let wood = format!("Ends, {} oak {} m", shed::QUARTERS, meters_text(shed::END_HALF_METERS));
+                        vec![part(2, wood, TEXT_COLOR)]
+                    }
+                };
+                // The cut under way shows its bar in place of its status.
+                let working = shed::picked(world) == Some(cut) && shed::progress(world).is_some();
+                if !working {
+                    row.push(match shed::refusal(world, cut) {
+                        None => part(STATUS_COL, "ready", KEY_COLOR),
+                        Some(shed::Refusal::Room { .. }) => part(STATUS_COL, "stock full", DIM_COLOR),
+                    });
+                }
+                row
+            })
+            .collect(),
     };
     if !rows.is_empty() {
         return rows;
@@ -635,6 +684,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
         Tab::Sell => "Bring goods to sell.",
         Tab::Asks => "Nothing posted yet.",
         Tab::Bed => "Nothing on the bed.",
+        Tab::Saw => "The cradle is empty.",
     };
     vec![vec![part(2, empty, DIM_COLOR)]]
 }
@@ -665,6 +715,13 @@ pub fn about(world: &World) -> Vec<String> {
             about = format!("{about}, goods {}/{}", world.goods.len(), world.tuning.workshop.shelf);
         }
         return vec![format!("{about}."), to.to_string()];
+    }
+    if menu.tab == Tab::Saw {
+        let stock = format!("Stock {}/{}.", warehouse::piled(world), warehouse::capacity(world));
+        return match shed::in_cradle(world) {
+            Some(log) => vec![format!("Cradle: giant {} m.", meters_text(log.half_meters)), stock],
+            None => vec!["Bring a giant on the jinker.".to_string(), stock],
+        };
     }
     if menu.tab == Tab::Asks {
         let Some(&quest) = quests::board(world).get(menu.row as usize) else {
@@ -721,6 +778,7 @@ pub fn tabs(world: &World, open: Tab) -> Vec<Part> {
             let color = |tab: Tab| if tab == open { KEY_COLOR } else { DIM_COLOR };
             return vec![part(0, "Make", color(Tab::Make)), part(6, "Shop", color(Tab::Shop))];
         }
+        Store::Shed => return vec![part(0, "Saw", KEY_COLOR)],
         Store::Truck => {
             let loads = world.truck.as_ref().map_or(0, crate::truck::loads);
             let bed = format!("Bed {loads}/{}", crate::truck::capacity(world));
@@ -819,7 +877,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         let (index, y) = (*index, ROWS_Y + ROW_H * place as f32);
         if picked == Some(index) {
             put(d, y, &[part(0, ">", KEY_COLOR)]);
-            if let Some(share) = workshop::progress(world) {
+            if let Some(share) = workshop::progress(world).or_else(|| shed::progress(world)) {
                 let (x, w) = (TEXT_LEFT + 8.0 * STATUS_COL as f32, 8.0 * BAR_GLYPHS as f32);
                 let top = y + (8.0 - BAR_H) / 2.0;
                 d.rect_outline(Rect::new(x, top, w, BAR_H), DIM_COLOR).tag(HUD_TAG, MENU_ID);

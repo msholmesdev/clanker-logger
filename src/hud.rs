@@ -108,18 +108,26 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Buy => key("Z", "buy"),
             Offer::Poor(short) => note(&format!("short ${short}")),
             Offer::Timber(short) => {
-                let length = crate::bucking::meters_text(world.tuning.shop.barn_half_meters);
+                let half = if menu::picked_item(world) == Some(crate::Item::Shed) {
+                    world.tuning.shop.shed_half_meters
+                } else {
+                    world.tuning.shop.barn_half_meters
+                };
+                let length = crate::bucking::meters_text(half);
                 note(&format!("need {short} more {length} m pine"))
             }
             Offer::LotBlocked if menu::picked_item(world) == Some(crate::Item::Workshop) => {
                 note("lean-to spot not clear")
             }
+            Offer::LotBlocked if menu::picked_item(world) == Some(crate::Item::Shed) => note("shed lot not clear"),
             Offer::LotBlocked => note("barn lot not clear"),
             Offer::Owned => note("owned"),
             Offer::Sleep => key("Z", "sleep"),
             Offer::NotTired => note("not till dusk"),
             Offer::Make => key("Z", "make (hold)"),
             Offer::ShelfFull => note("shelf full"),
+            Offer::Saw => key("Z", "saw (hold)"),
+            Offer::RoomFor(_) => note(&format!("room for {}", crate::shed::QUARTERS)),
             Offer::TakeOut => key("Z", "take out"),
             Offer::PutBack => key("Z", "put back"),
             Offer::LoadBed => key("Z", "load truck"),
@@ -140,6 +148,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Nothing if open.tab == Tab::Bed => note("bed empty"),
             Offer::Nothing if open.tab == Tab::Sell => note("no goods"),
             Offer::Nothing if open.tab == Tab::Asks => note("nothing posted"),
+            Offer::Nothing if open.tab == Tab::Saw => note("cradle empty"),
             Offer::Take => key("Z", "take"),
             Offer::Taken => note("taken"),
             Offer::TooMany => note(&format!("{} taken", crate::quests::MAX_TAKEN)),
@@ -635,6 +644,14 @@ fn trailer_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
 fn jinker_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) {
     let Some(jinker) = world.jinker.as_ref() else { return };
     let on = jinker.log.as_ref().map(|log| crate::bucking::meters_text(log.half_meters));
+    if on.is_some() && crate::shed::in_bay(world) {
+        hints.push(if crate::shed::in_cradle(world).is_some() {
+            note("cradle full")
+        } else {
+            key(end.key(), "into cradle")
+        });
+        return;
+    }
     match (crate::jinker::target(world), on) {
         (Some(_), Some(_)) => hints.push(note("jinker full")),
         (Some(_), None) => hints.push(key(end.hold(), "winch giant")),

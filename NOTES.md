@@ -12,7 +12,9 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - Giant oaks stand in the hills now. Only the chainsaw can fell one.
-- The garage sells a jinker for $7,500 once you own the tractor. Swap it onto the tractor's rear at the barn, back up to a felled giant's butt and hold Shift to winch the whole log on, then haul it home and roll it off on foot with X beside its middle. Nothing cuts a giant's log yet, until the saw shed comes.
+- The garage sells a jinker for $7,500 once you own the tractor. Swap it onto the tractor's rear at the barn, back up to a felled giant's butt and hold Shift to winch the whole log on, then haul it home and roll it off on foot with X beside its middle.
+- Once you own the jinker, the warehouse sells a saw shed for $6,000 and 12 pieces of 4 m pine; it stands east of the barn the next morning.
+- Drive the jinker along the road below the shed's cradle and press Shift to roll the giant in. At the shed's door, Z opens the Saw tab: hold Z on a length to cut 4 oak quarters into stock. Oak orders then come onto the board at $20 a meter.
 
 ## Controls
 

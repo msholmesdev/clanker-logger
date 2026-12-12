@@ -192,12 +192,16 @@ pub fn target(world: &World) -> Option<usize> {
 }
 
 /// The jinker's part of a step in the tractor, with the rear's key: hitched,
-/// the key held at a giant's butt in reach winches it on, the saw shed's bay
-/// taking it off with a fresh press (M17c). Returns whether the tractor
-/// stands still this step.
+/// the key held at a giant's butt in reach winches it on, and a fresh press in
+/// the saw shed's bay rolls the giant into its cradle. Returns whether the
+/// tractor stands still this step.
 pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
     if !hitched(world) {
         return false;
+    }
+    if key.fresh && loaded(world) && crate::shed::in_bay(world) {
+        crate::shed::lay_in(world, events);
+        return true;
     }
     let winching = world.jinker.as_ref().is_some_and(|jinker| jinker.winch.is_some());
     if key.held

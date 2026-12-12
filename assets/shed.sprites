@@ -1,0 +1,120 @@
+# The saw shed (D87), written by scripts/make_shed.py.
+
+# The shed, 32 by 40, on its lot of 4 by 4 cells west of the cradle: a
+# steel roof over plank walls, its door open on the head saw, and its east
+# end open to the cradle. Its origin is its bottom-left corner.
+sprite saw_shed
+origin 0 40
+shade topleft
+outline ramp k
+................................
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+qpqpqpqpqpqpqpqpqpqpqpqpqpqpqpqp
+oooooooooooooooooooooooooooooooo
+.ijjjijjjijjjijjjijjjijjjijjjij.
+.ijjjijjjijjjijjjijjjijjjijjjij.
+.ijjjijjjijjjijjjijjjijjjijjjij.
+.ijwwwwjjijjjijjjijjjijjjijjjij.
+.ijssssjjijjjijjjijjjijjjijjjij.
+.ijstssjjijjjijjjijjjijjjijjjij.
+.ijssssjjijjjijjjijjjijjjijjjij.
+.ijssssjjijjjijjjijjjijjjijjjij.
+.ijwwwwjjijjjijjjijjjijjjijjjij.
+.ijjjijjjwwwwwwwwwwwwwwjjijjjij.
+.ijjjijjjwhhhhhhhhhhhhwjjijjjij.
+.ijjjijjjwhhhhhhhhhhhhwjjijjjij.
+.ijjjijjjwhhhhhhhhhhhhwjjijjjij.
+.ijjjijjjwhhhhqqqqhhhhwjjijjjij.
+.ijjjijjjwhhhqpqqpqhhhwjjiwhhhh.
+.ijjjijjjwhhqpqkkqpqhhwjjiwhhhh.
+.ijjjijjjwhhqqkkkkqqhhwjjiwhhhh.
+.ijjjijjjwhhqqkkkkqqhhwjjiwhhhh.
+.ijjjijjjwhhqpqkkqpqhhwjjiwhhhh.
+.ijjjijjjwhhhqpqqpqhhhwjjiwhhhh.
+.ijjjijjjwhhhhqqqqhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.ijjjijjjwhhhhhhhhhhhhwjjiwhhhh.
+.oooooooooooooooooooooooooooooo.
+
+# Its site, the day it is bought: posts, a beam, braces and planks.
+sprite saw_shed_site
+origin 0 40
+shade topleft
+outline ramp k
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.jii...........ji...........iji.
+.ji.i..........ji..........i.ji.
+.ji..i.........ji.........i..ji.
+.ji...i........ji........i...ji.
+.ji....i.......ji.......i....ji.
+.ji.....i......ji......i.....ji.
+.ji......i.....ji.....i......ji.
+.ji.......i....ji....i.......ji.
+.ji........i...ji...i........ji.
+.ji.........i..ji..i.........ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji............ji............ji.
+.ji..niiiiiiiiiiiiiiiiiiiin..ji.
+.ji..njjjjjjjjjjjjjjjjjjjjn..ji.
+.ji..niiiiiiiiiiiiiiiiiiiin..ji.
+.ji..njjjjjjjjjjjjjjjjjjjjn..ji.
+.ji..niiiiiiiiiiiiiiiiiiiin..ji.
+.ji..njjjjjjjjjjjjjjjjjjjjn..ji.
+.oooooooooooooooooooooooooooooo.
+
+# A skid of the cradle, 4 by 18, across it; its origin at its foot.
+sprite cradle_skid
+origin 2 18
+shade topleft
+outline ramp k
+.ii.
+hjjh
+hjjh
+hjjh
+hjjh
+hjjh
+hiih
+hjjh
+hjjh
+hjjh
+hjjh
+hjjh
+hiih
+hjjh
+hjjh
+hjjh
+hjjh
+hjjh
+
