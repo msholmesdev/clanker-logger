@@ -24,6 +24,10 @@
 //! (`market_day`), when the townsfolk spend the day there and the general
 //! store pays half again for goods.
 //!
+//! Two asks stand apart from the chains (D87): Otto's for oak quarters, once
+//! oak has reached stock, and Hank's for maple, once maple has; each done,
+//! the farm sells a few acorns or maple saplings a week (`shop::Seeds`).
+//!
 //! The asks are content, here in code, as the townsfolk's lines are. What is
 //! taken and done is kept in a save.
 
@@ -70,6 +74,12 @@ pub enum Quest {
     Stalls,
     /// Rosa's maple tables, and the market back on the square.
     Market,
+    /// Otto's oak quarters (D87), for the timber he hauled in his day; done,
+    /// the farm sells acorns.
+    Oaks,
+    /// Hank's maple logs for the pond's boathouse (D87); done, the farm sells
+    /// maple saplings.
+    Maples,
 }
 
 /// What an ask wants, of which it asks a count.
@@ -79,6 +89,8 @@ pub enum Want {
     Goods(Good),
     /// Logs of a species and a length in half meters.
     Logs(Species, u32),
+    /// Logs of a species this long in half meters or longer (D87).
+    Longer(Species, u32),
 }
 
 impl Want {
@@ -86,7 +98,7 @@ impl Want {
     pub fn species(self) -> Species {
         match self {
             Want::Goods(good) => good.species(),
-            Want::Logs(species, _) => species,
+            Want::Logs(species, _) | Want::Longer(species, _) => species,
         }
     }
 }
@@ -94,7 +106,7 @@ impl Want {
 impl Quest {
     /// Every ask, in the order the board lists them: the first of each chain,
     /// then the rest roughly as a game reaches them.
-    pub const ALL: [Quest; 14] = [
+    pub const ALL: [Quest; 16] = [
         Quest::Kneeler,
         Quest::Window,
         Quest::PondStool,
@@ -109,15 +121,17 @@ impl Quest {
         Quest::Porch,
         Quest::Boat,
         Quest::Market,
+        Quest::Oaks,
+        Quest::Maples,
     ];
 
     /// Who asks.
     pub fn giver(self) -> Who {
         match self {
             Quest::Kneeler | Quest::Fence => Who::Mabel,
-            Quest::Garden | Quest::Clock | Quest::Porch => Who::Otto,
+            Quest::Garden | Quest::Clock | Quest::Porch | Quest::Oaks => Who::Otto,
             Quest::Window | Quest::Doors | Quest::School => Who::June,
-            Quest::PondStool | Quest::Jetty | Quest::Boat => Who::Hank,
+            Quest::PondStool | Quest::Jetty | Quest::Boat | Quest::Maples => Who::Hank,
             Quest::Bench | Quest::Stalls | Quest::Market => Who::Rosa,
         }
     }
@@ -139,6 +153,8 @@ impl Quest {
             Quest::Bench => (Want::Goods(Good::Bench), 1),
             Quest::Stalls => (Want::Logs(Species::Pine, 4), 6),
             Quest::Market => (Want::Goods(Good::Table), 2),
+            Quest::Oaks => (Want::Longer(Species::Oak, 6), 12),
+            Quest::Maples => (Want::Logs(Species::Maple, 8), 8),
         }
     }
 
@@ -160,6 +176,8 @@ impl Quest {
             Quest::Bench => 150,
             Quest::Stalls => 180,
             Quest::Market => 1500,
+            Quest::Oaks => 1100,
+            Quest::Maples => 1950,
         }
     }
 
@@ -206,6 +224,8 @@ impl Quest {
             Quest::Bench => "A fourth bench for the square. Three is too few. - Rosa",
             Quest::Stalls => "Six 2 m pine logs, for the frames of two stalls. - Rosa",
             Quest::Market => "Two maple tables for the stalls. Bring the market back. - Rosa",
+            Quest::Oaks => "Twelve oak quarters, 3 m or more. Hauled oak in my day. - Otto",
+            Quest::Maples => "Eight 4 m maple logs, for a boathouse. Bring them by. - Hank",
         }
     }
 
@@ -226,6 +246,8 @@ impl Quest {
             Quest::Bench => "A bench, child, when you can. The square's waited this long.",
             Quest::Stalls => "Six logs of pine, child, two meters each. For the frames.",
             Quest::Market => "Two maple tables, child, and the stalls are ready.",
+            Quest::Oaks => "Twelve quarters, oak, three meters or better. On the truck's fine.",
+            Quest::Maples => "Eight maple logs, four meters. Boat wants a roof.",
         }
     }
 
@@ -246,6 +268,8 @@ impl Quest {
             Quest::Bench => "There. Four benches. A start, child. Sit with me a while.",
             Quest::Stalls => "Frames for two stalls. My mother would know them. Thank you.",
             Quest::Market => "Maple tables, like my mother's. Market day, every week.",
+            Quest::Oaks => "Real oak. Haven't seen the like in years. The farm has acorns now.",
+            Quest::Maples => "Boathouse'll be dry by spring. Farm's got maple saplings now. Plant some.",
         }
     }
 
@@ -266,6 +290,8 @@ impl Quest {
             Quest::Bench => "Four benches now. Somebody sits on every one, most days.",
             Quest::Stalls => "Those stall frames stand there waiting. Like I used to.",
             Quest::Market => "Market day each week, child. The square's alive again.",
+            Quest::Oaks => "Plant an acorn where a giant stood. Your grandchildren will thank you.",
+            Quest::Maples => "Boat sleeps dry now. Plant maple, mind. Someone has to.",
         }
     }
 }
@@ -285,6 +311,7 @@ pub fn wanted(quest: Quest) -> String {
             format!("{name}{plural}")
         }
         Want::Logs(species, half_meters) => format!("{} {}m", species.name(), meters(half_meters)),
+        Want::Longer(species, half_meters) => format!("{} {}m+", species.name(), meters(half_meters)),
     };
     match quest.fee() {
         0 => format!("{count} {what}"),
@@ -353,7 +380,11 @@ pub fn still(world: &World, quest: Quest) -> u32 {
 
 /// Whether `want` is a log `piece`.
 fn wants_piece(want: Want, piece: &crate::Piece) -> bool {
-    want == Want::Logs(piece.species, piece.half_meters)
+    match want {
+        Want::Goods(_) => false,
+        Want::Logs(species, half_meters) => piece.species == species && piece.half_meters == half_meters,
+        Want::Longer(species, half_meters) => piece.species == species && piece.half_meters >= half_meters,
+    }
 }
 
 /// How many of what `quest` still wants the logger has in their arms: an
@@ -362,7 +393,7 @@ pub fn in_arms(world: &World, quest: Quest) -> u32 {
     let (want, _) = quest.wants();
     let held = match want {
         Want::Goods(good) => world.arms.filter(|arms| arms.good == good).map_or(0, |arms| arms.count),
-        Want::Logs(..) => u32::from(world.carry.as_ref().is_some_and(|piece| wants_piece(want, piece))),
+        Want::Logs(..) | Want::Longer(..) => u32::from(world.carry.as_ref().is_some_and(|piece| wants_piece(want, piece))),
     };
     held.min(still(world, quest))
 }
@@ -374,7 +405,7 @@ pub fn on_bed(world: &World, quest: Quest) -> u32 {
     let Some(truck) = &world.truck else { return 0 };
     let held = match want {
         Want::Goods(good) => (truck.goods.iter()).filter(|load| load.good == good).map(|load| load.count).sum::<u32>(),
-        Want::Logs(..) => truck.load.iter().filter(|piece| wants_piece(want, piece)).count() as u32,
+        Want::Logs(..) | Want::Longer(..) => truck.load.iter().filter(|piece| wants_piece(want, piece)).count() as u32,
     };
     held.min(still(world, quest))
 }
@@ -431,7 +462,7 @@ pub fn give(world: &mut World, quest: Quest, events: &mut Vec<Event>) -> bool {
     let count = in_arms(world, quest);
     match quest.wants().0 {
         Want::Goods(_) => crate::haul::drop_from_arms(world, count),
-        Want::Logs(..) => world.carry = None,
+        Want::Logs(..) | Want::Longer(..) => world.carry = None,
     }
     hand_over(world, quest, count, events)
 }
@@ -453,7 +484,7 @@ pub fn give_from_bed(world: &mut World, quest: Quest, events: &mut Vec<Event>) -
             }
             truck.goods.retain(|load| load.count > 0);
         }
-        Want::Logs(..) => truck.load.retain(|piece| {
+        Want::Logs(..) | Want::Longer(..) => truck.load.retain(|piece| {
             let off = count > 0 && wants_piece(want, piece);
             count -= u32::from(off);
             !off

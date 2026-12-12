@@ -45,6 +45,17 @@ pub fn cells_of(map: &Map, kind: &str) -> Vec<Cell> {
     cells
 }
 
+/// The row of the wider map from which the river runs: the homestead's pond
+/// lies above it.
+pub const RIVER_FROM_ROW: u32 = 70;
+
+/// Whether `cell` is on the far bank (D47, D87): south of the river in its
+/// column, past water, the ford, the bridge or the trestle.
+pub fn far_bank(map: &Map, cell: Cell) -> bool {
+    let river = [crate::water::WATER_KIND, FORD_KIND, BRIDGE_KIND, GAP_KIND, crate::rail::TRESTLE_KIND];
+    (RIVER_FROM_ROW..cell.row).any(|row| map.kind(Cell::new(cell.col, row)).is_some_and(|kind| river.contains(&kind)))
+}
+
 /// The box round the ford's cells, which the truck is held out of; none on a
 /// map without one.
 pub fn ford(map: &Map) -> Option<Rect> {

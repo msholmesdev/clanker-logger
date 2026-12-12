@@ -96,6 +96,10 @@ pub struct Kept {
     /// The oak beams on the saw shed's rack (D87).
     #[serde(default)]
     pub beams: u32,
+    /// Acorns and maple saplings in hand, and the farm's week of them (D87).
+    pub acorns: u32,
+    pub maples: u32,
+    pub seeds: crate::shop::Seeds,
     /// What the tractor carries on its front, the head if nothing or the
     /// trailer (D60): all a save made before the two ends (D64) has, read
     /// only when `ends` is not there.
@@ -157,6 +161,9 @@ impl Default for Kept {
             jinker: None,
             cradle: None,
             beams: 0,
+            acorns: 0,
+            maples: 0,
+            seeds: crate::shop::Seeds::default(),
             attachment: Attachment::Head,
             ends: None,
             jaws: None,
@@ -235,6 +242,9 @@ pub fn kept(world: &World) -> Kept {
         jinker: world.jinker.as_ref().and_then(|jinker| jinker.log.clone()),
         cradle: crate::shed::in_cradle(world).cloned(),
         beams: crate::shed::beams(world),
+        acorns: world.acorns,
+        maples: world.maples,
+        seeds: world.seeds,
         attachment: (world.tractor.as_ref())
             .and_then(|tractor| tractor.front)
             .filter(|&on| on != Attachment::Trailer)
@@ -279,7 +289,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.tuning.start = start;
 
     // The woods: clear every tree and sapling off the map, then stand the kept ones.
-    for cell in (world.trees.iter().flat_map(Tree::trunk_cells)).chain(world.planted.iter().map(|young| young.cell)) {
+    for cell in (world.trees.iter().flat_map(Tree::trunk_cells)).chain(world.planted.iter().flat_map(Sapling::cells)) {
         world.map.set(cell, GROUND_KIND);
     }
     let felled: BTreeSet<Cell> = kept.felled.iter().copied().collect();
@@ -289,8 +299,8 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     for tree in &world.trees {
         world.map.set(tree.trunk, TRUNK_KIND);
     }
-    for young in &kept.planted {
-        world.map.set(young.cell, SAPLING_KIND);
+    for cell in kept.planted.iter().flat_map(Sapling::cells) {
+        world.map.set(cell, SAPLING_KIND);
     }
     world.planted = kept.planted;
     world.stumps = kept.stumps;
@@ -354,6 +364,9 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     }
     world.saplings = kept.saplings;
     world.saplings_kept = kept.saplings_kept;
+    world.acorns = kept.acorns;
+    world.maples = kept.maples;
+    world.seeds = kept.seeds;
     world.cow = None;
     cow::arrive(&mut world);
     let planter = crate::planter::owned(&world);
@@ -406,6 +419,11 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     // from saplings, in the order a game has them. One a save made before the
     // giants grew where a giant now stands is a sapling in hand again.
     crate::giants::stand(&mut world, kept.giants.as_deref());
+    // An acorn growing at a giant's place, which `stand` may have laid bare
+    // under the map's old trees there (D87).
+    for cell in world.planted.iter().flat_map(Sapling::cells).collect::<Vec<_>>() {
+        world.map.set(cell, SAPLING_KIND);
+    }
     for grown in &kept.grown {
         let grid = trees::tree_cell(grown.cell);
         if world.trees.iter().any(|tree| tree.owns(grid)) {

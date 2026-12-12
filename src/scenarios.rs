@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 85] = [
+pub const STARTS: [&str; 86] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -96,6 +96,7 @@ pub const STARTS: [&str; 85] = [
     "shed",
     "saw_shed",
     "beams",
+    "regrow",
 ];
 
 /// The landings of the hill road (D87), cells on the dirt where a giant felled
@@ -720,6 +721,16 @@ pub fn build(world: &mut World, name: &str) {
             let log = world.jinker.as_mut().and_then(|jinker| jinker.log.take());
             crate::jinker::hitch(world, log);
             tractor::board(world, &mut Vec::new());
+        }
+        // Regrowing the giants (D87): `giant_felled` with its log hauled off,
+        // the stump left at its place and the logger facing it, oak known,
+        // Otto's ask for oak quarters taken and $3,000 to spend at the farm.
+        "regrow" => {
+            build(world, "giant_felled");
+            world.trunks.retain(|trunk| trunk.species != crate::Species::Oak);
+            world.known.push(crate::Species::Oak);
+            world.quests.taken.push(crate::quests::Quest::Oaks);
+            world.money = 3000;
         }
         // On grass in the clearing, as `planting` with no saplings, and one of
         // each animal standing calm in view (D36), each further than its `shy`,

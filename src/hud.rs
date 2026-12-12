@@ -129,6 +129,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Saw => key("Z", "saw (hold)"),
             Offer::RoomFor(_) => note(&format!("room for {}", crate::shed::QUARTERS)),
             Offer::RackFull => note("rack full"),
+            Offer::SoldOut(day) => note(&format!("more on day {day}")),
             Offer::TakeOut => key("Z", "take out"),
             Offer::PutBack => key("Z", "put back"),
             Offer::LoadBed => key("Z", "load truck"),
@@ -459,7 +460,14 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(spot) = planting::spot(world) {
         hints.push(match spot.refused {
-            None => key("Z", &format!("plant {}", world.saplings)),
+            None => key("Z", &match spot.plant {
+                planting::Plant::Pine => format!("plant {}", world.saplings),
+                planting::Plant::Acorn => format!("plant acorn {}", world.acorns),
+                planting::Plant::Maple => format!("plant maple {}", world.maples),
+            }),
+            Some(Refusal::Hills) => note("acorn: where a giant stood"),
+            Some(Refusal::FarBank) => note("maple: on the far bank"),
+            Some(Refusal::Standing) => note("step back to plant"),
             Some(Refusal::Ground) => note("plant on grass"),
             Some(Refusal::Taken { .. }) => note("cell taken"),
             Some(Refusal::Trunk { .. }) => note("wood in the way"),

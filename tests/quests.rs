@@ -164,7 +164,9 @@ fn someone_else_with_the_goods_in_the_arms_just_talks() {
 #[test]
 fn each_person_has_a_chain_of_asks_posted_one_after_another_and_maple_once_known() {
     for who in Who::ALL {
-        let chain: Vec<Quest> = Quest::ALL.into_iter().filter(|quest| quest.giver() == who).collect();
+        // Otto's and Hank's asks for oak and maple (D87) stand apart.
+        let apart = [Quest::Oaks, Quest::Maples];
+        let chain: Vec<Quest> = Quest::ALL.into_iter().filter(|quest| quest.giver() == who && !apart.contains(quest)).collect();
         assert!((2..=3).contains(&chain.len()), "{who:?}: {chain:?}");
         // The first stands alone, each next follows the one before.
         let mut order = vec![chain.iter().copied().find(|quest| quest.after().is_none()).expect("a first")];
@@ -184,10 +186,13 @@ fn each_person_has_a_chain_of_asks_posted_one_after_another_and_maple_once_known
         posted = quests::board(&world);
     }
     let left: Vec<Quest> = Quest::ALL.into_iter().filter(|quest| !quests::done(&world, *quest)).collect();
-    assert_eq!(left, [Quest::Porch, Quest::Boat, Quest::Market]);
-    assert!(left.iter().all(|quest| quest.wants().0.species() == Species::Maple));
-    // Known, maple's are posted.
+    assert_eq!(left, [Quest::Porch, Quest::Boat, Quest::Market, Quest::Oaks, Quest::Maples]);
+    // Known, maple's are posted, and oak's once oak is.
     world.known.push(Species::Maple);
+    let maple = [Quest::Porch, Quest::Boat, Quest::Market, Quest::Maples];
+    assert!(maple.iter().all(|quest| quest.wants().0.species() == Species::Maple));
+    assert_eq!(quests::board(&world), maple);
+    world.known.push(Species::Oak);
     assert_eq!(quests::board(&world), left);
 }
 
@@ -434,7 +439,7 @@ fn every_note_fits_the_board_every_row_its_columns_and_every_ask_pays_more() {
         let (want, count) = quest.wants();
         let worth = match want {
             Want::Goods(good) => count * good.recipe(&tuning.workshop).pay,
-            Want::Logs(species, half_meters) => tuning.orders.pay(species, half_meters, count),
+            Want::Logs(species, half_meters) | Want::Longer(species, half_meters) => tuning.orders.pay(species, half_meters, count),
         };
         assert!(quest.pay() > worth, "{quest:?} pays {} for {worth}", quest.pay());
         assert!(quests::wanted(quest).len() <= 14, "{quest:?}: {}", quests::wanted(quest));
