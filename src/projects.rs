@@ -39,6 +39,10 @@ use crate::{Event, Good, Species, World, haul, town};
 pub enum Project {
     /// June's stage on the grass by the pond, for shows.
     Stage,
+    /// Rosa's first home for the young, west of the lane (M18b).
+    HomeWest,
+    /// Rosa's second, east of the lane.
+    HomeEast,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -46,16 +50,19 @@ pub enum Project {
 pub struct ProjectsTuning {
     /// What the stage pays, all its parts in.
     pub stage_pay: u32,
+    /// What each home down the lane pays (M18b).
+    pub home_pay: u32,
 }
 
 impl Project {
     /// Every project, in the order the board lists them.
-    pub const ALL: [Project; 1] = [Project::Stage];
+    pub const ALL: [Project; 3] = [Project::Stage, Project::HomeWest, Project::HomeEast];
 
     /// Who speaks for it.
     pub fn speaker(self) -> Who {
         match self {
             Project::Stage => Who::June,
+            Project::HomeWest | Project::HomeEast => Who::Rosa,
         }
     }
 
@@ -63,6 +70,18 @@ impl Project {
     pub fn name(self) -> &'static str {
         match self {
             Project::Stage => "Stage",
+            Project::HomeWest => "Home, west",
+            Project::HomeEast => "Home, east",
+        }
+    }
+
+    /// The home it is, 4 or 5 in `folk::Who::home`'s count, if one; and who
+    /// moves in the morning after it stands.
+    pub fn home(self) -> Option<(usize, Who)> {
+        match self {
+            Project::Stage => None,
+            Project::HomeWest => Some((4, Who::Nell)),
+            Project::HomeEast => Some((5, Who::Teo)),
         }
     }
 
@@ -74,6 +93,7 @@ impl Project {
                 (Want::Logs(Species::Pine, 4), 6),
                 (Want::Goods(Good::Bench), 2),
             ],
+            Project::HomeWest | Project::HomeEast => &[(Want::Logs(Species::Pine, 8), 10), (Want::Logs(Species::Pine, 4), 4)],
         }
     }
 
@@ -81,6 +101,7 @@ impl Project {
     pub fn pay(self, tuning: &ProjectsTuning) -> u32 {
         match self {
             Project::Stage => tuning.stage_pay,
+            Project::HomeWest | Project::HomeEast => tuning.home_pay,
         }
     }
 
@@ -89,6 +110,8 @@ impl Project {
     pub fn site(self) -> &'static str {
         match self {
             Project::Stage => "stage",
+            Project::HomeWest => "home_5",
+            Project::HomeEast => "home_6",
         }
     }
 
@@ -96,6 +119,8 @@ impl Project {
     pub fn stop(self) -> Stop {
         match self {
             Project::Stage => Stop::Stage,
+            Project::HomeWest => Stop::LaneWest,
+            Project::HomeEast => Stop::LaneEast,
         }
     }
 
@@ -103,6 +128,8 @@ impl Project {
     pub fn note(self) -> &'static str {
         match self {
             Project::Stage => "A stage by the pond: 8 pine 3 m, 6 pine 2 m, 2 benches. - June",
+            Project::HomeWest => "A home by the lane: 10 pine 4 m, 4 pine 2 m. - Rosa",
+            Project::HomeEast => "A second home: 10 pine 4 m, 4 pine 2 m. - Rosa",
         }
     }
 
@@ -110,6 +137,7 @@ impl Project {
     pub fn waiting(self) -> &'static str {
         match self {
             Project::Stage => "Pine logs, 3 m and 2 m, and two benches. The children can't wait!",
+            Project::HomeWest | Project::HomeEast => "Ten pine logs of 4 m, child, and four of 2 m. For the young.",
         }
     }
 
@@ -117,6 +145,8 @@ impl Project {
     pub fn thanks(self) -> &'static str {
         match self {
             Project::Stage => "That's all of it! It'll stand by morning. Here, from all of us!",
+            Project::HomeWest => "A home's worth of pine. It stands by morning. I've someone in mind.",
+            Project::HomeEast => "There. Another home. Someone's coming back to us, child. Here.",
         }
     }
 
@@ -124,6 +154,8 @@ impl Project {
     pub fn remembered(self) -> &'static str {
         match self {
             Project::Stage => "Our own stage! Show night, every week. Come and sit with us at dusk!",
+            Project::HomeWest => "Nell's farming again, down the lane. June's old pupil. Good girl.",
+            Project::HomeEast => "My grandchild Teo lives down the lane now. Mind their saw, child.",
         }
     }
 
@@ -132,9 +164,31 @@ impl Project {
     pub fn reshaped(self) -> &'static [&'static str] {
         match self {
             Project::Stage => &[BENCH],
+            Project::HomeWest | Project::HomeEast => &[],
+        }
+    }
+
+    /// The zone before its lot, from its site's cell: the two rows below its
+    /// footprint, as wide.
+    pub fn zone(self) -> Part {
+        match self {
+            Project::Stage => ((0, 1), (6, 2)),
+            Project::HomeWest | Project::HomeEast => ((0, 1), (5, 2)),
+        }
+    }
+
+    /// Where the logs brought lie, beside the lot away from the lane.
+    pub fn pile(self) -> Part {
+        match self {
+            Project::Stage => ((6, -2), (2, 4)),
+            Project::HomeWest => ((-2, -3), (2, 4)),
+            Project::HomeEast => ((5, -3), (2, 4)),
         }
     }
 }
+
+/// A part of a lot, `((dc, dr), (w, h))` in cells from its site's cell.
+pub type Part = ((i32, i32), (u32, u32));
 
 /// The spawns of the stage's benches, their seats, June's spot before it and
 /// where the rest stand, on the town's map.
@@ -162,11 +216,10 @@ pub const LOT_FRAME: u32 = 0;
 pub const FRAME_FRAME: u32 = 1;
 pub const STANDING_FRAME: u32 = 2;
 
-/// The zone before a lot that takes its parts, from the site's cell: the two
-/// rows below its footprint, as wide.
-pub const ZONE: ((i32, i32), (u32, u32)) = ((0, 1), (6, 2));
-/// Where the logs brought lie, east of the lot.
-pub const PILE: ((i32, i32), (u32, u32)) = ((6, -2), (2, 4));
+/// A home's lot and its frame (M18b), frames `LOT_FRAME` and `FRAME_FRAME`;
+/// standing, a frame of `LANE_HOME`, the west's 0 and the east's 1.
+pub const HOME_LOT: &str = "home_lot";
+pub const LANE_HOME: &str = "lane_home";
 
 /// How far up June is drawn on show night, standing on the boards from her
 /// spot before them.
@@ -220,12 +273,15 @@ fn finished(world: &World, project: Project) -> bool {
 
 /// Whether `project` is on the board for the taking: not taken, framed or
 /// standing, and what it asks for to hand. The stage once the workshop is
-/// owned, for its benches.
+/// owned, for its benches; the homes down the lane each once the one before
+/// stands (M18b).
 pub fn posted(world: &World, project: Project) -> bool {
     !taken(world, project)
         && !finished(world, project)
         && match project {
             Project::Stage => crate::workshop::owned(world),
+            Project::HomeWest => built(world, Project::Stage),
+            Project::HomeEast => built(world, Project::HomeWest),
         }
 }
 
@@ -301,7 +357,7 @@ pub fn site(map: &Map, project: Project) -> Option<Cell> {
 
 /// The box of a part of `project`'s lot, `((dc, dr), (w, h))` from its site's
 /// cell; empty on a map without its site.
-pub fn rect(map: &Map, project: Project, ((dc, dr), (w, h)): ((i32, i32), (u32, u32))) -> Rect {
+pub fn rect(map: &Map, project: Project, ((dc, dr), (w, h)): Part) -> Rect {
     let Some(site) = site(map, project) else { return Rect::new(0.0, 0.0, 0.0, 0.0) };
     let first = map.cell_rect(Cell::new((site.col as i32 + dc) as u32, (site.row as i32 + dr) as u32));
     Rect::new(first.x, first.y, first.w * w as f32, first.h * h as f32)
@@ -309,7 +365,7 @@ pub fn rect(map: &Map, project: Project, ((dc, dr), (w, h)): ((i32, i32), (u32, 
 
 /// The zone before `project`'s lot.
 pub fn zone(map: &Map, project: Project) -> Rect {
-    rect(map, project, ZONE)
+    rect(map, project, project.zone())
 }
 
 /// The bottom-left of `project`'s footprint, where its sprite's origin goes.
@@ -540,7 +596,8 @@ pub fn show_night(world: &World) -> bool {
 }
 
 /// Where each spot of show night is for `who`: June up on the stage, Mabel
-/// and Otto on its benches, Hank and Rosa standing before it.
+/// and Otto on its benches, Hank and Rosa standing before it, and the
+/// neighbours down the lane beside them.
 pub fn show_spot(who: Who) -> crate::folk::Spot {
     use crate::folk::Spot;
     match who {
@@ -549,6 +606,8 @@ pub fn show_spot(who: Who) -> crate::folk::Spot {
         Who::Otto => Spot::StageSeat(1),
         Who::Hank => Spot::Audience(0),
         Who::Rosa => Spot::Audience(1),
+        Who::Nell => Spot::Audience(2),
+        Who::Teo => Spot::Audience(3),
     }
 }
 
@@ -560,6 +619,8 @@ pub fn show_line(who: Who) -> &'static str {
         Who::June => "Show night! The children have a play tonight. Stay for it!",
         Who::Hank => "Show night. I'm here for the singing. Don't spread it about.",
         Who::Rosa => "Show night, child. My mother sang on a stage like this one.",
+        Who::Nell => "Show night! June made us do a play every spring. I was a turnip.",
+        Who::Teo => "Show night. Gran says I built this. You built it. I just watch.",
     }
 }
 
@@ -591,6 +652,31 @@ pub fn frame(world: &World, project: Project) -> u32 {
     }
 }
 
+/// The sprite and frame `project`'s lot is drawn with now: the stage's own,
+/// or a home's lot and frame, and standing, its own of `LANE_HOME`.
+pub fn look(world: &World, project: Project) -> (&'static str, u32) {
+    match (project.home(), frame(world, project)) {
+        (None, frame) => (SPRITE, frame),
+        (Some((home, _)), STANDING_FRAME) => (LANE_HOME, (home - town::HOMES) as u32),
+        (Some(_), frame) => (HOME_LOT, frame),
+    }
+}
+
+/// Whether `who` lives in a home down the lane yet: it stood before today
+/// (M18b). The five of the square always have.
+pub fn moved_in(world: &World, who: Who) -> bool {
+    match Project::ALL.into_iter().find(|project| project.home().is_some_and(|(_, held)| held == who)) {
+        None => true,
+        Some(project) => stood(world, project).is_some_and(|day| day < world.clock.day),
+    }
+}
+
+/// The homes down the lane standing, by their place in `folk::Who::home`'s
+/// count.
+pub fn homes(world: &World) -> Vec<usize> {
+    (Project::ALL.into_iter()).filter(|&project| built(world, project)).filter_map(|project| project.home()).map(|(home, _)| home).collect()
+}
+
 /// The feet of each lot in town, for the figures' order: its base's y.
 pub fn feet(world: &World) -> Vec<(i32, Project)> {
     (Project::ALL.into_iter())
@@ -606,7 +692,7 @@ pub fn pile_feet(world: &World) -> Option<i32> {
 
 /// The pile's box: 12 by 28 in the middle of its cells, as the cabin's.
 pub fn pile_rect(map: &Map, project: Project) -> Rect {
-    let cells = rect(map, project, PILE);
+    let cells = rect(map, project, project.pile());
     let (w, h) = (crate::rail::WIDTH as f32, crate::rail::CAR_LEN as f32);
     Rect::new(cells.center().x - w / 2.0, cells.center().y - h / 2.0, w, h)
 }
@@ -622,8 +708,9 @@ pub fn draw_shadows(world: &World, d: &mut DrawList) {
     let map = &world.town.map;
     for (index, project) in Project::ALL.into_iter().enumerate() {
         let Some(at) = base(map, project) else { continue };
-        d.sprite(SPRITE, at + town::SHOP_SHADOW)
-            .frame(frame(world, project))
+        let (sprite, frame) = look(world, project);
+        d.sprite(sprite, at + town::SHOP_SHADOW)
+            .frame(frame)
             .blend(Blend::Darker)
             .tag(LOT_SHADOW_TAG, index as u32);
     }
@@ -633,7 +720,8 @@ pub fn draw_shadows(world: &World, d: &mut DrawList) {
 pub fn draw_lot(world: &World, project: Project, d: &mut DrawList) {
     let Some(at) = base(&world.town.map, project) else { return };
     let index = Project::ALL.iter().position(|&held| held == project).unwrap_or(0);
-    d.sprite(SPRITE, at).frame(frame(world, project)).tag(LOT_TAG, index as u32);
+    let (sprite, frame) = look(world, project);
+    d.sprite(sprite, at).frame(frame).tag(LOT_TAG, index as u32);
 }
 
 /// The logs brought, lying in a pile by the lot of the project taken.

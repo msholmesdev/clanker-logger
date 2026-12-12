@@ -369,7 +369,8 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         for (index, at) in town::lamps(map).into_iter().enumerate() {
             lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, STREET_LAMP_TAG, index as u32));
         }
-        for home in (0..town::HOMES).filter(|&home| town::home_lit(world, home)) {
+        let homes = (0..town::HOMES).chain(crate::projects::homes(world));
+        for home in homes.filter(|&home| town::home_lit(world, home)) {
             for (index, window) in town::HOME_WINDOWS.iter().enumerate() {
                 let at = town::home_base(map, home) + *window;
                 lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));

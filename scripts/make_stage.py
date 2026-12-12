@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Writes assets/stage.sprites: the town's stage (D88) on its lot, as a fenced
-lot with a sign, as a bare frame, and standing. Run from the repository's
-root: python3 scripts/make_stage.py"""
+lot with a sign, as a bare frame, and standing; and the two homes down the
+lane (M18b), their lot and frame, and standing, recolored from the red home in
+assets/town.sprites. Run from the repository's root:
+python3 scripts/make_stage.py"""
 
 W, H = 48, 36
 # The footprint's top, 6 cells by 2 at the sprite's foot.
@@ -24,7 +26,7 @@ def post(g, x, y0, y1):
         g[y][x + 1] = "i"
 
 
-def lot():
+def lot(W=W, H=H, FOOT=FOOT):
     g = grid(W, H)
     # A low fence round the footprint: posts every 8 pixels, a rail between.
     for x in range(0, W - 1, 9):
@@ -55,7 +57,7 @@ def lot():
     return g
 
 
-def frame():
+def frame(W=W, H=H, FOOT=FOOT):
     g = grid(W, H)
     # Four posts up, a beam across their tops.
     for x in (2, W - 4):
@@ -72,6 +74,46 @@ def frame():
     for x in (2, 23, W - 4):
         post(g, x, H - 8, H)
     return g
+
+
+# A home down the lane: 40 by 40 as the town's, on a lot of 5 cells by 3.
+HW, HH = 40, 40
+HFOOT = HH - 24
+
+
+def home_frame():
+    g = grid(HW, HH)
+    # Four corner posts, a ridge beam, rafters down to the eaves: the walls'
+    # frame, no boards yet.
+    for x in (1, HW - 3):
+        post(g, x, 12, HH)
+    for x in (13, HW - 15):
+        post(g, x, 18, HH)
+    fill(g, 1, 17, HW - 1, 19, "j")
+    fill(g, 1, 18, HW - 1, 19, "i")
+    fill(g, 6, 3, HW - 6, 5, "j")
+    for i in range(0, 14):
+        g[4 + i][6 - i // 3 if 6 - i // 3 > 0 else 0] = "i"
+        g[4 + i][HW - 7 + i // 3 if HW - 7 + i // 3 < HW else HW - 1] = "i"
+    for x in range(8, HW - 8, 6):
+        for y in range(5, 17):
+            g[y][x] = "i"
+    for x in range(1, HW - 1):
+        g[HH - 1][x] = "h"
+    return g
+
+
+def red_home():
+    """The first frame of the town's `home`, the red one."""
+    lines = open("assets/town.sprites").read().split("\n")
+    at = lines.index("sprite home")
+    rows = [line for line in lines[at + 4 : at + 4 + HH]]
+    assert all(len(row) == HW for row in rows), "the town's home is 40 by 40"
+    return [list(row) for row in rows]
+
+
+def recolor(g, swap):
+    return [[swap.get(c, c) for c in row] for row in g]
 
 
 def stage():
@@ -124,3 +166,13 @@ with open("assets/stage.sprites", "w") as f:
     f.write("# standing, its boards laid, bunting under the beam and a lantern inside each\n")
     f.write("# post, lit from dusk to dawn.\n")
     write(f, "stage", (0, H), [lot(), frame(), stage()])
+    f.write("\n# A home down the lane (M18b), 40 by 40, on its lot of 5 cells by 3; its\n")
+    f.write("# origin the bottom-left of its footprint. Frame 0, the lot fenced with its\n")
+    f.write("# sign; 1, the bare frame the day its last logs come.\n")
+    write(f, "home_lot", (0, HH), [lot(HW, HH, HFOOT), home_frame()])
+    f.write("# The homes down the lane standing: the red home's shape, 0 in fresh pine\n")
+    f.write("# boards, the west's, and 1 painted green, the east's.\n")
+    red = red_home()
+    west = recolor(red, {"u": "m", "v": "n", "x": "n"})
+    east = recolor(red, {"u": "f", "v": "g", "x": "g"})
+    write(f, "lane_home", (0, HH), [west, east])

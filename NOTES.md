@@ -21,6 +21,9 @@ v0.3, dated today, and commits nothing. -->
 - The town has grown south: a dirt lane leaves the street east of Rosa's home into new land where more of the town will be built.
 - Once you own the workshop, the notice board posts a project for the town under the asks: June's stage by the pond, for 8 pine logs of 3 m, 6 of 2 m and 2 benches, paying $500. Take it, then carry the parts into the outlined zone before its lot, or drive the truck to the stage's stop and unload them from the Bed tab. The last part frames it and it stands the next morning.
 - Once the stage stands, every seventh day is show night: at dusk June is up on the stage, the others on its benches and before it, and its lanterns burn till dawn.
+- The truck can drive down the lane south of the street now, to two new stops: "Lane, west" and "Lane, east".
+- Once the stage stands, Rosa posts a home for the lane: 10 pine logs of 4 m and 4 of 2 m, paying $500. When it stands, she posts a second.
+- The morning after each home stands, a new neighbour moves in: Nell, back to farm, and Teo, Rosa's grandchild and a carpenter. Each has asks of their own on the board.
 - Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
 
 ## Controls

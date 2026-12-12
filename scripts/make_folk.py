@@ -67,6 +67,10 @@ FOLK = [
     ("june", "long", dict(H="E", S="A", M="z", T="g", V="f", L="C")),
     ("hank", "hat", dict(H="F", S="z", M="i", T="F", V="E", L="B")),
     ("rosa", "long", dict(H="h", S="y", M="y", T="t", V="s", L="u")),
+    # Down the lane (D88): Nell in a farmer's red with a sunhat, Teo in a
+    # carpenter's apron, short dark hair.
+    ("nell", "hat", dict(H="E", S="z", M="z", T="x", V="v", L="C")),
+    ("teo", "short", dict(H="h", S="y", M="y", T="n", V="m", L="B")),
 ]
 
 POSES = []

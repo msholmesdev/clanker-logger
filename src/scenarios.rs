@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 88] = [
+pub const STARTS: [&str; 90] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -79,6 +79,8 @@ pub const STARTS: [&str; 88] = [
     "market",
     "stage",
     "stage_built",
+    "lane",
+    "homes_built",
     "barn_ready",
     "barn",
     "tractor",
@@ -913,6 +915,48 @@ pub fn build(world: &mut World, name: &str) {
             let lane = (world.town.map.spawns_of(crate::projects::AUDIENCE).next()).expect("the town has an audience");
             world.player = Player::on_cell(&world.town.map, Cell::new(lane.col - 4, lane.row + 1));
             world.player.facing = Facing::Up;
+        }
+        // `town_truck` with the stage standing and Rosa's first home down the
+        // lane taken (D88, M18b), six 4 m pines on the bed in place of the
+        // goods: the Drive tab's "Lane, west" takes them down the lane.
+        "lane" => {
+            build(world, "town_truck");
+            world.projects.built.push((crate::projects::Project::Stage, world.clock.day));
+            world.projects.taken = Some(crate::projects::Project::HomeWest);
+            let pines: Vec<Piece> = (0..6)
+                .map(|_| Piece {
+                    id: world.ids.next_id(),
+                    species: Species::Pine,
+                    tree: 0,
+                    half_meters: 8,
+                    crown: false,
+                })
+                .collect();
+            if let Some(truck) = world.truck.as_mut() {
+                truck.goods.clear();
+                truck.load = pines;
+            }
+        }
+        // `square` at noon on the third day, the stage and both homes down
+        // the lane standing since the days before (D88, M18b): Nell and Teo
+        // moved in and about the town, the logger on the lane between the
+        // homes, facing down.
+        "homes_built" => {
+            build(world, "square");
+            world.bought.push(Item::Workshop);
+            let today = world.clock.day.max(2);
+            world.clock.day = today;
+            world.clock.tick = 300 * 60;
+            world.projects.built.extend([
+                (crate::projects::Project::Stage, today - 2),
+                (crate::projects::Project::HomeWest, today - 2),
+                (crate::projects::Project::HomeEast, today - 1),
+            ]);
+            world.town.folk = crate::folk::settle(world, world.clock.tick);
+            world.town.day = today;
+            let turn = (world.town.map.spawns_of(crate::errand::LANE_TURN).next()).expect("the town has a lane");
+            world.player = Player::on_cell(&world.town.map, Cell::new(turn.col, turn.row + 6));
+            world.player.facing = Facing::Down;
         }
         // At the wheel of the truck at the west road's end, a cell south of
         // where it waits, clear of the pine the road bends round, facing the

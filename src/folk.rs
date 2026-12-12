@@ -65,10 +65,15 @@ pub enum Who {
     June,
     Hank,
     Rosa,
+    /// June's old pupil, back to farm (D88, M18b): in the west home down the
+    /// lane the morning after it stands.
+    Nell,
+    /// Rosa's grandchild, a carpenter: in the east home down the lane.
+    Teo,
 }
 
 impl Who {
-    pub const ALL: [Who; 5] = [Who::Mabel, Who::Otto, Who::June, Who::Hank, Who::Rosa];
+    pub const ALL: [Who; 7] = [Who::Mabel, Who::Otto, Who::June, Who::Hank, Who::Rosa, Who::Nell, Who::Teo];
 
     /// Their name, at the top of the talk box.
     pub fn name(self) -> &'static str {
@@ -78,6 +83,8 @@ impl Who {
             Who::June => "June",
             Who::Hank => "Hank",
             Who::Rosa => "Rosa",
+            Who::Nell => "Nell",
+            Who::Teo => "Teo",
         }
     }
 
@@ -89,17 +96,21 @@ impl Who {
             Who::June => "june",
             Who::Hank => "hank",
             Who::Rosa => "rosa",
+            Who::Nell => "nell",
+            Who::Teo => "teo",
         }
     }
 
-    /// Their home, from 0 to 3: the spawn `home_1` to `home_4`. Mabel and Otto
-    /// share the first.
+    /// Their home, from 0 to 5: the spawn `home_1` to `home_6`. Mabel and Otto
+    /// share the first; the last two are down the lane (D88).
     pub fn home(self) -> usize {
         match self {
             Who::Mabel | Who::Otto => 0,
             Who::June => 1,
             Who::Hank => 2,
             Who::Rosa => 3,
+            Who::Nell => 4,
+            Who::Teo => 5,
         }
     }
 
@@ -147,6 +158,22 @@ impl Who {
                 (560.0, Spot::Seat(1)),
                 (620.0, Spot::Home),
             ],
+            Who::Nell => &[
+                (0.0, Spot::Home),
+                (40.0, Spot::Door(Store::Farm)),
+                (150.0, Spot::Board),
+                (300.0, Spot::Door(Store::Garage)),
+                (470.0, Spot::Door(Store::Hardware)),
+                (585.0, Spot::Home),
+            ],
+            Who::Teo => &[
+                (0.0, Spot::Home),
+                (25.0, Spot::Door(Store::Hardware)),
+                (195.0, Spot::Seat(2)),
+                (320.0, Spot::Seat(0)),
+                (450.0, Spot::Door(Store::Farm)),
+                (590.0, Spot::Home),
+            ],
         }
     }
 
@@ -186,6 +213,20 @@ impl Who {
                 (60.0, Spot::Stall(0)),
                 (420.0, Spot::Seat(1)),
                 (620.0, Spot::Home),
+            ],
+            Who::Nell => &[
+                (0.0, Spot::Home),
+                (40.0, Spot::Door(Store::Farm)),
+                (250.0, Spot::Board),
+                (420.0, Spot::Seat(0)),
+                (585.0, Spot::Home),
+            ],
+            Who::Teo => &[
+                (0.0, Spot::Home),
+                (25.0, Spot::Door(Store::Hardware)),
+                (250.0, Spot::Well),
+                (420.0, Spot::Door(Store::Goods)),
+                (590.0, Spot::Home),
             ],
         }
     }
@@ -245,17 +286,39 @@ impl Who {
                 ("Mabel reads that board like scripture. Give her news to read.", None),
                 ("Hank was a wild boy. Ask him about the pond. He'll go red.", None),
             ],
+            Who::Nell => &[
+                ("I went off to the city at eighteen. Came back for the soil.", None),
+                ("June taught me to read under that tree. Now look at her.", None),
+                ("A farmhouse wants a table. A big one, for the whole lane.", Some(Quest::NellTable)),
+                ("I'll keep hens down the lane. Fence posts first, mind.", Some(Quest::NellPosts)),
+                ("The farm store sells me seed. I sell it eggs. Fair trade.", None),
+                ("Mabel still corrects my letters. I'm thirty-one!", None),
+                ("You can hear your saw from the lane, you know. All day.", None),
+                ("Teo hums when they work. Badly. I don't mind it.", None),
+            ],
+            Who::Teo => &[
+                ("Gran wrote every week. Come home, she said. So I did.", None),
+                ("I make things. Doors, frames, the odd cradle. Wood's wood.", None),
+                ("My workshop wants chairs I didn't make. Long story.", Some(Quest::TeoChairs)),
+                ("Bring me pine, 4 m, and I'll show you a proper joint.", Some(Quest::TeoLogs)),
+                ("Your bench at the square has a wobble. I won't tell.", None),
+                ("Gran says I've my grandfather's hands. Never met him.", None),
+                ("Otto times my sawing against the train. I'm faster.", None),
+                ("Nell's hens woke me at five. I'll build them a coop. Quiet.", None),
+            ],
         }
     }
 
     /// What they say first on a market day (D57).
     pub fn market_line(self) -> &'static str {
         match self {
-            Who::Mabel => "Market day, dear! All five of us out on the square. Honestly!",
+            Who::Mabel => "Market day, dear! The whole town out on the square. Honestly!",
             Who::Otto => "Market day. Opened at nine sharp. I checked the clock.",
             Who::June => "Market day! The children are selling the eggs they found!",
             Who::Hank => "Market day. Nothing to sell. Came for the company. Don't tell.",
             Who::Rosa => "Market day, child. The store pays half again for goods today.",
+            Who::Nell => "Market day! Eggs, two dozen. Mabel bought them all. Of course.",
+            Who::Teo => "Market day. I brought a spoon I carved. Sold it in a minute.",
         }
     }
 }
@@ -268,8 +331,12 @@ impl Who {
 /// fourth bench in the afternoon, and Mabel sits on Otto's bench by the roses
 /// on her way home, and with Otto on their porch at dusk once it has its
 /// chairs. The first is home, at morning; the last home, at dusk. No two
-/// people are bound for one spot at once.
+/// people are bound for one spot at once. Someone yet to move in down the lane
+/// (D88) keeps to the home that is not yet there, unseen.
 pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
+    if !projects::moved_in(world, who) {
+        return vec![(0.0, Spot::Home)];
+    }
     let done = |quest| quests::done(world, quest);
     if quests::market_day(world) {
         let mut day = who.market().to_vec();

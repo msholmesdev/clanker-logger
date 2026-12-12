@@ -84,14 +84,30 @@ fn every_kind_of_day() -> Vec<World> {
     let mut show = world_at("stage_built");
     show.clock.tick = 0;
     assert!(logger::projects::show_night(&show));
-    vec![world_at("town"), done, boat, market, show]
+    // Down the lane (D88, M18b): Nell and Teo moved in, on an ordinary day,
+    // a market day and a show night.
+    let lane = world_at("homes_built");
+    let mut lane_market = lane.clone();
+    lane_market.quests.done.push(logger::quests::Quest::Market);
+    lane_market.quests.market_from = lane_market.clock.day;
+    let mut lane_show = lane.clone();
+    lane_show.projects.built.retain(|(project, _)| *project != logger::projects::Project::Stage);
+    lane_show.projects.built.push((logger::projects::Project::Stage, lane_show.clock.day));
+    assert!(logger::projects::show_night(&lane_show));
+    vec![world_at("town"), done, boat, market, show, lane, lane_market, lane_show]
+}
+
+/// Who lives in the town in `world`: everyone but the neighbours down the
+/// lane yet to move in (D88).
+fn living(world: &logger::World) -> Vec<Who> {
+    (Who::ALL.into_iter()).filter(|&who| logger::projects::moved_in(world, who)).collect()
 }
 
 #[test]
 fn every_spot_of_each_day_is_on_a_way_from_their_door() {
     for world in every_kind_of_day() {
         let map = &world.town.map;
-        for who in Who::ALL {
+        for who in living(&world) {
             let door = spot_cell(map, who, Spot::Home);
             assert!(!map.is_solid(door), "{who:?}'s door {door:?}");
             let day = folk::day(&world, who);
@@ -140,7 +156,7 @@ fn at_morning_all_are_home_and_by_mid_morning_each_is_at_their_first_spot() {
     assert!(world.town.folk.iter().all(|folk| folk.inside));
     // Out of their doors in turn, and at their spots by 90 s.
     held(&mut world, Input::NONE, steps(90.0));
-    for folk in &world.town.folk {
+    for folk in world.town.folk.iter().filter(|folk| living(&world).contains(&folk.who)) {
         let goal = goal_at(&world, folk.who, world.clock.tick);
         assert_ne!(goal, Spot::Home);
         assert!(!folk.inside, "{:?} is out", folk.who);
@@ -176,7 +192,7 @@ fn at_dusk_they_go_home_and_their_windows_light_with_the_lamps() {
     let left = length - world.clock.tick;
     held(&mut world, Input::NONE, left + steps(90.0));
     assert_eq!(world.clock.day, 2);
-    assert!(world.town.folk.iter().all(|folk| !folk.inside));
+    assert!(world.town.folk.iter().filter(|folk| living(&world).contains(&folk.who)).all(|folk| !folk.inside));
 }
 
 #[test]
@@ -322,7 +338,8 @@ fn the_square_is_drawn_its_homes_things_and_folk_sorted_by_their_feet() {
     assert_eq!(list.tagged(PROP_TAG).count(), town::props(&world.town.map).len());
     assert_eq!(town::props(&world.town.map).len(), 11);
     // Everyone is out mid-morning, each drawn once, after every shadow.
-    assert_eq!(list.tagged(FOLK_TAG).count(), Who::ALL.len());
+    assert_eq!(list.tagged(FOLK_TAG).count(), living(&world).len());
+    assert_eq!(living(&world).len(), 5, "no one down the lane yet");
     let last_shadow = (list.commands().iter())
         .rposition(|command| command.tag.is_some_and(|tag| tag.kind.ends_with("shadow")))
         .unwrap();
@@ -339,7 +356,7 @@ fn the_townsfolk_keep_their_day_while_the_logger_is_at_home() {
     let mut world = world_at("west_road");
     held(&mut world, Input::NONE, steps(90.0));
     assert!(!town::here(&world));
-    for folk in &world.town.folk {
+    for folk in world.town.folk.iter().filter(|folk| living(&world).contains(&folk.who)) {
         assert!(!folk.inside && folk.path.is_empty(), "{:?}", folk.who);
     }
 }
