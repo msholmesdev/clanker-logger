@@ -166,6 +166,62 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - "Mabel reads that board like scripture. Give her news to read."
 - "Hank was a wild boy. Ask him about the pond. He'll go red."
 
+## Nell
+
+**Who.** 31, June's old pupil, back from the city to farm (D88). She moves into the west home down the lane the morning after it stands. Brisk, cheerful, practical, and still a little in awe of Mabel.
+
+**Voice.** Quick and warm. Exclamations, small jokes at her own expense.
+
+**The logger and the town.** Sees the logger as a neighbour who works as hard as she means to. Her chain makes a farm of the lane's west home.
+
+**Ties.** June taught her to read under the old tree; Mabel still corrects her letters. Teo is her neighbour across the lane.
+
+**Wants.**
+
+| Step | Asks | Size | Pays about | Could leave |
+|---|---|---|---|---|
+| 1. A run for her hens | 4 fence posts | small | $450 | Her hens out of her kitchen |
+| 2. A farmhouse table (maple) | 1 table | medium | $750 | Supper for the lane at her table |
+
+**Lines.**
+
+- "I went off to the city at eighteen. Came back for the soil."
+- "June taught me to read under that tree. Now look at her."
+- "A farmhouse wants a table. A big one, for the whole lane."
+- "I'll keep hens down the lane. Fence posts first, mind."
+- "The farm store sells me seed. I sell it eggs. Fair trade."
+- "Mabel still corrects my letters. I'm thirty-one!"
+- "You can hear your saw from the lane, you know. All day."
+- "Teo hums when they work. Badly. I don't mind it."
+
+## Teo
+
+**Who.** Rosa's grandchild, a carpenter, come home at her letters (D88). Moves into the east home down the lane the morning after it stands. Quiet, dry and proud of their joints.
+
+**Voice.** Short sentences, a craftsman's pride, a soft spot for their gran they try to hide.
+
+**The logger and the town.** Respects good timber and whoever brings it. Their chain is a carpenter's: logs to work, then chairs to learn from.
+
+**Ties.** Rosa's grandchild. Nell's neighbour across the lane; Otto times their sawing against the train.
+
+**Wants.**
+
+| Step | Asks | Size | Pays about | Could leave |
+|---|---|---|---|---|
+| 1. Pine to work | 6 pine logs of 4 m, brought | medium | $360 | A rocking chair for Rosa |
+| 2. Chairs for the workshop (maple) | 2 chairs | medium | $600 | Something to learn from |
+
+**Lines.**
+
+- "Gran wrote every week. Come home, she said. So I did."
+- "I make things. Doors, frames, the odd cradle. Wood's wood."
+- "My workshop wants chairs I didn't make. Long story."
+- "Bring me pine, 4 m, and I'll show you a proper joint."
+- "Your bench at the square has a wobble. I won't tell."
+- "Gran says I've my grandfather's hands. Never met him."
+- "Otto times my sawing against the train. I'm faster."
+- "Nell's hens woke me at five. I'll build them a coop. Quiet."
+
 ## Ties at a glance
 
 - **Mabel and Otto**, married forty years, share the red home. His chain is his surprise for her.
@@ -174,6 +230,9 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - **Otto and Hank**, fifty years of trains against trucks.
 - **Rosa and Hank**, her family's wagon, his wild youth.
 - **June and Rosa**, the stories written down for the children.
+- **Nell and June**, pupil and teacher, as June was Mabel's.
+- **Teo and Rosa**, grandchild and grandmother; Teo came home for her.
+- **Nell and Teo**, neighbours across the lane.
 
 ## The asks in order
 
@@ -182,5 +241,6 @@ A suggested order over a game, by what the logger can make when:
 - **Once the workshop is owned (pine):** Mabel 1 and 2, June 1 and 2, Hank 1, Rosa 1, Otto 1.
 - **Larger, still pine:** June 3, Hank 2, Otto 2, Rosa 2.
 - **Once maple is known:** Otto 3, Hank 3, Rosa 3, last of all: market day.
+- **Down the lane, once Rosa's homes stand (D88):** Nell 1 and Teo 1 in pine, then their maple asks.
 
 Every person's lines hint at their next ask; once it is done, the quest session may swap the line for one that remarks on it.

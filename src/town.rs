@@ -534,9 +534,12 @@ pub fn home_base(map: &Map, home: usize) -> Vec2 {
     vec2(rect.x, rect.bottom())
 }
 
-/// Whether someone is at home in `home`, so its windows are lit at night.
+/// Whether someone is at home in `home`, so its windows are lit at night: one
+/// down the lane only once they have moved in (D88).
 pub fn home_lit(world: &World, home: usize) -> bool {
-    (world.town.folk.iter()).any(|folk| folk.inside && folk.who.home() == home)
+    (world.town.folk.iter()).any(|folk| {
+        folk.inside && folk.who.home() == home && crate::projects::moved_in(world, folk.who)
+    })
 }
 
 /// A thing on the square (D54) or one an ask done has put in the town (D57):

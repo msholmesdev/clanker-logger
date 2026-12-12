@@ -80,6 +80,16 @@ pub enum Quest {
     /// Hank's maple logs for the pond's boathouse (D87); done, the farm sells
     /// maple saplings.
     Maples,
+    /// Nell's maple table for her farmhouse down the lane (D88, M18b), once
+    /// her hens are fenced.
+    NellTable,
+    /// Nell's fence posts, for her hens: her first ask.
+    NellPosts,
+    /// Teo's two maple chairs for their workshop down the lane, after the
+    /// logs.
+    TeoChairs,
+    /// Teo's pine logs, to show their joinery: their first ask.
+    TeoLogs,
 }
 
 /// What an ask wants, of which it asks a count.
@@ -106,7 +116,7 @@ impl Want {
 impl Quest {
     /// Every ask, in the order the board lists them: the first of each chain,
     /// then the rest roughly as a game reaches them.
-    pub const ALL: [Quest; 16] = [
+    pub const ALL: [Quest; 20] = [
         Quest::Kneeler,
         Quest::Window,
         Quest::PondStool,
@@ -123,6 +133,10 @@ impl Quest {
         Quest::Market,
         Quest::Oaks,
         Quest::Maples,
+        Quest::NellPosts,
+        Quest::TeoLogs,
+        Quest::NellTable,
+        Quest::TeoChairs,
     ];
 
     /// Who asks.
@@ -133,6 +147,8 @@ impl Quest {
             Quest::Window | Quest::Doors | Quest::School => Who::June,
             Quest::PondStool | Quest::Jetty | Quest::Boat | Quest::Maples => Who::Hank,
             Quest::Bench | Quest::Stalls | Quest::Market => Who::Rosa,
+            Quest::NellTable | Quest::NellPosts => Who::Nell,
+            Quest::TeoChairs | Quest::TeoLogs => Who::Teo,
         }
     }
 
@@ -155,6 +171,10 @@ impl Quest {
             Quest::Market => (Want::Goods(Good::Table), 2),
             Quest::Oaks => (Want::Longer(Species::Oak, 6), 12),
             Quest::Maples => (Want::Logs(Species::Maple, 8), 8),
+            Quest::NellTable => (Want::Goods(Good::Table), 1),
+            Quest::NellPosts => (Want::Goods(Good::Posts), 4),
+            Quest::TeoChairs => (Want::Goods(Good::Chair), 2),
+            Quest::TeoLogs => (Want::Logs(Species::Pine, 8), 6),
         }
     }
 
@@ -178,6 +198,10 @@ impl Quest {
             Quest::Market => 1500,
             Quest::Oaks => 1100,
             Quest::Maples => 1950,
+            Quest::NellTable => 750,
+            Quest::NellPosts => 450,
+            Quest::TeoChairs => 600,
+            Quest::TeoLogs => 360,
         }
     }
 
@@ -203,6 +227,8 @@ impl Quest {
             Quest::Boat => Some(Quest::Jetty),
             Quest::Stalls => Some(Quest::Bench),
             Quest::Market => Some(Quest::Stalls),
+            Quest::NellTable => Some(Quest::NellPosts),
+            Quest::TeoChairs => Some(Quest::TeoLogs),
             _ => None,
         }
     }
@@ -226,6 +252,10 @@ impl Quest {
             Quest::Market => "Two maple tables for the stalls. Bring the market back. - Rosa",
             Quest::Oaks => "Twelve oak quarters, 3 m or more. Hauled oak in my day. - Otto",
             Quest::Maples => "Eight 4 m maple logs, for a boathouse. Bring them by. - Hank",
+            Quest::NellTable => "A table for my farmhouse, big enough for the lane. - Nell",
+            Quest::NellPosts => "Four fence posts, for a run for my hens. - Nell",
+            Quest::TeoChairs => "Two chairs for my workshop. Not my own make. - Teo",
+            Quest::TeoLogs => "Six 4 m pine logs. I'll show you a proper joint. - Teo",
         }
     }
 
@@ -248,6 +278,10 @@ impl Quest {
             Quest::Market => "Two maple tables, child, and the stalls are ready.",
             Quest::Oaks => "Twelve quarters, oak, three meters or better. On the truck's fine.",
             Quest::Maples => "Eight maple logs, four meters. Boat wants a roof.",
+            Quest::NellTable => "A table, maple, when you can. We eat off a crate just now.",
+            Quest::NellPosts => "Four posts for the hens. They're in the kitchen. Hurry!",
+            Quest::TeoChairs => "Two chairs. I sit on the sawhorse. It's not good for me.",
+            Quest::TeoLogs => "Six pine, four meters. Truck them down the lane, easy.",
         }
     }
 
@@ -270,6 +304,10 @@ impl Quest {
             Quest::Market => "Maple tables, like my mother's. Market day, every week.",
             Quest::Oaks => "Real oak. Haven't seen the like in years. The farm has acorns now.",
             Quest::Maples => "Boathouse'll be dry by spring. Farm's got maple saplings now. Plant some.",
+            Quest::NellTable => "A table for the whole lane! Supper at mine. Bring Teo.",
+            Quest::NellPosts => "The hens are out of my kitchen. My kettle thanks you. Here.",
+            Quest::TeoChairs => "Someone else's chairs. Good ones, too. I'll learn from these.",
+            Quest::TeoLogs => "Straight and true. Come by, I'll cut you a dovetail.",
         }
     }
 
@@ -292,6 +330,10 @@ impl Quest {
             Quest::Market => "Market day each week, child. The square's alive again.",
             Quest::Oaks => "Plant an acorn where a giant stood. Your grandchildren will thank you.",
             Quest::Maples => "Boat sleeps dry now. Plant maple, mind. Someone has to.",
+            Quest::NellTable => "Supper at my table Sundays. Teo brings the bread. Badly.",
+            Quest::NellPosts => "Hens in their run, eggs on the table. Farming, at last.",
+            Quest::TeoChairs => "I sit in your chairs and think about joints. Good thinking.",
+            Quest::TeoLogs => "Made Gran a rocking chair from your pine. She cried. Don't tell.",
         }
     }
 }
@@ -353,12 +395,14 @@ pub fn taken(world: &World, quest: Quest) -> bool {
     world.quests.taken.contains(&quest)
 }
 
-/// Whether `quest` is on the board for the taking: not taken or done, the ask
-/// before it done, and what it wants of a species the logger knows.
+/// Whether `quest` is on the board for the taking: not taken or done, its
+/// giver living in the town (D88), the ask before it done, and what it wants
+/// of a species the logger knows.
 pub fn posted(world: &World, quest: Quest) -> bool {
     let species = quest.wants().0.species();
     !taken(world, quest)
         && !done(world, quest)
+        && crate::projects::moved_in(world, quest.giver())
         && quest.after().is_none_or(|before| done(world, before))
         && (species == Species::Pine || world.known.contains(&species))
 }

@@ -186,14 +186,27 @@ fn each_person_has_a_chain_of_asks_posted_one_after_another_and_maple_once_known
         posted = quests::board(&world);
     }
     let left: Vec<Quest> = Quest::ALL.into_iter().filter(|quest| !quests::done(&world, *quest)).collect();
-    assert_eq!(left, [Quest::Porch, Quest::Boat, Quest::Market, Quest::Oaks, Quest::Maples]);
+    // And the asks of the neighbours down the lane (D88), not posted until
+    // they move in.
+    let lane = [Quest::NellPosts, Quest::TeoLogs, Quest::NellTable, Quest::TeoChairs];
+    assert_eq!(left[..5], [Quest::Porch, Quest::Boat, Quest::Market, Quest::Oaks, Quest::Maples]);
+    assert_eq!(left[5..], lane);
     // Known, maple's are posted, and oak's once oak is.
     world.known.push(Species::Maple);
     let maple = [Quest::Porch, Quest::Boat, Quest::Market, Quest::Maples];
     assert!(maple.iter().all(|quest| quest.wants().0.species() == Species::Maple));
     assert_eq!(quests::board(&world), maple);
     world.known.push(Species::Oak);
-    assert_eq!(quests::board(&world), left);
+    assert_eq!(quests::board(&world), left[..5]);
+    // The homes down the lane standing since yesterday, their neighbours
+    // moved in, the first of each of their chains is posted.
+    world.clock.day += 1;
+    world.projects.built.extend([
+        (logger::projects::Project::Stage, world.clock.day - 1),
+        (logger::projects::Project::HomeWest, world.clock.day - 1),
+        (logger::projects::Project::HomeEast, world.clock.day - 1),
+    ]);
+    assert_eq!(quests::board(&world)[5..], [Quest::NellPosts, Quest::TeoLogs]);
 }
 
 #[test]
@@ -380,8 +393,9 @@ fn market_day_comes_every_seventh_day_the_town_out_on_the_square() {
     let stalls: Vec<u32> =
         (town::changes(&world).iter()).filter(|prop| prop.sprite == "stall").map(|prop| prop.frame).collect();
     assert_eq!(stalls, [1, 1]);
-    // Everyone out on the square by mid-morning, Rosa at her stall.
-    for folk in &world.town.folk {
+    // Everyone out on the square by mid-morning, Rosa at her stall; no one
+    // down the lane yet (D88).
+    for folk in world.town.folk.iter().filter(|folk| logger::projects::moved_in(&world, folk.who)) {
         assert!(!folk.inside, "{:?}", folk.who);
         assert!(matches!(
             folk.goal,

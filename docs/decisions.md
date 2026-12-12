@@ -1125,6 +1125,16 @@ What M18a builds, **Decided**:
 
 Where M18a differs from the draft: the grapple does not yet set a log into the zone; the stage has bunting and two lanterns rather than a striped canopy; two of the folk sit on the benches and two stand, with June on the stage; only the pay is in tuning, the parts are in code; and the lane ends at row 30 until M18b turns the truck down it. The bench sitters face the viewer, with their backs to the stage, since the sitting frames only face down: for the designer to judge.
 
-Left for later milestones: the truck down the lane with a turn and the two homes with new neighbours (M18b), the nursery (M18c), the church (M18d), and the grapple at a lot.
+What M18b builds, **Decided**:
+
+- **The truck down the lane.** The lane is a road for the truck now: from the street it turns at the lane's head (`errand::lane_turn`, the map's `lane_turn`), drives down the lane facing down to a stop, and back up the same way, never across the grass. Two stops on the lane, "Lane, west" and "Lane, east" (`Stop::LaneWest`, `LaneEast`), after the stage; the Drive tab has thirteen rows. Parked on the lane, the logger gets out on the side of the home it serves. The trailer follows down the lane as it follows along the street.
+- **Rosa's two homes.** `Project::HomeWest` and `HomeEast`, each 10 pine logs of 4 m and 4 of 2 m, $500 each (`[projects] home_pay`), Rosa speaking for both. The first is posted once the stage stands, the second once the first stands. Each lot is 5 by 3 cells either side of the lane, fenced with its sign, framed by its last log and standing by morning, like the stage. A home's logs pile on the side away from the lane.
+- **New neighbours.** The morning after a home stands, its neighbour moves in (`projects::moved_in`): Nell, June's old pupil come back to farm, in the west home, and Teo, Rosa's grandchild and a carpenter, in the east. Before then they keep out of sight. After, they keep a day of their own about the square like the five, sit at show night before the stage, and light their windows at dusk. `folk::Who::ALL` is seven.
+- **Their asks.** Each has a chain of two on the board once they have moved in (`quests::posted`): Nell's 4 fence posts for her hens ($450), then a maple table for her farmhouse ($750); Teo's 6 pine logs of 4 m ($360), then 2 maple chairs ($600). The truck takes them to the lane's stops.
+- **Drawn.** `scripts/make_stage.py` writes `home_lot` (the lot and the bare frame) and `lane_home` (standing, the red home's shape, the west in fresh pine boards and the east painted green) to `assets/stage.sprites`; `scripts/make_folk.py` adds Nell, in red with a sunhat, and Teo, in a carpenter's apron.
+
+Where M18b differs from the draft: the homes' parts are logs only, without a shelf of goods to furnish them; the neighbours walk to the square from their door along the lane like the five, with no errand of their own on the lane; and the homes share the town's window places. Their asks, pay and looks are first guesses, *Proposed*, for the designer to judge.
+
+Left for later milestones: the nursery (M18c), the church (M18d), and the grapple at a lot.
 
 Turned down: a second town map loaded below the first, which the designer ruled out ("not a new load in"); one project a week whatever the logger does; parts that may be any length, which leaves the sawing nothing to weigh.
