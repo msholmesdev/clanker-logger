@@ -99,6 +99,19 @@ station_car_3_price = 5000  # its third, once the second is owned
 mill_price = 1500       # the mill on the river's far east (D77), paid at the sign in its yard
 kiln_price = 1500       # the big kiln (D86), in the warehouse's menu once the old kiln at the cabin has fired
 truck_trailer_price = 800 # the truck's small trailer (D67), at the garage once the truck is owned
+# The garden's packs (D90), only for looks, never sold back: how many come in
+# a pack and its price, bought again and again. The farm sells the flowers and
+# the shrub, the hardware store the rest.
+gravel_path = { count = 8, price = 40 }    # a path of gravel, walked on
+stone_path = { count = 8, price = 160 }    # a path of flagstones
+brick_path = { count = 8, price = 240 }    # a path of red brick
+tulips = { count = 4, price = 80 }         # beds of tulips
+daisies = { count = 4, price = 80 }        # beds of daisies
+bluebells = { count = 4, price = 80 }      # beds of bluebells
+shrub = { count = 2, price = 150 }         # a low shrub
+gnome = { count = 1, price = 250 }         # a garden gnome
+bird_bath = { count = 1, price = 600 }     # a bird bath, where a bird stops by day
+fountain = { count = 1, price = 6000 }     # a fountain, two cells square
 
 [workshop]
 shelf = 12              # goods the warehouse's shelf holds (D59), taken out an armful at a time

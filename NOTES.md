@@ -30,6 +30,7 @@ v0.3, dated today, and commits nothing. -->
 - Once the second home stands and you know maple, Mabel posts a church at the lane's end: 24 pine logs of 4 m, 8 maple of 3 m, 4 benches and 2 oak beams, paying $4,500. Without the saw shed, two 6 m maple logs do for the beams. The truck has a new stop at the lane's end, "The church".
 - The town buys the church's bell: you need $1,000 on hand when the last part goes in, and it comes out of Mabel's pay.
 - The morning the church stands, Mabel and Otto renew their vows at its door with the whole town in the yard. The bell rings at dawn and dusk, and the town gathers there one morning a week.
+- The farm and the hardware store sell garden things that only make the place your own: paths of gravel, stone or brick, beds of tulips, daisies and bluebells, shrubs, a garden gnome, a bird bath and a $6,000 fountain. They wait in the warehouse's Stock tab; set them down with X and lift them again by holding Z. Paths are walked on.
 
 ## Controls
 

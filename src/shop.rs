@@ -27,11 +27,14 @@
 //! `acorns_a_week` and `maple_saplings_a_week` and is full again `WEEK`
 //! mornings after the first of the week's is bought (`Seeds`); an empty shelf
 //! refuses. Once the town's nursery stands (D88, M18c) it sells both in the
-//! farm's place, whether or not the asks are done (`seller`).
+//! farm's place, whether or not the asks are done (`seller`). The farm and
+//! the hardware store sell the garden's packs too (D90),
+//! bought again and again, kept in the warehouse (`garden`).
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Store, Tuning, World, town};
+use crate::garden::Pack;
+use crate::{Event, Good, Store, Tuning, World, town};
 
 /// Something the shop sells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -107,15 +110,22 @@ pub enum Item {
     /// A maple sapling (D87), at the farm once Hank's ask for maple is done,
     /// a few a week, which grows into a maple on the far bank.
     MapleSapling,
+    /// A pack of a garden good (D90), bought again and again: paths, flowers
+    /// and the like, kept in the warehouse to set down at home.
+    Garden(Good),
 }
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 25] = [
+    pub const ALL: [Item; 35] = [
         Item::Cow,
         Item::Planter,
         Item::Acorn,
         Item::MapleSapling,
+        Item::Garden(Good::Tulips),
+        Item::Garden(Good::Daisies),
+        Item::Garden(Good::Bluebells),
+        Item::Garden(Good::Shrub),
         Item::Capacity,
         Item::Capacity2,
         Item::Capacity3,
@@ -137,6 +147,12 @@ impl Item {
         Item::Jinker,
         Item::Chainsaw,
         Item::Grinder,
+        Item::Garden(Good::GravelPath),
+        Item::Garden(Good::StonePath),
+        Item::Garden(Good::BrickPath),
+        Item::Garden(Good::Gnome),
+        Item::Garden(Good::BirdBath),
+        Item::Garden(Good::Fountain),
     ];
 
     /// Its price.
@@ -172,6 +188,7 @@ impl Item {
             Item::Mill => tuning.mill_price,
             Item::Acorn => tuning.acorn_price,
             Item::MapleSapling => tuning.maple_sapling_price,
+            Item::Garden(good) => crate::garden::pack(good, tuning).price,
         }
     }
 
@@ -208,6 +225,7 @@ impl Item {
             Item::Mill => "Mill".to_string(),
             Item::Acorn => "Acorn".to_string(),
             Item::MapleSapling => "Maple sapling".to_string(),
+            Item::Garden(good) => crate::garden::pack_name(good, crate::garden::pack(good, tuning).count),
         }
     }
 
@@ -286,6 +304,7 @@ impl Item {
                 tuning.workshop.rack,
                 crate::bucking::meters_text(tuning.workshop.rack_half_meters)
             ),
+            Item::Garden(good) => crate::garden::about(good).to_string(),
         }
     }
 
@@ -314,12 +333,16 @@ impl Item {
             | Item::Jinker => Some(Store::Garage),
             Item::Rack => Some(Store::Workshop),
             Item::Bridge | Item::Station | Item::StationCar2 | Item::StationCar3 | Item::Mill => None,
+            Item::Garden(good) => Some(crate::garden::store(good)),
         }
     }
 
     /// Whether it is bought once and owned, or bought again and again.
     pub fn once(self) -> bool {
-        !matches!(self, Item::Saplings | Item::SaplingCrate | Item::Acorn | Item::MapleSapling)
+        !matches!(
+            self,
+            Item::Saplings | Item::SaplingCrate | Item::Acorn | Item::MapleSapling | Item::Garden(_)
+        )
     }
 
     /// The saplings it brings into the hands, if it is saplings.
@@ -408,6 +431,17 @@ pub struct ShopTuning {
     /// The price of a maple sapling and how many the farm holds a week.
     pub maple_sapling_price: u32,
     pub maple_saplings_a_week: u32,
+    /// The garden's packs (D90): how many come in each, and its price.
+    pub gravel_path: Pack,
+    pub stone_path: Pack,
+    pub brick_path: Pack,
+    pub tulips: Pack,
+    pub daisies: Pack,
+    pub bluebells: Pack,
+    pub shrub: Pack,
+    pub gnome: Pack,
+    pub bird_bath: Pack,
+    pub fountain: Pack,
 }
 
 /// Days from the first of a week's acorns or maple saplings bought to the
@@ -589,6 +623,9 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
     world.money -= price;
     if item.once() {
         world.bought.push(item);
+    } else if let Item::Garden(good) = item {
+        let count = crate::garden::pack(good, &world.tuning.shop).count;
+        world.garden.extend(std::iter::repeat_n(good, count as usize));
     } else {
         world.saplings += item.saplings(&world.tuning.shop);
     }

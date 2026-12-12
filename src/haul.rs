@@ -223,7 +223,7 @@ pub fn step_loaded(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     } else if pressed.a && truck::can_load(world) {
         truck::load(world, events);
     } else if pressed.a && crate::decor::can_add(world) {
-        if let Some(index) = crate::decor::faced(world) {
+        if let Some(index) = crate::decor::faced_any(world) {
             crate::decor::pick_up(world, index, events);
         }
     } else if pressed.b {
@@ -301,15 +301,22 @@ pub fn draw_load(world: &World, before: bool, d: &mut DrawList) {
     wood::draw_log(&Look::of(piece), butt, toward, (LOAD_TAG, piece.id), d);
 }
 
-/// An armful of goods, each a frame of `ware` a little above the last, the
-/// first's foot at `foot`, tagged `tag` by the good's frame.
+/// An armful of goods, each a frame of `ware`, or of the garden's own sprite
+/// (D90), a little above the last, the first's foot at `foot`, tagged `tag` by
+/// the good's frame, a garden good's past `GARDEN_TAGS`.
 pub fn draw_armful(arms: Armful, foot: Vec2, tag: &'static str, d: &mut DrawList) {
+    let id = arms.good.frame() + if arms.good.garden() { GARDEN_TAGS } else { 0 };
+    // Paths stack thin, so a pack of eight stays in the arms' reach.
+    let step = if crate::garden::flat(arms.good) { ARMFUL_STEP / 2.0 } else { ARMFUL_STEP };
     for k in 0..arms.count {
-        d.sprite("ware", foot - vec2(0.0, ARMFUL_STEP * k as f32))
+        d.sprite(arms.good.ware(), foot - vec2(0.0, step * k as f32))
             .frame(arms.good.frame())
-            .tag(tag, arms.good.frame());
+            .tag(tag, id);
     }
 }
+
+/// Where the garden's goods' tags in an armful start, past the workshop's.
+pub const GARDEN_TAGS: u32 = 100;
 
 /// The ghost of where the piece carried would lie put down, on the ground: its
 /// box a shade lighter, as a felling's ghost. Drawn under the figures.

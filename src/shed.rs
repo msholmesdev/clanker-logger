@@ -318,7 +318,9 @@ pub fn blocker(world: &World) -> Option<Blocker> {
         }
     }
     (cells.iter().copied())
-        .find(|&cell| world.map.is_solid(cell) && !world.map.kind(cell).is_some_and(|kind| CLEARED.contains(&kind)))
+        .find(|&cell| {
+            crate::decor::standing(&world.map, cell) && !world.map.kind(cell).is_some_and(|kind| CLEARED.contains(&kind))
+        })
         .map(|cell| Blocker::Solid { cell })
 }
 

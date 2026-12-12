@@ -237,7 +237,8 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
         }
     }
     for (index, placed) in world.yard.placed.iter().enumerate() {
-        if decor::may_show(&world.map, placed, view) {
+        // A path (D90) is its cells' ground, drawn with the map.
+        if decor::may_show(&world.map, placed, view) && !crate::garden::flat(placed.good) {
             things.push((decor::base(&world.map, placed).y as i32, Thing::Decor(index)));
         }
     }

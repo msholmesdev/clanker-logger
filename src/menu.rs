@@ -596,7 +596,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                     }
                     row
                 }
-                warehouse::Stored::Goods(good) => {
+                warehouse::Stored::Goods(good) | warehouse::Stored::Garden(good) => {
                     let armful = format!("{} at a time", good.armful());
                     vec![part(2, format!("{count} {}", good.name()), TEXT_COLOR), part(16, armful, DIM_COLOR)]
                 }

@@ -49,6 +49,11 @@ kind jetty
 # ground it stands on, `prop` on grass, these on dirt and gravel.
 kind decor_dirt solid
 kind decor_gravel solid
+# A cell of the garden's paths set down (D90), walked on: tiles over the
+# ground, which shows between the flagstones.
+kind path_stone
+kind path_brick
+kind path_gravel
 
 # Ground from the lowest up. Grass lies under the whole map, the trunks too.
 # Where two kinds meet, every kind ranked between them may show along the edge,
@@ -76,6 +81,9 @@ ground jetty hij streaks 8 1 0 edge 0 1
 tile trunk .
 tile sapling .
 tile prop .
+tile path_stone path_stone
+tile path_brick path_brick
+tile path_gravel path_gravel
 
 scatter grass tuft 45 spacing 6 clump 20
 scatter grass flower 25 spacing 14 clump 40
@@ -144,6 +152,10 @@ legend y = sapling
 legend p = prop
 legend d = decor_dirt
 legend v = decor_gravel
+# None of the garden's paths at the start; the game lays them (D90).
+legend P = path_stone
+legend E = path_brick
+legend G = path_gravel
 # The west road to town (D46): gravel from the yard out the west edge,
 # round two pines. `west` is its end, where the logger goes to town, and
 # `from_town` where they come back; `cow_road` and `truck_road` are where

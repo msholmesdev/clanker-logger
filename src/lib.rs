@@ -50,6 +50,7 @@ pub mod draw;
 pub mod errand;
 pub mod event;
 pub mod felling;
+pub mod garden;
 pub mod grinding;
 pub mod haul;
 pub mod log_deck;
@@ -251,6 +252,10 @@ pub struct World {
     /// the order they were made.
     #[serde(default)]
     pub goods: Vec<Good>,
+    /// The garden's goods bought (D90), kept in the warehouse apart from the
+    /// shelf, with no limit.
+    #[serde(default)]
+    pub garden: Vec<Good>,
     /// The townsfolk's asks taken and done (D55).
     #[serde(default)]
     pub quests: quests::Quests,
@@ -420,6 +425,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/decor.sprites"),
         },
         AssetFile {
+            name: "garden.sprites",
+            bytes: include_bytes!("../assets/garden.sprites"),
+        },
+        AssetFile {
             name: "folk.sprites",
             bytes: include_bytes!("../assets/folk.sprites"),
         },
@@ -525,6 +534,7 @@ impl Game for World {
             money: 0,
             bought: Vec::new(),
             goods: Vec::new(),
+            garden: Vec::new(),
             quests: quests::Quests::default(),
             projects: projects::Projects::default(),
             yard: decor::Yard::default(),
@@ -627,6 +637,7 @@ impl Game for World {
                 || mill::press(self, input, events)
                 || cabin::press(self, input, events)
                 || menu::open(self, input)
+                || decor::press_flat(self, input)
                 || planting::press(self, input, events)
         };
         if !truck::riding(self) {
@@ -682,6 +693,7 @@ impl Game for World {
         trees::check_stumps(&self.stumps, &self.map)?;
         planting::check(self)?;
         decor::check(self)?;
+        garden::check(self)?;
         grinding::check(self)?;
         wood::check(&self.trunks, &self.map)?;
         tools::check(&self.tuning.tools)?;
