@@ -651,6 +651,8 @@ impl Game for World {
             decor::step(self, events);
             rail::step(self, events);
             mill::step(self, events);
+            // The church's bell at dawn and dusk (D88, M18d).
+            projects::step(self, events);
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
         }

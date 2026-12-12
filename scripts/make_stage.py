@@ -3,7 +3,8 @@
 lot with a sign, as a bare frame, and standing; and the two homes down the
 lane (M18b), their lot and frame, and standing, recolored from the red home in
 assets/town.sprites; and the nursery (M18c), its lot, frame, and standing with
-its bed of seedlings. Run from the repository's root:
+its bed of seedlings; and the church (M18d), its lot, frame, and standing
+with its bell. Run from the repository's root:
 python3 scripts/make_stage.py"""
 
 W, H = 48, 36
@@ -243,6 +244,97 @@ def nursery(pots):
     return g
 
 
+# The church (M18d): 72 by 64 on its lot of 9 cells by 4, a timber hall with
+# a bell tower over its door.
+CW, CH = 72, 64
+CFOOT = CH - 32
+# The tower's west and east edges, the door's, and where the bell hangs.
+TX0, TX1 = 28, 44
+CDOOR = (31, 41)
+BELL = (36, 7)
+
+
+def church_frame():
+    g = grid(CW, CH)
+    # The hall's posts and its eaves and ridge beams, rafters between.
+    for x in (2, 18, 52, CW - 4):
+        post(g, x, 26, CH)
+    fill(g, 2, 26, CW - 2, 28, "j")
+    fill(g, 2, 27, CW - 2, 28, "i")
+    fill(g, 2, 16, CW - 2, 18, "j")
+    for x in range(4, CW - 4, 8):
+        for y in range(18, 26):
+            g[y][x] = "i"
+    # The tower's four posts and its two floors, no boards yet.
+    for x in (TX0, TX1 - 2):
+        post(g, x, 2, CH)
+    for y in (2, 14):
+        fill(g, TX0, y, TX1, y + 2, "j")
+        fill(g, TX0, y + 1, TX1, y + 2, "i")
+    for x in range(2, CW - 2):
+        g[CH - 1][x] = "h"
+    return g
+
+
+def church():
+    g = grid(CW, CH)
+    # The roof: wooden shingles in rows, darker at the eaves.
+    fill(g, 2, 14, CW - 2, 28, "i")
+    for y in range(15, 28, 3):
+        for x in range(2 + (y % 2) * 2, CW - 2, 4):
+            g[y][x] = "h"
+    fill(g, 2, 26, CW - 2, 28, "h")
+    fill(g, 2, 14, CW - 2, 15, "j")
+    # The walls: pale boards upright, a seam every fourth.
+    for y in range(28, CH):
+        for x in range(2, CW - 2):
+            g[y][x] = "m" if x % 4 == 0 else "n"
+    for x in range(2, CW - 2):
+        g[CH - 1][x] = "l"
+    # Four tall windows, two each side, arched, a glint in each.
+    for x0 in (7, 17, 49, 59):
+        fill(g, x0, 36, x0 + 6, 54, "o")
+        fill(g, x0 + 1, 34, x0 + 5, 36, "o")
+        fill(g, x0 + 1, 37, x0 + 5, 53, "t")
+        fill(g, x0 + 2, 35, x0 + 4, 37, "t")
+        g[44][x0 + 1:x0 + 5] = ["o"] * 4
+        g[39][x0 + 2] = "q"
+        g[40][x0 + 1] = "q"
+    # The tower over the door: boards, a louvred belfry, the bell in it, and
+    # a cap of shingles.
+    fill(g, TX0, 2, TX1, CH, "n")
+    for y in range(14, CH):
+        g[y][TX0] = "j"
+        g[y][TX1 - 1] = "j"
+    fill(g, TX0, 0, TX1, 3, "h")
+    fill(g, TX0 + 2, 0, TX1 - 2, 1, "i")
+    fill(g, TX0 + 2, 3, TX1 - 2, 13, "h")
+    fill(g, TX0, 13, TX1, 15, "j")
+    bx, by = BELL
+    fill(g, bx - 2, by - 3, bx + 2, by + 3, "E")
+    fill(g, bx - 3, by + 1, bx + 3, by + 3, "E")
+    fill(g, bx - 1, by - 4, bx + 1, by - 3, "F")
+    g[by + 3][bx] = "F"
+    for y in range(by - 2, by + 3):
+        g[y][bx - 2] = "F"
+    # A round window over the door, and the door: two leaves of dark boards,
+    # arched, with iron straps.
+    fill(g, bx - 3, 20, bx + 3, 26, "o")
+    fill(g, bx - 2, 21, bx + 2, 25, "t")
+    fill(g, CDOOR[0], 44, CDOOR[1], CH, "h")
+    fill(g, CDOOR[0] + 1, 42, CDOOR[1] - 1, 44, "h")
+    fill(g, CDOOR[0] + 1, 45, CDOOR[1] - 1, CH - 1, "i")
+    for x in range(CDOOR[0] + 1, CDOOR[1] - 1):
+        g[50][x] = "o"
+        g[57][x] = "o"
+    g[48][bx] = "h"
+    for y in range(45, CH - 1):
+        g[y][bx] = "h"
+    # Steps before the door.
+    fill(g, CDOOR[0] - 1, CH - 2, CDOOR[1] + 1, CH, "p")
+    return g
+
+
 def write(f, name, origin, frames):
     f.write(f"sprite {name}\norigin {origin[0]} {origin[1]}\nshade topleft\noutline ramp k\n")
     for index, g in enumerate(frames):
@@ -277,3 +369,8 @@ with open("assets/stage.sprites", "w") as f:
     f.write("# boards the day its last part comes; standing, 2 with a few pots of\n")
     f.write("# seedlings in its bed, 3 with more, 4 with the bed full.\n")
     write(f, "nursery", (0, NH), [lot(NW, NH, NFOOT + 8), nursery_frame(), nursery(3), nursery(6), nursery(9)])
+    f.write("\n# The church (M18d), 72 by 64, on its lot of 9 cells by 4 at the lane's end;\n")
+    f.write("# its origin the bottom-left of its footprint. Frame 0, the lot fenced with\n")
+    f.write("# its sign; 1, the bare frame of the hall and its tower the day its last part\n")
+    f.write("# comes; 2, standing, its bell in the tower over the door.\n")
+    write(f, "church", (0, CH), [lot(CW, CH, CFOOT), church_frame(), church()])

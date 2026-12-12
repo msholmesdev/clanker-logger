@@ -1146,4 +1146,16 @@ Where M18c differs from the draft: D87's seed asks were built first (M17f), so t
 
 Left for later milestones: the church (M18d), and the grapple at a lot.
 
+What M18d builds, **Decided**:
+
+- **Mabel and Otto's church.** `Project::Church` at the lane's end, south of the homes: 24 pine logs of 4 m, 8 maple of 3 m, 4 benches for its pews and 2 oak beams for its roof, Mabel speaking for it. It is posted once the east home stands and maple is known (`projects::posted`). Its lot is 9 by 4 cells west of the lane's end, with a yard before its door, and the truck serves it from its own stop at the lane's end, "The church" (`Stop::Church`), so the Drive tab has fourteen rows. Mabel pays $4,500 (`[projects] church_pay`).
+- **Maple for the beams without the saw shed.** Until the saw shed is built, two 6 m maple logs stand in for the oak beams (`projects::CHURCH_MAPLE`). Once one kind is brought, the church keeps asking for that kind (`projects::wants`), so a beam or a long maple log already on its pile is never wasted.
+- **The bell, the town's share.** The town buys the bell: $1,000 (`[projects] church_bell`) is handed over with the last part, out of what Mabel pays, and the last part is refused until the logger has it (`projects::fee_short`, `BedOffer::FeeShort`, the hint "bell: short $N"). Standing, the bell rings three strokes at dawn and at dusk (`projects::step`, `Event::ChurchBell`, the sound `church_bell`).
+- **The town's morning.** The morning it stands, Mabel and Otto say their vows again before its door, forty years on, with everyone else in its yard (`folk::Spot::Vows`, `Yard`). After that the town gathers in the yard on a morning every seventh day, and once the market is back, two days after show night, never on market day itself (`projects::church_day`). Each has a line for the vows and one for an ordinary church morning (`projects::church_line`).
+- **Drawn.** `scripts/make_stage.py` writes `church` to `assets/stage.sprites`: the fenced lot, the bare frame, and the white church with its bell tower.
+
+Where M18d differs from the draft: Mabel speaks for the church alone, since a project has one speaker, with Otto in her lines. Its lot is 9 by 4 cells with a yard of two rows before it, not 9 by 7, so it fits west of the lane's end with the yard on open ground; the bell tower stands over its east end. It waits on maple being known as well as the homes, since its parts want maple. It has a stop of its own, because the homes' stops are too far up the lane to serve it. The draft left the gathering's day open; it is every seventh day from the morning it stood, moved to five days after market day once the market is back, so it never meets market day or show night. The bell's $1,000 is taken with the last part, which waits until the logger has it on hand, rather than brought as a part of its own. The parts, the pay and the bell's price stay the draft's first guesses, *Proposed*, for the designer to judge.
+
+Left for later milestones: the grapple at a lot.
+
 Turned down: a second town map loaded below the first, which the designer ruled out ("not a new load in"); one project a week whatever the logger does; parts that may be any length, which leaves the sawing nothing to weigh.

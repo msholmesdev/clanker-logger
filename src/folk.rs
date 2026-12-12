@@ -330,7 +330,8 @@ impl Who {
 /// from his jetty, and some mornings rows out in his boat, and sits on Rosa's
 /// fourth bench in the afternoon, and Mabel sits on Otto's bench by the roses
 /// on her way home, and with Otto on their porch at dusk once it has its
-/// chairs. The first is home, at morning; the last home, at dusk. No two
+/// chairs. On a church morning (D88, M18d) everyone is at the church first
+/// (`church`). The first is home, at morning; the last home, at dusk. No two
 /// people are bound for one spot at once. Someone yet to move in down the lane
 /// (D88) keeps to the home that is not yet there, unseen.
 pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
@@ -347,7 +348,7 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
                 other => other,
             };
         }
-        return show(world, who, day);
+        return show(world, who, church(world, who, day));
     }
     let mut day: Vec<(f32, Spot)> = Vec::new();
     for &(at, spot) in who.usual() {
@@ -373,7 +374,24 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
         };
         day.push((at, spot));
     }
-    show(world, who, day)
+    show(world, who, church(world, who, day))
+}
+
+/// `day` as `who` keeps it on the church's morning (D88, M18d): from
+/// `CHURCH_FROM` they stand at its yard, or Mabel and Otto at its door the
+/// morning of their vows, and from `CHURCH_UNTIL` go where the day would have
+/// had them by then.
+fn church(world: &World, who: Who, mut day: Vec<(f32, Spot)>) -> Vec<(f32, Spot)> {
+    if !projects::church_day(world) {
+        return day;
+    }
+    let (from, until) = (projects::CHURCH_FROM, projects::CHURCH_UNTIL);
+    let after = (day.iter().rev()).find(|&&(at, _)| at <= until).map_or(Spot::Home, |&(_, spot)| spot);
+    day.retain(|&(at, _)| at < from || at > until);
+    day.push((from, projects::church_spot(world, who)));
+    day.push((until, after));
+    day.sort_by(|a, b| a.0.total_cmp(&b.0));
+    day
 }
 
 /// `day` as `who` keeps it on a show night at the stage (D88): what they
@@ -441,6 +459,12 @@ pub enum Spot {
     StageSeat(u8),
     /// Standing before the stage, by its place among the `audience` spawns.
     Audience(u8),
+    /// Standing in the church's yard on its morning (M18d), by their place
+    /// among the `church_yard` spawns.
+    Yard(u8),
+    /// Before the church's door the morning of the vows, Mabel's 0 and
+    /// Otto's 1, facing each other.
+    Vows(u8),
 }
 
 impl Spot {
@@ -465,7 +489,10 @@ impl Spot {
             | Spot::Door(_)
             | Spot::ClockSide
             | Spot::Stall(_)
-            | Spot::Audience(_) => Facing::Up,
+            | Spot::Audience(_)
+            | Spot::Yard(_) => Facing::Up,
+            Spot::Vows(0) => Facing::Right,
+            Spot::Vows(_) => Facing::Left,
         }
     }
 
@@ -622,6 +649,7 @@ impl Talk {
 }
 
 /// The lines of `who`'s talk: on a show night theirs for it first (D88), and
+/// on the church's morning theirs for it (M18d), and
 /// what they hope for of a project of the town taken that they speak for, and
 /// on market day theirs for it (D57); then their own, but those hinting at an
 /// ask done (D57); then one remembering each ask of theirs done (D55) and
@@ -630,6 +658,9 @@ pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
     let mut lines = Vec::new();
     if projects::show_night(world) {
         lines.push(projects::show_line(who));
+    }
+    if projects::church_day(world) {
+        lines.push(projects::church_line(world, who));
     }
     if let Some(project) = world.projects.taken
         && project.speaker() == who
@@ -691,6 +722,8 @@ pub fn spot_cell(map: &Map, who: Who, spot: Spot) -> Cell {
         Spot::Stage => first(projects::SIDE, 0),
         Spot::StageSeat(index) => first(projects::SEAT, index as usize),
         Spot::Audience(index) => first(projects::AUDIENCE, index as usize),
+        Spot::Yard(index) => first(projects::YARD, index as usize),
+        Spot::Vows(index) => first(projects::VOWS, index as usize),
         Spot::Door(store) => {
             // Before the shopfront's first window, a cell left of its door.
             let cell = first(store.spawn(), 0);

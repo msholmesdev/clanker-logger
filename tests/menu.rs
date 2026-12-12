@@ -330,14 +330,14 @@ fn every_row_fits_the_panel_over_mashed_runs() {
 }
 
 #[test]
-fn the_truck_s_thirteen_stops_scroll_inside_the_panel() {
-    // In town at the wheel (D59), the Drive tab has the twelve stops, the
-    // stage's lot and the two down the lane among them (D88), and Home: more
+fn the_truck_s_fourteen_stops_scroll_inside_the_panel() {
+    // In town at the wheel (D59), the Drive tab has the thirteen stops, the
+    // stage's lot and the three down the lane among them (D88), and Home: more
     // than the panel shows, so it scrolls, every row inside it.
     let mut world = World::new(1, priced("town_truck"));
     assert_eq!(menu(&world), (Tab::Drive, 0));
     let rows = row_count(&world, Tab::Drive);
-    assert_eq!(rows, 13);
+    assert_eq!(rows, 14);
     for row in 0..rows {
         for (pos, text) in drawn(&world) {
             let glyphs = Rect::new(pos.x, pos.y, 8.0 * text.len() as f32, 8.0);

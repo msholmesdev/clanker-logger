@@ -25,6 +25,15 @@
 //! the pond (M18c), from pine and maple of 4 m and Otto's oak quarters, its
 //! door selling the farm's acorns and maple saplings once it stands.
 //!
+//! The last is the church at the lane's end (M18d), Mabel's and Otto's: pine
+//! of 4 m, maple of 3 m, four benches for its pews and two oak beams for its
+//! roof, or two maple logs of 6 m while the saw shed is not built, and the
+//! $1,000 the town buys its bell with, handed over with its last part. Its
+//! bell rings at dawn and dusk, heard in town where it hangs; the morning it
+//! stands Mabel and Otto renew their vows before its door with the town in
+//! its yard, and every seventh day after, two days after show night, the
+//! townsfolk gather there in the morning.
+//!
 //! The projects are content, here in code, as the asks are. What is taken,
 //! the parts brought and what stands are kept in a save.
 
@@ -50,6 +59,8 @@ pub enum Project {
     /// Hank's nursery by the pond (M18c), whose door sells the acorns and
     /// maple saplings once it stands.
     Nursery,
+    /// Mabel and Otto's church at the lane's end (M18d), with its bell.
+    Church,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -61,11 +72,15 @@ pub struct ProjectsTuning {
     pub home_pay: u32,
     /// What the nursery pays (M18c).
     pub nursery_pay: u32,
+    /// What the church pays (M18d), and what the town buys its bell with,
+    /// handed over with its last part.
+    pub church_pay: u32,
+    pub church_bell: u32,
 }
 
 impl Project {
     /// Every project, in the order the board lists them.
-    pub const ALL: [Project; 4] = [Project::Stage, Project::HomeWest, Project::HomeEast, Project::Nursery];
+    pub const ALL: [Project; 5] = [Project::Stage, Project::HomeWest, Project::HomeEast, Project::Nursery, Project::Church];
 
     /// Who speaks for it.
     pub fn speaker(self) -> Who {
@@ -73,6 +88,7 @@ impl Project {
             Project::Stage => Who::June,
             Project::HomeWest | Project::HomeEast => Who::Rosa,
             Project::Nursery => Who::Hank,
+            Project::Church => Who::Mabel,
         }
     }
 
@@ -83,6 +99,7 @@ impl Project {
             Project::HomeWest => "Home, west",
             Project::HomeEast => "Home, east",
             Project::Nursery => "Nursery",
+            Project::Church => "Church",
         }
     }
 
@@ -90,13 +107,15 @@ impl Project {
     /// moves in the morning after it stands.
     pub fn home(self) -> Option<(usize, Who)> {
         match self {
-            Project::Stage | Project::Nursery => None,
+            Project::Stage | Project::Nursery | Project::Church => None,
             Project::HomeWest => Some((4, Who::Nell)),
             Project::HomeEast => Some((5, Who::Teo)),
         }
     }
 
-    /// Its parts, each wanted and how many.
+    /// Its parts, each wanted and how many: the church's with the saw
+    /// shed's oak beams; `wants` gives the church's while the shed is not
+    /// built.
     pub fn parts(self) -> &'static [(Want, u32)] {
         match self {
             Project::Stage => &[
@@ -110,6 +129,7 @@ impl Project {
                 (Want::Logs(Species::Maple, 8), 8),
                 (Want::Longer(Species::Oak, 6), 12),
             ],
+            Project::Church => &CHURCH_BEAMS,
         }
     }
 
@@ -119,6 +139,26 @@ impl Project {
             Project::Stage => tuning.stage_pay,
             Project::HomeWest | Project::HomeEast => tuning.home_pay,
             Project::Nursery => tuning.nursery_pay,
+            Project::Church => tuning.church_pay,
+        }
+    }
+
+    /// The money handed over with its last part, toward what the town buys:
+    /// the church's bell.
+    pub fn fee(self, tuning: &ProjectsTuning) -> u32 {
+        match self {
+            Project::Church => tuning.church_bell,
+            _ => 0,
+        }
+    }
+
+    /// Its name in the hint bar, short.
+    pub fn short(self) -> &'static str {
+        match self {
+            Project::Stage => "stage",
+            Project::HomeWest | Project::HomeEast => "home",
+            Project::Nursery => "nursery",
+            Project::Church => "church",
         }
     }
 
@@ -130,6 +170,7 @@ impl Project {
             Project::HomeWest => "home_5",
             Project::HomeEast => "home_6",
             Project::Nursery => NURSERY,
+            Project::Church => CHURCH,
         }
     }
 
@@ -139,6 +180,7 @@ impl Project {
             Project::Stage => Stop::Stage,
             Project::HomeWest => Stop::LaneWest,
             Project::HomeEast | Project::Nursery => Stop::LaneEast,
+            Project::Church => Stop::Church,
         }
     }
 
@@ -149,6 +191,7 @@ impl Project {
             Project::HomeWest => "A home by the lane: 10 pine 4 m, 4 pine 2 m. - Rosa",
             Project::HomeEast => "A second home: 10 pine 4 m, 4 pine 2 m. - Rosa",
             Project::Nursery => "A nursery: 12 pine 4 m, 8 maple 4 m, 12 oak 3 m+. - Hank",
+            Project::Church => "Church: 24 pine 4 m, 8 maple 3 m, 4 benches, 2 beams, $1000. - Mabel",
         }
     }
 
@@ -158,6 +201,7 @@ impl Project {
             Project::Stage => "Pine logs, 3 m and 2 m, and two benches. The children can't wait!",
             Project::HomeWest | Project::HomeEast => "Ten pine logs of 4 m, child, and four of 2 m. For the young.",
             Project::Nursery => "Pine and maple, 4 m, and oak quarters, 3 m or more. Otto's oak.",
+            Project::Church => "Pine, maple, the pews, two big beams. Otto's saving for the bell.",
         }
     }
 
@@ -168,6 +212,7 @@ impl Project {
             Project::HomeWest => "A home's worth of pine. It stands by morning. I've someone in mind.",
             Project::HomeEast => "There. Another home. Someone's coming back to us, child. Here.",
             Project::Nursery => "That's the lot. Glass goes in tonight. Otto's sorting the seed.",
+            Project::Church => "All of it, and the bell paid for! It stands by morning, dear. Here.",
         }
     }
 
@@ -178,6 +223,7 @@ impl Project {
             Project::HomeWest => "Nell's farming again, down the lane. June's old pupil. Good girl.",
             Project::HomeEast => "My grandchild Teo lives down the lane now. Mind their saw, child.",
             Project::Nursery => "Nursery's got acorns and maple in pots. Few a week. Plant them.",
+            Project::Church => "Forty years, and we said it all again. In your church, dear.",
         }
     }
 
@@ -186,7 +232,7 @@ impl Project {
     pub fn reshaped(self) -> &'static [&'static str] {
         match self {
             Project::Stage => &[BENCH],
-            Project::HomeWest | Project::HomeEast | Project::Nursery => &[],
+            Project::HomeWest | Project::HomeEast | Project::Nursery | Project::Church => &[],
         }
     }
 
@@ -196,7 +242,7 @@ impl Project {
         match self {
             Project::Stage => ((0, 1), (6, 2)),
             Project::HomeWest | Project::HomeEast => ((0, 1), (5, 2)),
-            Project::Nursery => ((0, 1), (9, 2)),
+            Project::Nursery | Project::Church => ((0, 1), (9, 2)),
         }
     }
 
@@ -206,10 +252,26 @@ impl Project {
             Project::Stage => ((6, -2), (2, 4)),
             Project::HomeWest => ((-2, -3), (2, 4)),
             Project::HomeEast => ((5, -3), (2, 4)),
-            Project::Nursery => ((-2, -3), (2, 4)),
+            Project::Nursery | Project::Church => ((-2, -3), (2, 4)),
         }
     }
 }
+
+/// The church's parts (M18d): its frame of pine, maple for its floor, the
+/// benches its pews, and the saw shed's two oak beams for its roof; or, while
+/// the shed is not built, two maple logs of 6 m or longer in their place.
+pub const CHURCH_BEAMS: [(Want, u32); 4] = [
+    (Want::Logs(Species::Pine, 8), 24),
+    (Want::Logs(Species::Maple, 6), 8),
+    (Want::Goods(Good::Bench), 4),
+    (Want::Goods(Good::Beam), 2),
+];
+pub const CHURCH_MAPLE: [(Want, u32); 4] = [
+    (Want::Logs(Species::Pine, 8), 24),
+    (Want::Logs(Species::Maple, 6), 8),
+    (Want::Goods(Good::Bench), 4),
+    (Want::Longer(Species::Maple, 12), 2),
+];
 
 /// A part of a lot, `((dc, dr), (w, h))` in cells from its site's cell.
 pub type Part = ((i32, i32), (u32, u32));
@@ -253,6 +315,25 @@ pub const NURSERY: &str = "nursery";
 pub const BED_FEW: u32 = 2;
 pub const BED_SOME: u32 = 3;
 pub const BED_FULL: u32 = 4;
+
+/// The church's spawn and its sprite (M18d), frames `LOT_FRAME`,
+/// `FRAME_FRAME` and `STANDING_FRAME`; the spawns of its yard, where the
+/// townsfolk stand on its day, and of the two places before its door.
+pub const CHURCH: &str = "church";
+pub const YARD: &str = "church_yard";
+pub const VOWS: &str = "vows";
+/// Where its bell hangs, from the church's base: in the tower's open top.
+pub const BELL: Vec2 = vec2(36.0, -57.0);
+/// The bell rings this many strokes at dawn and at dusk, this many steps
+/// apart.
+pub const BELL_STROKES: u32 = 3;
+pub const BELL_EVERY: u32 = 90;
+/// Its day (D88): from this many seconds into the morning the townsfolk are
+/// in its yard, and back to their day at `CHURCH_UNTIL`; days after market
+/// day it falls, two after show night.
+pub const CHURCH_FROM: f32 = 8.0;
+pub const CHURCH_UNTIL: f32 = 130.0;
+pub const CHURCH_AFTER_MARKET: u32 = 5;
 
 /// How far up June is drawn on show night, standing on the boards from her
 /// spot before them.
@@ -308,7 +389,8 @@ fn finished(world: &World, project: Project) -> bool {
 /// standing, and what it asks for to hand. The stage once the workshop is
 /// owned, for its benches; the homes down the lane each once the one before
 /// stands (M18b); the nursery once the second home stands and both maple and
-/// oak have reached stock (M18c).
+/// oak have reached stock (M18c); the church once the second home stands and
+/// maple has (M18d).
 pub fn posted(world: &World, project: Project) -> bool {
     !taken(world, project)
         && !finished(world, project)
@@ -319,6 +401,7 @@ pub fn posted(world: &World, project: Project) -> bool {
             Project::Nursery => {
                 built(world, Project::HomeEast) && [Species::Maple, Species::Oak].iter().all(|species| world.known.contains(species))
             }
+            Project::Church => built(world, Project::HomeEast) && world.known.contains(&Species::Maple),
         }
 }
 
@@ -360,10 +443,38 @@ fn fits(want: Want, piece: &Piece) -> bool {
     }
 }
 
+/// The parts `project` asks for now: its own, but the church's with two
+/// maple logs of 6 m in place of the oak beams while the saw shed is not
+/// built, and once one is brought, as they were brought.
+pub fn wants(world: &World, project: Project) -> &'static [(Want, u32)] {
+    if project != Project::Church {
+        return project.parts();
+    }
+    let projects = &world.projects;
+    let toward = projects.taken == Some(Project::Church);
+    let beams = toward && projects.goods.iter().any(|&(good, _)| good == Good::Beam);
+    let maple = toward && projects.logs.iter().any(|piece| fits(CHURCH_MAPLE[3].0, piece));
+    if beams || (!maple && crate::shed::built(world)) { &CHURCH_BEAMS } else { &CHURCH_MAPLE }
+}
+
 /// Each part of the project taken with how many of it are still to come.
 pub fn still(world: &World) -> Vec<(Want, u32)> {
     let Some(project) = world.projects.taken else { return Vec::new() };
-    (project.parts().iter()).map(|&(want, count)| (want, count.saturating_sub(brought(world, want)))).collect()
+    (wants(world, project).iter()).map(|&(want, count)| (want, count.saturating_sub(brought(world, want)))).collect()
+}
+
+/// Whether the project taken waits on the money its last part is handed
+/// over with: the church's bell, and the money short of it.
+pub fn fee_short(world: &World) -> Option<u32> {
+    let fee = world.projects.taken?.fee(&world.tuning.projects);
+    (world.money < fee).then(|| fee - world.money)
+}
+
+/// How many more parts the project taken takes now: all it still wants, but
+/// the last while the money for its fee is short.
+fn may_take(world: &World) -> u32 {
+    let left = left(world);
+    if fee_short(world).is_some() { left.saturating_sub(1) } else { left }
 }
 
 /// How many parts the project taken still wants, in all.
@@ -371,7 +482,8 @@ pub fn left(world: &World) -> u32 {
     still(world).iter().map(|&(_, count)| count).sum()
 }
 
-/// How many parts `project` wants, in all.
+/// How many parts `project` wants, in all: the church's beams or maple the
+/// same two.
 pub fn total(project: Project) -> u32 {
     project.parts().iter().map(|&(_, count)| count).sum()
 }
@@ -421,6 +533,9 @@ pub fn in_zone(world: &World) -> bool {
 /// Whether `a` in the zone would take what is in the arms: some of it is
 /// wanted.
 pub fn takes_from_hands(world: &World) -> bool {
+    if may_take(world) == 0 {
+        return false;
+    }
     match (&world.carry, world.arms) {
         (Some(piece), _) => wants_piece(world, piece),
         (None, Some(arms)) => wants_good(world, arms.good) > 0,
@@ -440,7 +555,7 @@ pub fn bring_from_hands(world: &mut World, events: &mut Vec<Event>) {
     if let Some(piece) = world.carry.take() {
         bring_log(world, project, piece, events);
     } else if let Some(arms) = world.arms {
-        let count = wants_good(world, arms.good).min(arms.count);
+        let count = wants_good(world, arms.good).min(arms.count).min(may_take(world));
         haul::drop_from_arms(world, count);
         bring_goods(world, project, arms.good, count, events);
     }
@@ -467,7 +582,8 @@ pub fn on_bed(world: &World) -> u32 {
             };
             held.min(count)
         })
-        .sum()
+        .sum::<u32>()
+        .min(may_take(world))
 }
 
 /// Unloads what the project taken still wants off the bed of the truck parked
@@ -480,8 +596,10 @@ pub fn take_from_bed(world: &mut World, events: &mut Vec<Event>) -> u32 {
         return 0;
     }
     let mut moved = 0;
+    let mut allowed = may_take(world);
     for (want, count) in still(world) {
-        let mut count = count;
+        let mut count = count.min(allowed);
+        let before = moved;
         let Some(truck) = world.truck.as_mut() else { return moved };
         match want {
             Want::Goods(good) => {
@@ -514,6 +632,7 @@ pub fn take_from_bed(world: &mut World, events: &mut Vec<Event>) -> u32 {
                 }
             }
         }
+        allowed -= moved - before;
         if world.projects.taken.is_none() {
             break;
         }
@@ -555,7 +674,8 @@ fn bring_goods(world: &mut World, project: Project, good: Good, count: u32, even
 }
 
 /// With every part in, the project is a bare frame, the parts used up; its
-/// speaker pays and thanks the logger, come to see it.
+/// fee leaves the money, its speaker pays and thanks the logger, come to see
+/// it.
 fn frame_if_whole(world: &mut World, project: Project, events: &mut Vec<Event>) {
     if left(world) > 0 {
         return;
@@ -566,7 +686,8 @@ fn frame_if_whole(world: &mut World, project: Project, events: &mut Vec<Event>) 
     projects.goods.clear();
     projects.framed = Some(project);
     let pay = project.pay(&world.tuning.projects);
-    world.money = world.money.saturating_add(pay);
+    let fee = project.fee(&world.tuning.projects);
+    world.money = world.money.saturating_sub(fee).saturating_add(pay);
     events.push(Event::ProjectFramed {
         project,
         pay,
@@ -588,13 +709,14 @@ pub fn morning(world: &mut World, events: &mut Vec<Event>) {
     town::reshape(world);
 }
 
-/// Puts everything `project` asks for in at once, as if brought: for a test
-/// or a start that has it framed.
+/// Puts everything `project` asks for in at once, as if brought, with the
+/// money for its fee: for a test or a start that has it framed.
 pub fn deliver(world: &mut World, project: Project, events: &mut Vec<Event>) {
     world.projects.taken = Some(project);
     world.projects.logs.clear();
     world.projects.goods.clear();
-    for &(want, count) in project.parts() {
+    world.money = world.money.max(project.fee(&world.tuning.projects));
+    for &(want, count) in wants(world, project) {
         if let Want::Goods(good) = want {
             world.projects.goods.push((good, count));
         } else if let Want::Logs(species, half_meters) | Want::Longer(species, half_meters) = want {
@@ -661,6 +783,86 @@ pub fn show_line(who: Who) -> &'static str {
     }
 }
 
+/// Whether this morning is the church's (D88, M18d): the morning it stands,
+/// when Mabel and Otto renew their vows, and every `MARKET_EVERY` days after,
+/// `CHURCH_AFTER_MARKET` days after a market day once the market is back.
+pub fn church_day(world: &World) -> bool {
+    let Some(from) = stood(world, Project::Church) else { return false };
+    let day = world.clock.day;
+    if day < from {
+        return false;
+    }
+    let market = world.quests.market_from;
+    let anchor = if crate::quests::done(world, crate::quests::Quest::Market) && market > 0 {
+        market + CHURCH_AFTER_MARKET
+    } else {
+        from
+    };
+    day == from || (day + MARKET_EVERY - anchor % MARKET_EVERY).is_multiple_of(MARKET_EVERY)
+}
+
+/// Whether this is the morning the church stood: Mabel and Otto's vows.
+pub fn vows_day(world: &World) -> bool {
+    stood(world, Project::Church) == Some(world.clock.day)
+}
+
+/// Where `who` stands on the church's morning: in its yard, but Mabel and
+/// Otto before its door the morning of their vows.
+pub fn church_spot(world: &World, who: Who) -> crate::folk::Spot {
+    use crate::folk::Spot;
+    match who {
+        Who::Mabel if vows_day(world) => Spot::Vows(0),
+        Who::Otto if vows_day(world) => Spot::Vows(1),
+        _ => Spot::Yard(who as u8),
+    }
+}
+
+/// What each of the townsfolk says first on the church's morning, and on the
+/// morning of the vows.
+pub fn church_line(world: &World, who: Who) -> &'static str {
+    if vows_day(world) {
+        return match who {
+            Who::Mabel => "Forty years today, dear. And a church to say it in. Stay for it!",
+            Who::Otto => "Forty years. Thought I'd built the surprise. You built the church.",
+            Who::June => "Mabel and Otto, at the door! I haven't cried at a wedding in years.",
+            Who::Hank => "Otto's got a collar on. Never seen it. Don't tell him I said.",
+            Who::Rosa => "The whole town in one yard, child. Like it was. Like it was.",
+            Who::Nell => "Mum said everyone came to the last one. Now I see why.",
+            Who::Teo => "Gran's crying. I'm not. It's the sawdust. From your beams.",
+        };
+    }
+    match who {
+        Who::Mabel => "Church this morning, dear. Otto rang the bell himself. Twice.",
+        Who::Otto => "Bell's sound. Rang it at dawn. Mabel says I rang it too long.",
+        Who::June => "The children sing at church now. Badly. Lovely, though.",
+        Who::Hank => "Church. I stand at the back. Near the door. Old habit.",
+        Who::Rosa => "My mother was married here. Well, where it stands now.",
+        Who::Nell => "Church in the morning, the farm after. Like at home.",
+        Who::Teo => "I check the pews every week. They don't creak. Good benches.",
+    }
+}
+
+/// The church's bell, rung `BELL_STROKES` times at the start of dusk and of
+/// dawn once the church stands, heard in town where it hangs (D38).
+pub fn step(world: &World, events: &mut Vec<Event>) {
+    if !built(world, Project::Church) {
+        return;
+    }
+    let tick = world.clock.tick;
+    let [dusk, _, dawn, _] = world.tuning.clock.bounds();
+    let rings = [dusk, dawn].iter().any(|&from| {
+        tick >= from && tick - from < BELL_STROKES * BELL_EVERY && (tick - from).is_multiple_of(BELL_EVERY)
+    });
+    if rings && let Some(at) = bell(&world.town.map) {
+        events.push(Event::ChurchBell { x: at.x, y: at.y });
+    }
+}
+
+/// Where the church's bell hangs, in the world.
+pub fn bell(map: &Map) -> Option<Vec2> {
+    base(map, Project::Church).map(|at| at + BELL)
+}
+
 /// The lines of `who`'s talk remembering projects they spoke for, standing.
 pub fn remembered(world: &World, who: Who) -> Vec<&'static str> {
     (world.projects.built.iter())
@@ -691,8 +893,11 @@ pub fn frame(world: &World, project: Project) -> u32 {
 
 /// The sprite and frame `project`'s lot is drawn with now: the stage's own,
 /// or a home's lot and frame, and standing, its own of `LANE_HOME`; the
-/// nursery's own, standing with its bed as the shelves are.
+/// nursery's own, standing with its bed as the shelves are; the church's own.
 pub fn look(world: &World, project: Project) -> (&'static str, u32) {
+    if project == Project::Church {
+        return (CHURCH, frame(world, project));
+    }
     if project == Project::Nursery {
         return match frame(world, project) {
             STANDING_FRAME => (NURSERY, bed(world)),
@@ -833,11 +1038,11 @@ pub fn check(world: &World) -> Result<(), String> {
                 return Err(format!("{project:?} is taken and framed or standing"));
             }
             for piece in &projects.logs {
-                if !project.parts().iter().any(|&(want, _)| fits(want, piece)) {
+                if !wants(world, project).iter().any(|&(want, _)| fits(want, piece)) {
                     return Err(format!("log {} of {} half meters by the {project:?}'s lot is not wanted", piece.id, piece.half_meters));
                 }
             }
-            for &(want, count) in project.parts() {
+            for &(want, count) in wants(world, project) {
                 if brought(world, want) > count {
                     return Err(format!("{} of {want:?} brought toward the {project:?}, more than {count}", brought(world, want)));
                 }

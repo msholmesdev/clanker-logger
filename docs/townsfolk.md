@@ -48,6 +48,8 @@ The game can ask for three kinds of thing today:
 - "I read the board first thing. Somebody has to know what's going on!"
 - "Otto thinks I don't know he's up to something. Forty years, dear."
 
+**For the town (D88, M18d).** Mabel speaks for the church at the lane's end, Otto's surprise turned into a town's: 24 pine logs of 4 m, 8 maple of 3 m, the workshop's 4 benches for pews and 2 oak beams for the roof (or 6 m maple, before the saw shed), $4,500, with the town's $1,000 for the bell handed over with the last part. Waiting: "Pine, maple, the pews, two big beams. Otto's saving for the bell." Her thanks: "All of it, and the bell paid for! It stands by morning, dear. Here." Standing, she remembers it: "Forty years, and we said it all again. In your church, dear." The morning it stands, she and Otto renew their vows at its door, she on its west side, he on its east, with everyone else in the yard.
+
 ## Otto
 
 **Who.** 74. He drove the log train on the line past the homestead for thirty years and was never late; the train that still runs every three minutes is how he keeps time. Dry, exact, proud of a job done right, quietly romantic. Keeps the works of the old station clock in a drawer.
@@ -78,6 +80,8 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - "Forty years wed come spring. A man ought to mark that, I'd say."
 - "This square wants a clock. I've the works in a drawer. Need a post."
 - "Hank says trucks beat trains. Hank says a lot of things."
+
+**For the town (D88, M18d).** Otto's anniversary comes good at the church Mabel speaks for. He rings its bell, three strokes at dawn and at dusk. On the vows morning: "Forty years. Thought I'd built the surprise. You built the church." On a church morning after: "Bell's sound. Rang it at dawn. Mabel says I rang it too long."
 
 ## June
 
@@ -245,5 +249,8 @@ A suggested order over a game, by what the logger can make when:
 - **Once maple is known:** Otto 3, Hank 3, Rosa 3, last of all: market day.
 - **Down the lane, once Rosa's homes stand (D88):** Nell 1 and Teo 1 in pine, then their maple asks.
 - **For the town, once maple and oak are known and the homes stand:** Hank's nursery, before Otto's and Hank's seed asks if they are not done yet.
+- **Last, once maple is known and the homes stand:** Mabel and Otto's church, with the bell's $1,000 on hand for its last part.
+
+**The church's morning (D88, M18d).** Once the church stands, everyone spends the morning in its yard, from a little after dawn until about two minutes into the day, on the morning it stands and every seventh day after (five days after market day once the market is back), and then goes on with their day. Each has a line for it, said first when spoken to that morning: on the vows morning, June: "Mabel and Otto, at the door! I haven't cried at a wedding in years."; Hank: "Otto's got a collar on. Never seen it. Don't tell him I said."; Rosa: "The whole town in one yard, child. Like it was. Like it was."; Nell: "Mum said everyone came to the last one. Now I see why."; Teo: "Gran's crying. I'm not. It's the sawdust. From your beams." On the mornings after, June: "The children sing at church now. Badly. Lovely, though."; Hank: "Church. I stand at the back. Near the door. Old habit."; Rosa: "My mother was married here. Well, where it stands now."; Nell: "Church in the morning, the farm after. Like at home."; Teo: "I check the pews every week. They don't creak. Good benches."; Mabel: "Church this morning, dear. Otto rang the bell himself. Twice."
 
 Every person's lines hint at their next ask; once it is done, the quest session may swap the line for one that remarks on it.
