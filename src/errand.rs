@@ -3,9 +3,10 @@
 //! comes in at the street's east end, `TRUCK_IN`, where its menu opens on the
 //! Drive tab: the town's stops, a cell before each shopfront and each home and
 //! on the square, and Home. In town it is never steered: it keeps to the
-//! street's lower row, the lane, and drives itself along it to the stop picked,
-//! seen, at the truck's speed, stopping short of anyone in its way and waiting,
-//! as the train does (D28). At the stop it is parked, its footprint solid to the
+//! street's lower row, and since D88 to the lane south off it, turning where
+//! they meet, and drives itself along them to the stop picked, seen, at the
+//! truck's speed, stopping short of anyone in its way and waiting, as the
+//! train does (D28). At the stop it is parked, its footprint solid to the
 //! logger and the townsfolk, who walk round it, and the logger gets out on the
 //! side of the place.
 //!
@@ -26,7 +27,8 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::folk::{Say, Talk, Who};
-use crate::player::{BEAT_START, BODY_H, STEPS_PER_S};
+use crate::player::{BEAT_START, BODY_H, BODY_W, STEPS_PER_S};
+use crate::projects;
 use crate::quests::{self, Quest};
 use crate::truck::{self, Truck};
 use crate::{Armful, Event, Facing, Menu, Player, Store, Tab, World, camera, haul, town};
@@ -42,6 +44,14 @@ pub enum Stop {
     Garage,
     Hardware,
     Farm,
+    /// The lot of the stage, south of the street (D88).
+    Stage,
+    /// The home east of the lane, down it (D88, M18b).
+    LaneEast,
+    /// The home west of the lane, down it.
+    LaneWest,
+    /// The church at the lane's end, level with its yard (D88, M18d).
+    Church,
     /// June's home.
     Home2,
     /// Rosa's home, south of the street.
@@ -55,11 +65,15 @@ pub enum Stop {
 
 impl Stop {
     /// Every stop, from the street's east end, where the truck comes in, west.
-    pub const ALL: [Stop; 9] = [
+    pub const ALL: [Stop; 13] = [
         Stop::Goods,
         Stop::Garage,
         Stop::Hardware,
         Stop::Farm,
+        Stop::Stage,
+        Stop::LaneEast,
+        Stop::LaneWest,
+        Stop::Church,
         Stop::Home2,
         Stop::Home4,
         Stop::Square,
@@ -67,13 +81,17 @@ impl Stop {
         Stop::Home1,
     ];
 
-    /// Its spawn on the lane in `town.map`.
+    /// Its spawn in `town.map`, on the street's lower row or the lane.
     pub fn spawn(self) -> &'static str {
         match self {
             Stop::Goods => "stop_goods",
             Stop::Garage => "stop_garage",
             Stop::Hardware => "stop_hardware",
             Stop::Farm => "stop_farm",
+            Stop::Stage => "stop_stage",
+            Stop::LaneEast => "stop_lane_east",
+            Stop::LaneWest => "stop_lane_west",
+            Stop::Church => "stop_church",
             Stop::Home2 => "stop_home_2",
             Stop::Home4 => "stop_home_4",
             Stop::Square => "stop_square",
@@ -89,6 +107,10 @@ impl Stop {
             Stop::Garage => "Garage",
             Stop::Hardware => "Hardware",
             Stop::Farm => "Farm",
+            Stop::Stage => "The stage",
+            Stop::LaneEast => "Lane, east",
+            Stop::LaneWest => "Lane, west",
+            Stop::Church => "The church",
             Stop::Home2 => "June's",
             Stop::Home4 => "Rosa's",
             Stop::Square => "The square",
@@ -108,21 +130,30 @@ impl Stop {
         }
     }
 
-    /// The home it is before, 0 to 3, if any.
+    /// The home it is before, 0 to 5, if any.
     pub fn home(self) -> Option<usize> {
         match self {
             Stop::Home1 => Some(0),
             Stop::Home2 => Some(1),
             Stop::Home3 => Some(2),
             Stop::Home4 => Some(3),
+            Stop::LaneWest => Some(4),
+            Stop::LaneEast => Some(5),
             _ => None,
         }
+    }
+
+    /// Whether it is down the lane, off the street (D88): the truck turns
+    /// down the lane to it and stands facing down, and the logger gets out
+    /// on its place's side, west or east.
+    pub fn on_lane(self) -> bool {
+        matches!(self, Stop::LaneWest | Stop::LaneEast | Stop::Church)
     }
 
     /// Whether its place is south of the street, so the logger gets out below
     /// the truck.
     pub fn south(self) -> bool {
-        matches!(self, Stop::Home3 | Stop::Home4)
+        matches!(self, Stop::Home3 | Stop::Home4 | Stop::Stage)
     }
 
     /// Whether `who` lives at it.
@@ -160,9 +191,11 @@ impl Dest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Errand {
-    /// The middle of its footprint, in whole pixels, on the lane.
+    /// The middle of its footprint, in whole pixels, on the street's lower
+    /// row or the lane's line.
     pub at: (i32, i32),
-    /// The way it faces: along the street, left or right.
+    /// The way it faces: along the street, left or right, or the lane, up or
+    /// down.
     pub facing: Facing,
     /// The stop it stands at; none at the street's end.
     pub stop: Option<Stop>,
@@ -172,6 +205,10 @@ pub struct Errand {
     pub beat: u32,
 }
 
+/// The town's spawn where the street meets the lane (D88): the truck turns
+/// there, its middle on the line between the lane's two cells.
+pub const LANE_TURN: &str = "lane_turn";
+
 /// The middle of a cell of the town's spawn `spawn`, in whole pixels.
 fn spawn_middle(map: &Map, spawn: &str) -> (i32, i32) {
     let cell = (map.spawns_of(spawn).next()).unwrap_or_else(|| panic!("town.map has a `{spawn}`"));
@@ -179,9 +216,48 @@ fn spawn_middle(map: &Map, spawn: &str) -> (i32, i32) {
     (middle.x as i32, middle.y as i32)
 }
 
-/// Where the truck stands at `stop`: its middle.
+/// Where the truck turns between the street and the lane: on the street's
+/// lower row, between the lane's two cells.
+pub fn lane_turn(map: &Map) -> (i32, i32) {
+    let cell = (map.spawns_of(LANE_TURN).next()).unwrap_or_else(|| panic!("town.map has a `{LANE_TURN}`"));
+    let rect = map.cell_rect(cell);
+    (rect.right() as i32, rect.center().y as i32)
+}
+
+/// Where the truck stands at `stop`: its middle; down the lane, on the line
+/// between its two cells.
 pub fn stop_at(map: &Map, stop: Stop) -> (i32, i32) {
-    spawn_middle(map, stop.spawn())
+    let (x, y) = spawn_middle(map, stop.spawn());
+    match stop.on_lane() {
+        true => (lane_turn(map).0, y),
+        false => (x, y),
+    }
+}
+
+/// Where the truck drives next from `at`, bound for `target`: off the lane,
+/// up it to the turn first; onto it, along the street to the turn first; or
+/// straight there. The two always differ along one way only.
+pub fn waypoint(map: &Map, at: (i32, i32), target: (i32, i32)) -> (i32, i32) {
+    let turn = lane_turn(map);
+    let on_street = at.1 == turn.1;
+    match (on_street, target.1 == turn.1) {
+        (true, true) => target,
+        (true, false) if at.0 != turn.0 => turn,
+        (false, true) => turn,
+        _ => target,
+    }
+}
+
+/// The way the truck faces driving from `at` toward `to`, or `facing` if
+/// there.
+fn heading(at: (i32, i32), to: (i32, i32), facing: Facing) -> Facing {
+    match ((to.0 - at.0).signum(), (to.1 - at.1).signum()) {
+        (1, _) => Facing::Right,
+        (-1, _) => Facing::Left,
+        (_, 1) => Facing::Down,
+        (_, -1) => Facing::Up,
+        _ => facing,
+    }
 }
 
 /// Where the truck comes in and goes out: the street's east end.
@@ -383,6 +459,15 @@ pub fn delivers(world: &World, load: Load) -> Option<Quest> {
     })
 }
 
+/// Whether the project of the town taken still wants a load (D88).
+pub fn site_wants(world: &World, load: Load) -> bool {
+    let Some(truck) = &world.truck else { return false };
+    match load {
+        Load::Piece(index) => truck.load.get(index).is_some_and(|piece| projects::wants_piece(world, piece)),
+        Load::Goods(index) => truck.goods.get(index).is_some_and(|goods| projects::wants_good(world, goods.good) > 0),
+    }
+}
+
 /// The stop where `who` lives.
 pub fn home_stop(who: Who) -> Stop {
     (Stop::ALL.into_iter()).find(|stop| stop.lives(who)).unwrap_or(Stop::Square)
@@ -405,6 +490,15 @@ pub enum BedOffer {
     TooHeavy(u32),
     /// The logger is in the driver's seat: the bed is unloaded once out.
     Seated,
+    /// Unload what the project of the town taken still wants onto its lot,
+    /// parked at its stop (D88).
+    Site,
+    /// It is the last the project taken wants, but the money for its fee is
+    /// short this many dollars (M18d).
+    FeeShort(u32),
+    /// It is for the project of the town taken, too heavy to lift: it is
+    /// unloaded at its lot (D88).
+    ToSite,
 }
 
 /// What `a` would do on the Bed tab's row `row`, if it has one.
@@ -415,6 +509,16 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
     }
     if let Some(quest) = delivers(world, load) {
         return Some(BedOffer::Deliver(quest));
+    }
+    let for_site = site_wants(world, load);
+    if for_site && projects::truck_at_lot(world) {
+        // The last part waits on the money for its fee (M18d).
+        if projects::on_bed(world) == 0
+            && let Some(short) = projects::fee_short(world)
+        {
+            return Some(BedOffer::FeeShort(short));
+        }
+        return Some(BedOffer::Site);
     }
     let asked = asked_for(world, load);
     if let Some(quest) = asked
@@ -427,6 +531,9 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
         let tuning = &world.tuning.haul;
         let kg = tuning.kg(piece.species, piece.half_meters);
         if kg > tuning.limit_kg {
+            if asked.is_none() && for_site {
+                return Some(BedOffer::ToSite);
+            }
             return Some(asked.map_or(BedOffer::TooHeavy(kg), BedOffer::Elsewhere));
         }
     }
@@ -454,6 +561,17 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             true
         }
         BedOffer::Seated => false,
+        BedOffer::FeeShort(_) => {
+            projects::take_from_bed(world, events);
+            false
+        }
+        BedOffer::Site => {
+            projects::take_from_bed(world, events);
+            if world.town.talk.is_none() {
+                world.menu = None;
+            }
+            true
+        }
         BedOffer::Fee(quest, _) => {
             let who = quest.giver();
             events.push(Event::Reminded { who, quest });
@@ -461,7 +579,7 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             world.town.talk = Some(Talk { who, say: Say::Waiting(quest) });
             true
         }
-        BedOffer::Elsewhere(_) => {
+        BedOffer::Elsewhere(_) | BedOffer::ToSite => {
             let kg = match load {
                 Load::Piece(index) => world.truck.as_ref().map_or(0, |truck| {
                     let piece = &truck.load[index];
@@ -531,9 +649,8 @@ pub fn drive_to(world: &mut World, row: usize, events: &mut Vec<Event>) {
     let Some(truck) = world.truck.as_mut() else { return };
     let Some(errand) = truck.errand.as_mut() else { return };
     errand.to = Some(dest);
-    if target.0 != errand.at.0 {
-        errand.facing = if target.0 < errand.at.0 { Facing::Left } else { Facing::Right };
-    }
+    let next = waypoint(&world.town.map, errand.at, target);
+    errand.facing = heading(errand.at, next, errand.facing);
     errand.beat = BEAT_START;
     let (at, facing) = (errand.at, errand.facing);
     if !truck.driven {
@@ -574,25 +691,27 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
     moved.beat += speed;
     let whole = moved.beat / STEPS_PER_S;
     moved.beat %= STEPS_PER_S;
-    let way = (target.0 - moved.at.0).signum();
     for _ in 0..whole {
-        if moved.at.0 == target.0 {
+        if moved.at == target {
             break;
         }
-        let next = (moved.at.0 + way, moved.at.1);
-        let trailer = crate::truck_trailer::town_rect_at(world, next, moved.facing);
-        if someone_in(world, truck::footprint(next, moved.facing)) || trailer.is_some_and(|rect| someone_in(world, rect)) {
+        let toward = waypoint(&world.town.map, moved.at, target);
+        let facing = heading(moved.at, toward, moved.facing);
+        let (dx, dy) = facing.delta();
+        let next = (moved.at.0 + dx, moved.at.1 + dy);
+        let trailer = crate::truck_trailer::town_rect_at(world, next, facing);
+        if someone_in(world, truck::footprint(next, facing)) || trailer.is_some_and(|rect| someone_in(world, rect)) {
             moved.beat = BEAT_START;
             break;
         }
-        moved.at = next;
+        (moved.at, moved.facing) = (next, facing);
     }
     if let Some(truck) = world.truck.as_mut() {
         truck.errand = Some(moved);
     }
     truck::seat_at(&mut world.player, moved.at, moved.facing);
     world.player.idle = world.player.idle.saturating_add(1);
-    if moved.at.0 != target.0 {
+    if moved.at != target {
         return;
     }
     match dest {
@@ -619,7 +738,16 @@ pub fn exit_spot(world: &World) -> Option<((i32, i32), Facing)> {
     let x = errand.at.0;
     let above = ((x, rect.y as i32), Facing::Up);
     let below = ((x, rect.bottom() as i32 + BODY_H), Facing::Down);
-    let sides = if errand.stop.is_some_and(Stop::south) { [below, above] } else { [above, below] };
+    // Down the lane (D88), beside it: west or east, level with its back.
+    let foot = rect.y as i32 + BODY_H + 1;
+    let west = ((rect.x as i32 - BODY_W / 2 - 1, foot), Facing::Left);
+    let east = ((rect.right() as i32 + BODY_W / 2 + 1, foot), Facing::Right);
+    let sides = match errand.stop {
+        Some(Stop::LaneWest | Stop::Church) => [west, east],
+        Some(Stop::LaneEast) => [east, west],
+        Some(stop) if stop.south() => [below, above],
+        _ => [above, below],
+    };
     let map = &world.town.map;
     sides.into_iter().find(|&(feet, _)| {
         let body = crate::cow::body_at(feet);
@@ -687,7 +815,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
 }
 
 /// The truck is in town only with the logger there or on the trip; it keeps
-/// to the lane, on the town's open cells, facing along the street; and it is
+/// to the street's lower row facing along it, or the lane's line facing up
+/// or down it, on the town's open cells; and it is
 /// bound somewhere only with the logger at the wheel.
 pub fn check(world: &World) -> Result<(), String> {
     let Some(truck) = &world.truck else { return Ok(()) };
@@ -695,12 +824,14 @@ pub fn check(world: &World) -> Result<(), String> {
     if !town::here(world) && !town::traveling(world) {
         return Err("the truck is in town without the logger".to_string());
     }
-    if !errand.facing.is_across() {
-        return Err(format!("the truck in town faces {:?}, across the street", errand.facing));
-    }
-    let lane = way_in(&world.town.map).1;
-    if errand.at.1 != lane {
-        return Err(format!("the truck in town at {:?}, off the lane's row {lane}", errand.at));
+    let turn = lane_turn(&world.town.map);
+    let on_street = errand.at.1 == turn.1 && errand.facing.is_across();
+    let on_lane = errand.at.0 == turn.0 && errand.at.1 >= turn.1 && !errand.facing.is_across();
+    if !on_street && !on_lane {
+        return Err(format!(
+            "the truck in town at {:?} facing {:?}, off the street's row {} and the lane's line {}",
+            errand.at, errand.facing, turn.1, turn.0
+        ));
     }
     if !truck::fits(&world.town.map, truck::footprint(errand.at, errand.facing)) {
         return Err(format!("the truck in town at {:?} is off the map or on a solid cell", errand.at));

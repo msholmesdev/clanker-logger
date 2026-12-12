@@ -4,7 +4,7 @@
 use engine::prelude::*;
 use serde::Serialize;
 
-use crate::{Facing, Item, Tool, animals, errand, folk, giants, kiln, planting, quests, town, warehouse, workshop};
+use crate::{Facing, Good, Item, Tool, animals, errand, folk, giants, kiln, planting, projects, quests, town, warehouse, workshop};
 
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -262,6 +262,9 @@ pub enum Event {
     /// The crossing's lamps changed while it warns of a train: the bell rings
     /// there, at `x`, `y`.
     Bell { x: f32, y: f32 },
+    /// A stroke of the church's bell at dawn or dusk (D88, M18d), where it
+    /// hangs, at `x`, `y`.
+    ChurchBell { x: f32, y: f32 },
     /// The train stopped short of something on the track, its nose at `x`, `y`,
     /// and whistled.
     TrainHeld { x: f32, y: f32 },
@@ -302,6 +305,26 @@ pub enum Event {
     /// Some of what an ask wants was handed over, not yet all (D59): `given`
     /// of it so far.
     Given { quest: quests::Quest, count: u32, given: u32 },
+    /// The logger took the town's `project` from the board (D88).
+    ProjectTaken { project: projects::Project },
+    /// `project` stays on the board: another of the town's is taken.
+    ProjectRefused { project: projects::Project },
+    /// A part of `project` was brought to its lot, a log `piece` or `count` of
+    /// `good`; `left` parts are still to come.
+    SiteGiven {
+        project: projects::Project,
+        piece: Option<u32>,
+        good: Option<Good>,
+        count: u32,
+        left: u32,
+    },
+    /// What was brought to `project`'s lot is nothing it still wants.
+    SiteRefused { project: projects::Project },
+    /// `project`'s last part came: it is a bare frame, and it paid `pay`;
+    /// there is `money` now.
+    ProjectFramed { project: projects::Project, pay: u32, money: u32 },
+    /// `project` stands, the morning after it was framed.
+    ProjectStood { project: projects::Project },
     /// Animal `animal`, a `kind`, was startled and bolted or flew off (D36).
     Startled { animal: u32, kind: animals::Kind },
     /// Animal `animal`, or an owl never seen, gave a call of `voice` at `x`, `y`:

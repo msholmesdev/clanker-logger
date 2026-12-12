@@ -22,6 +22,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W, DOWN_FRAMES, IDLE_FRAMES, SIDE_FRAMES, STEPS_PER_S, UP_FRAMES, WALK_FRAMES};
+use crate::projects::{self, Project};
 use crate::quests::{self, Quest};
 use crate::{Event, Facing, Menu, Store, Tab, World, town, trees};
 
@@ -64,10 +65,15 @@ pub enum Who {
     June,
     Hank,
     Rosa,
+    /// June's old pupil, back to farm (D88, M18b): in the west home down the
+    /// lane the morning after it stands.
+    Nell,
+    /// Rosa's grandchild, a carpenter: in the east home down the lane.
+    Teo,
 }
 
 impl Who {
-    pub const ALL: [Who; 5] = [Who::Mabel, Who::Otto, Who::June, Who::Hank, Who::Rosa];
+    pub const ALL: [Who; 7] = [Who::Mabel, Who::Otto, Who::June, Who::Hank, Who::Rosa, Who::Nell, Who::Teo];
 
     /// Their name, at the top of the talk box.
     pub fn name(self) -> &'static str {
@@ -77,6 +83,8 @@ impl Who {
             Who::June => "June",
             Who::Hank => "Hank",
             Who::Rosa => "Rosa",
+            Who::Nell => "Nell",
+            Who::Teo => "Teo",
         }
     }
 
@@ -88,17 +96,21 @@ impl Who {
             Who::June => "june",
             Who::Hank => "hank",
             Who::Rosa => "rosa",
+            Who::Nell => "nell",
+            Who::Teo => "teo",
         }
     }
 
-    /// Their home, from 0 to 3: the spawn `home_1` to `home_4`. Mabel and Otto
-    /// share the first.
+    /// Their home, from 0 to 5: the spawn `home_1` to `home_6`. Mabel and Otto
+    /// share the first; the last two are down the lane (D88).
     pub fn home(self) -> usize {
         match self {
             Who::Mabel | Who::Otto => 0,
             Who::June => 1,
             Who::Hank => 2,
             Who::Rosa => 3,
+            Who::Nell => 4,
+            Who::Teo => 5,
         }
     }
 
@@ -146,6 +158,22 @@ impl Who {
                 (560.0, Spot::Seat(1)),
                 (620.0, Spot::Home),
             ],
+            Who::Nell => &[
+                (0.0, Spot::Home),
+                (40.0, Spot::Door(Store::Farm)),
+                (150.0, Spot::Board),
+                (300.0, Spot::Door(Store::Garage)),
+                (470.0, Spot::Door(Store::Hardware)),
+                (585.0, Spot::Home),
+            ],
+            Who::Teo => &[
+                (0.0, Spot::Home),
+                (25.0, Spot::Door(Store::Hardware)),
+                (195.0, Spot::Seat(2)),
+                (320.0, Spot::Seat(0)),
+                (450.0, Spot::Door(Store::Farm)),
+                (590.0, Spot::Home),
+            ],
         }
     }
 
@@ -185,6 +213,20 @@ impl Who {
                 (60.0, Spot::Stall(0)),
                 (420.0, Spot::Seat(1)),
                 (620.0, Spot::Home),
+            ],
+            Who::Nell => &[
+                (0.0, Spot::Home),
+                (40.0, Spot::Door(Store::Farm)),
+                (250.0, Spot::Board),
+                (420.0, Spot::Seat(0)),
+                (585.0, Spot::Home),
+            ],
+            Who::Teo => &[
+                (0.0, Spot::Home),
+                (25.0, Spot::Door(Store::Hardware)),
+                (250.0, Spot::Well),
+                (420.0, Spot::Door(Store::Goods)),
+                (590.0, Spot::Home),
             ],
         }
     }
@@ -244,17 +286,39 @@ impl Who {
                 ("Mabel reads that board like scripture. Give her news to read.", None),
                 ("Hank was a wild boy. Ask him about the pond. He'll go red.", None),
             ],
+            Who::Nell => &[
+                ("I went off to the city at eighteen. Came back for the soil.", None),
+                ("June taught me to read under that tree. Now look at her.", None),
+                ("A farmhouse wants a table. A big one, for the whole lane.", Some(Quest::NellTable)),
+                ("I'll keep hens down the lane. Fence posts first, mind.", Some(Quest::NellPosts)),
+                ("The farm store sells me seed. I sell it eggs. Fair trade.", None),
+                ("Mabel still corrects my letters. I'm thirty-one!", None),
+                ("You can hear your saw from the lane, you know. All day.", None),
+                ("Teo hums when they work. Badly. I don't mind it.", None),
+            ],
+            Who::Teo => &[
+                ("Gran wrote every week. Come home, she said. So I did.", None),
+                ("I make things. Doors, frames, the odd cradle. Wood's wood.", None),
+                ("My workshop wants chairs I didn't make. Long story.", Some(Quest::TeoChairs)),
+                ("Bring me pine, 4 m, and I'll show you a proper joint.", Some(Quest::TeoLogs)),
+                ("Your bench at the square has a wobble. I won't tell.", None),
+                ("Gran says I've my grandfather's hands. Never met him.", None),
+                ("Otto times my sawing against the train. I'm faster.", None),
+                ("Nell's hens woke me at five. I'll build them a coop. Quiet.", None),
+            ],
         }
     }
 
     /// What they say first on a market day (D57).
     pub fn market_line(self) -> &'static str {
         match self {
-            Who::Mabel => "Market day, dear! All five of us out on the square. Honestly!",
+            Who::Mabel => "Market day, dear! The whole town out on the square. Honestly!",
             Who::Otto => "Market day. Opened at nine sharp. I checked the clock.",
             Who::June => "Market day! The children are selling the eggs they found!",
             Who::Hank => "Market day. Nothing to sell. Came for the company. Don't tell.",
             Who::Rosa => "Market day, child. The store pays half again for goods today.",
+            Who::Nell => "Market day! Eggs, two dozen. Mabel bought them all. Of course.",
+            Who::Teo => "Market day. I brought a spoon I carved. Sold it in a minute.",
         }
     }
 }
@@ -266,9 +330,14 @@ impl Who {
 /// from his jetty, and some mornings rows out in his boat, and sits on Rosa's
 /// fourth bench in the afternoon, and Mabel sits on Otto's bench by the roses
 /// on her way home, and with Otto on their porch at dusk once it has its
-/// chairs. The first is home, at morning; the last home, at dusk. No two
-/// people are bound for one spot at once.
+/// chairs. On a church morning (D88, M18d) everyone is at the church first
+/// (`church`). The first is home, at morning; the last home, at dusk. No two
+/// people are bound for one spot at once. Someone yet to move in down the lane
+/// (D88) keeps to the home that is not yet there, unseen.
 pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
+    if !projects::moved_in(world, who) {
+        return vec![(0.0, Spot::Home)];
+    }
     let done = |quest| quests::done(world, quest);
     if quests::market_day(world) {
         let mut day = who.market().to_vec();
@@ -279,7 +348,7 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
                 other => other,
             };
         }
-        return day;
+        return show(world, who, church(world, who, day));
     }
     let mut day: Vec<(f32, Spot)> = Vec::new();
     for &(at, spot) in who.usual() {
@@ -304,6 +373,35 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
             other => other,
         };
         day.push((at, spot));
+    }
+    show(world, who, church(world, who, day))
+}
+
+/// `day` as `who` keeps it on the church's morning (D88, M18d): from
+/// `CHURCH_FROM` they stand at its yard, or Mabel and Otto at its door the
+/// morning of their vows, and from `CHURCH_UNTIL` go where the day would have
+/// had them by then.
+fn church(world: &World, who: Who, mut day: Vec<(f32, Spot)>) -> Vec<(f32, Spot)> {
+    if !projects::church_day(world) {
+        return day;
+    }
+    let (from, until) = (projects::CHURCH_FROM, projects::CHURCH_UNTIL);
+    let after = (day.iter().rev()).find(|&&(at, _)| at <= until).map_or(Spot::Home, |&(_, spot)| spot);
+    day.retain(|&(at, _)| at < from || at > until);
+    day.push((from, projects::church_spot(world, who)));
+    day.push((until, after));
+    day.sort_by(|a, b| a.0.total_cmp(&b.0));
+    day
+}
+
+/// `day` as `who` keeps it on a show night at the stage (D88): what they
+/// would do from the show's start gives way to their place at it, and home
+/// after.
+fn show(world: &World, who: Who, mut day: Vec<(f32, Spot)>) -> Vec<(f32, Spot)> {
+    if projects::show_night(world) {
+        day.retain(|&(at, _)| at < projects::SHOW_FROM);
+        day.push((projects::SHOW_FROM, projects::show_spot(who)));
+        day.push((projects::SHOW_UNTIL, Spot::Home));
     }
     day
 }
@@ -354,6 +452,19 @@ pub enum Spot {
     ClockSide,
     /// Before a market stall, by its place among the `stall_front` spawns.
     Stall(u8),
+    /// Up on the stage, on a show night (D88).
+    Stage,
+    /// On a bench before the stage, by its place among the `stage_seat`
+    /// spawns.
+    StageSeat(u8),
+    /// Standing before the stage, by its place among the `audience` spawns.
+    Audience(u8),
+    /// Standing in the church's yard on its morning (M18d), by their place
+    /// among the `church_yard` spawns.
+    Yard(u8),
+    /// Before the church's door the morning of the vows, Mabel's 0 and
+    /// Otto's 1, facing each other.
+    Vows(u8),
 }
 
 impl Spot {
@@ -369,8 +480,19 @@ impl Spot {
             | Spot::Stool
             | Spot::Jetty
             | Spot::Boat
-            | Spot::SquareSeat => Facing::Down,
-            Spot::Home | Spot::Well | Spot::Board | Spot::Door(_) | Spot::ClockSide | Spot::Stall(_) => Facing::Up,
+            | Spot::SquareSeat
+            | Spot::Stage
+            | Spot::StageSeat(_) => Facing::Down,
+            Spot::Home
+            | Spot::Well
+            | Spot::Board
+            | Spot::Door(_)
+            | Spot::ClockSide
+            | Spot::Stall(_)
+            | Spot::Audience(_)
+            | Spot::Yard(_) => Facing::Up,
+            Spot::Vows(0) => Facing::Right,
+            Spot::Vows(_) => Facing::Left,
         }
     }
 
@@ -379,7 +501,7 @@ impl Spot {
     /// stool's one.
     pub fn sits(self) -> Option<f32> {
         match self {
-            Spot::Seat(_) | Spot::Garden | Spot::SquareSeat => Some(SIT_RIGHT),
+            Spot::Seat(_) | Spot::Garden | Spot::SquareSeat | Spot::StageSeat(_) => Some(SIT_RIGHT),
             Spot::Porch(_) | Spot::Stool => Some(0.0),
             _ => None,
         }
@@ -491,6 +613,8 @@ pub enum Say {
     Thanks(Quest),
     /// How much of an ask they have now, taking a part of it (D59).
     Given(Quest),
+    /// Their thanks, the last part of a project of the town brought (D88).
+    Framed(Project),
 }
 
 /// The talk box, while it is open: who, and what they said.
@@ -519,15 +643,30 @@ impl Talk {
                 let (given, count) = (quests::given(world, quest), quest.wants().1);
                 format!("Thank you! That's {given} of {count}. The rest when you can.")
             }
+            Say::Framed(project) => project.thanks().to_string(),
         }
     }
 }
 
-/// The lines of `who`'s talk: on market day theirs for it first (D57); then
-/// their own, but those hinting at an ask done (D57); then one remembering
-/// each ask of theirs done (D55).
+/// The lines of `who`'s talk: on a show night theirs for it first (D88), and
+/// on the church's morning theirs for it (M18d), and
+/// what they hope for of a project of the town taken that they speak for, and
+/// on market day theirs for it (D57); then their own, but those hinting at an
+/// ask done (D57); then one remembering each ask of theirs done (D55) and
+/// each project of the town they asked for standing (D88).
 pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
     let mut lines = Vec::new();
+    if projects::show_night(world) {
+        lines.push(projects::show_line(who));
+    }
+    if projects::church_day(world) {
+        lines.push(projects::church_line(world, who));
+    }
+    if let Some(project) = world.projects.taken
+        && project.speaker() == who
+    {
+        lines.push(project.waiting());
+    }
     if quests::market_day(world) {
         lines.push(who.market_line());
     }
@@ -537,6 +676,7 @@ pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
         }
     }
     lines.extend(quests::remembered(world, who));
+    lines.extend(projects::remembered(world, who));
     lines
 }
 
@@ -579,6 +719,11 @@ pub fn spot_cell(map: &Map, who: Who, spot: Spot) -> Cell {
         Spot::SquareSeat => first("square_seat", 0),
         Spot::ClockSide => first("clock_side", 0),
         Spot::Stall(index) => first("stall_front", index as usize),
+        Spot::Stage => first(projects::SIDE, 0),
+        Spot::StageSeat(index) => first(projects::SEAT, index as usize),
+        Spot::Audience(index) => first(projects::AUDIENCE, index as usize),
+        Spot::Yard(index) => first(projects::YARD, index as usize),
+        Spot::Vows(index) => first(projects::VOWS, index as usize),
         Spot::Door(store) => {
             // Before the shopfront's first window, a cell left of its door.
             let cell = first(store.spawn(), 0);
@@ -957,6 +1102,9 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     }
     if let (true, Some(right)) = (folk.sitting(), folk.goal.sits()) {
         at += vec2(right, -SIT_UP);
+    }
+    if folk.goal == Spot::Stage && folk.arrived() {
+        at -= vec2(0.0, projects::ON_STAGE);
     }
     d.sprite(folk.who.sprite(), at)
         .frame(folk.frame(2 * tuning.walk_frame_steps, tuning.idle_frame_steps))

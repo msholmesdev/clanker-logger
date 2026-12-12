@@ -1,0 +1,310 @@
+//! Mabel and Otto's church at the lane's end (D88, M18d): posted once the
+//! second home down the lane stands and maple has reached stock; built from
+//! 4 m pine, 3 m maple, four benches and the saw shed's two oak beams, or two
+//! maple logs of 6 m while the shed is not built, the heavy logs off the
+//! truck at its own stop on the lane; its last part handed over with the
+//! $1,000 for its bell; standing the next morning, its bell ringing at dawn
+//! and dusk; Mabel and Otto renewing their vows before its door that morning
+//! with the town in its yard, and the town gathering there every seventh
+//! morning after.
+
+mod common;
+
+
+use common::{A, DOWN, draw_list, held, no_calls, press, priced, world_at};
+use engine::prelude::*;
+use logger::errand::{Dest, Stop};
+use logger::folk::{self, Spot, Who};
+use logger::hud::{hints, line};
+use logger::menu::Tab;
+use logger::projects::{self, Project};
+use logger::quests::{Quest, Want};
+use logger::shed::Shed;
+use logger::{Event, Facing, Good, Piece, Species, World, clock, sound};
+
+fn log(world: &mut World, species: Species, half_meters: u32) -> Piece {
+    Piece { id: world.ids.next_id(), species, tree: 0, half_meters, crown: false }
+}
+
+fn mornings(world: &mut World, count: u32) -> Vec<Event> {
+    let mut events = Vec::new();
+    for _ in 0..count {
+        clock::morning(world, false, &mut events);
+    }
+    world.check_invariants().unwrap();
+    events
+}
+
+/// Picks `dest` on the Drive tab and drives there.
+fn drive(world: &mut World, dest: Dest) {
+    assert_eq!(world.menu.map(|menu| menu.tab), Some(Tab::Drive));
+    let row = Dest::all().iter().position(|&held| held == dest).unwrap();
+    while (world.menu.unwrap().row as usize) < row {
+        press(world, DOWN);
+    }
+    no_calls(press(world, A));
+}
+
+/// The `church` start, driven to the church's stop and parked.
+fn parked_at_church() -> World {
+    let mut world = World::new(1, priced("church"));
+    assert_eq!(world.projects.taken, Some(Project::Church));
+    drive(&mut world, Dest::Stop(Stop::Church));
+    for _ in 0..12_000 {
+        let events = held(&mut world, Input::NONE, 1);
+        world.check_invariants().unwrap();
+        if events.contains(&Event::Parked { stop: Stop::Church }) {
+            return world;
+        }
+    }
+    panic!("never parked at the church");
+}
+
+/// `homes_built` with the church taken and the logger in its zone, facing it.
+fn in_zone() -> World {
+    let mut world = world_at("homes_built");
+    world.known.push(Species::Maple);
+    world.projects.taken = Some(Project::Church);
+    let zone = projects::zone(&world.town.map, Project::Church);
+    world.player = logger::Player::standing_at((zone.center().x as i32, zone.bottom() as i32 - 1));
+    world.player.facing = Facing::Up;
+    world
+}
+
+/// Everything the church wants brought but one 4 m pine log.
+fn all_but_a_pine(world: &mut World) {
+    for &(want, count) in projects::wants(world, Project::Church) {
+        let count = if want == Want::Logs(Species::Pine, 8) { count - 1 } else { count };
+        match want {
+            Want::Goods(good) => world.projects.goods.push((good, count)),
+            Want::Logs(species, half_meters) | Want::Longer(species, half_meters) => {
+                for _ in 0..count {
+                    let piece = log(world, species, half_meters);
+                    world.projects.logs.push(piece);
+                }
+            }
+        }
+    }
+    assert_eq!(projects::left(world), 1);
+}
+
+/// `church_built` at `tick`, the townsfolk settled where their day has them.
+fn church_at(day_offset: u32, seconds: f32) -> World {
+    let mut world = world_at("church_built");
+    world.clock.day += day_offset;
+    world.clock.tick = (seconds * 60.0) as u32;
+    world.town.folk = folk::settle(&world, world.clock.tick);
+    world
+}
+
+#[test]
+fn the_church_is_posted_once_the_homes_stand_and_maple_is_known() {
+    let mut world = world_at("homes_built");
+    assert!(!projects::posted(&world, Project::Church), "not before maple");
+    world.known.push(Species::Maple);
+    assert!(projects::posted(&world, Project::Church));
+    assert!(projects::board(&world).contains(&Project::Church));
+    world.projects.built.retain(|&(project, _)| project != Project::HomeEast);
+    assert!(!projects::posted(&world, Project::Church), "not before the second home");
+    let tuning = &world.tuning.projects;
+    assert_eq!(Project::Church.speaker(), Who::Mabel);
+    assert_eq!(Project::Church.stop(), Stop::Church);
+    assert_eq!(Project::Church.pay(tuning), tuning.church_pay);
+    assert_eq!(Project::Church.fee(tuning), tuning.church_bell);
+    assert_eq!(Project::Stage.fee(tuning), 0);
+    assert_eq!(projects::total(Project::Church), 38);
+    assert!(logger::menu::wrap(Project::Church.note(), logger::menu::COLUMNS).len() <= 2, "the note fits the board's foot");
+}
+
+#[test]
+fn without_the_saw_shed_two_6_m_maple_logs_stand_in_for_the_oak_beams_until_one_kind_is_brought() {
+    let mut world = in_zone();
+    let beams = Want::Goods(Good::Beam);
+    let maple = Want::Longer(Species::Maple, 12);
+    assert_eq!(projects::wants(&world, Project::Church), projects::CHURCH_MAPLE);
+    assert!(projects::still(&world).contains(&(maple, 2)));
+    // With the shed built, the beams.
+    world.shed = Some(Shed { built: true, cradle: None, beams: 0 });
+    assert_eq!(projects::wants(&world, Project::Church), projects::CHURCH_BEAMS);
+    assert!(projects::still(&world).contains(&(beams, 2)));
+    // A 6 m maple brought before the shed was built keeps the maple.
+    let long = log(&mut world, Species::Maple, 14);
+    world.projects.logs.push(long);
+    assert_eq!(projects::wants(&world, Project::Church), projects::CHURCH_MAPLE);
+    assert!(projects::still(&world).contains(&(maple, 1)));
+    // A beam brought keeps the beams, the shed or no.
+    world.projects.logs.clear();
+    world.projects.goods.push((Good::Beam, 1));
+    world.shed = None;
+    assert_eq!(projects::wants(&world, Project::Church), projects::CHURCH_BEAMS);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn the_truck_brings_the_maple_to_its_own_stop_at_the_lane_s_end() {
+    let mut world = parked_at_church();
+    assert!(projects::truck_at_lot(&world));
+    assert!(!logger::truck::driving(&world), "got out beside the lane");
+    // Four 3 m maple logs and both of 6 m off the bed.
+    assert_eq!(projects::on_bed(&world), 6);
+    assert_eq!(projects::take_from_bed(&mut world, &mut Vec::new()), 6);
+    assert!(world.truck.as_ref().unwrap().load.is_empty());
+    assert_eq!(projects::left(&world), 38 - 6);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn the_last_part_waits_on_the_bell_s_money_and_frames_it_paid_for_less_the_bell() {
+    let mut world = in_zone();
+    all_but_a_pine(&mut world);
+    world.money = 400;
+    world.carry = Some(log(&mut world, Species::Pine, 8));
+    assert!(!projects::takes_from_hands(&world));
+    assert_eq!(projects::fee_short(&world), Some(600));
+    assert_eq!(line(&hints(&world)), "bell: short $600");
+    let events = no_calls(press(&mut world, A));
+    assert!(events.contains(&Event::SiteRefused { project: Project::Church }), "{events:?}");
+    assert!(world.carry.is_some(), "still carried");
+    // With the money for the bell, the last log frames it.
+    world.money = 1_500;
+    assert_eq!(line(&hints(&world)), "Z build church");
+    let tuning = world.tuning.projects.clone();
+    let events = no_calls(press(&mut world, A));
+    let money = 1_500 - tuning.church_bell + tuning.church_pay;
+    assert!(events.contains(&Event::ProjectFramed { project: Project::Church, pay: tuning.church_pay, money }), "{events:?}");
+    assert_eq!(world.money, money);
+    assert_eq!(projects::look(&world, Project::Church), (projects::CHURCH, projects::FRAME_FRAME));
+    assert_eq!(world.town.talk.map(|talk| talk.who), Some(Who::Mabel));
+    world.check_invariants().unwrap();
+    press(&mut world, A);
+    let events = mornings(&mut world, 1);
+    assert!(events.contains(&Event::ProjectStood { project: Project::Church }), "{events:?}");
+    assert_eq!(projects::look(&world, Project::Church), (projects::CHURCH, projects::STANDING_FRAME));
+    assert!(projects::remembered(&world, Who::Mabel).contains(&Project::Church.remembered()));
+}
+
+#[test]
+fn off_the_bed_the_last_part_waits_on_the_bell_s_money_too() {
+    let mut world = parked_at_church();
+    world.truck.as_mut().unwrap().load.clear();
+    all_but_a_pine(&mut world);
+    world.money = 0;
+    let pine = log(&mut world, Species::Pine, 8);
+    world.truck.as_mut().unwrap().load.push(pine);
+    assert!(projects::truck_at_lot(&world));
+    assert_eq!(projects::on_bed(&world), 0);
+    assert_eq!(logger::errand::bed_offer(&world, 0), Some(logger::errand::BedOffer::FeeShort(1_000)));
+    let mut events = Vec::new();
+    assert_eq!(projects::take_from_bed(&mut world, &mut events), 0);
+    assert_eq!(events, [Event::SiteRefused { project: Project::Church }]);
+    world.money = 1_000;
+    assert_eq!(projects::on_bed(&world), 1);
+    assert_eq!(projects::take_from_bed(&mut world, &mut Vec::new()), 1);
+    assert_eq!(world.projects.framed, Some(Project::Church));
+    assert_eq!(world.money, world.tuning.projects.church_pay);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn the_plan_s_check_the_church_stands_and_its_bell_rings_at_dawn_and_dusk() {
+    let mut world = in_zone();
+    all_but_a_pine(&mut world);
+    world.money = 1_000;
+    world.carry = Some(log(&mut world, Species::Pine, 8));
+    no_calls(press(&mut world, A));
+    press(&mut world, A);
+    assert_eq!(world.projects.framed, Some(Project::Church));
+    // Framed, no bell yet.
+    let [dusk, _, dawn, _] = world.tuning.clock.bounds();
+    world.clock.tick = dusk - 1;
+    let rung = |events: &[Event]| events.iter().filter(|event| matches!(event, Event::ChurchBell { .. })).count();
+    assert_eq!(rung(&held(&mut world, Input::NONE, 300)), 0);
+    mornings(&mut world, 1);
+    assert!(projects::built(&world, Project::Church));
+    // Dawn: three strokes, where it hangs, heard from there.
+    world.clock.tick = dawn - 1;
+    let events = held(&mut world, Input::NONE, projects::BELL_STROKES * projects::BELL_EVERY + 10);
+    assert_eq!(rung(&events), projects::BELL_STROKES as usize, "{events:?}");
+    let bell = projects::bell(&world.town.map).unwrap();
+    let stroke = events.iter().find(|event| matches!(event, Event::ChurchBell { .. })).unwrap();
+    assert_eq!(*stroke, Event::ChurchBell { x: bell.x, y: bell.y });
+    assert_eq!(sound::of(stroke), Some("church_bell"));
+    assert_eq!(sound::at(stroke), Some((bell.x, bell.y)));
+    // And dusk the next day; none through the day between.
+    world.clock.tick = 60 * 60;
+    assert_eq!(rung(&held(&mut world, Input::NONE, 600)), 0);
+    world.clock.tick = dusk - 1;
+    assert_eq!(rung(&held(&mut world, Input::NONE, 300)), projects::BELL_STROKES as usize);
+    world.check_invariants().unwrap();
+}
+
+#[test]
+fn the_morning_it_stands_mabel_and_otto_renew_their_vows_before_its_door_with_the_town_in_its_yard() {
+    let world = church_at(0, 60.0);
+    assert!(projects::vows_day(&world) && projects::church_day(&world));
+    let mut cells = Vec::new();
+    for folk in &world.town.folk {
+        let want = match folk.who {
+            Who::Mabel => Spot::Vows(0),
+            Who::Otto => Spot::Vows(1),
+            who => Spot::Yard(who as u8),
+        };
+        assert_eq!(folk.goal, want, "{:?}", folk.who);
+        assert!(!folk.inside, "{:?} out", folk.who);
+        let cell = folk::spot_cell(&world.town.map, folk.who, folk.goal);
+        assert!(!world.town.map.is_solid(cell), "{:?} stands on open ground", folk.who);
+        assert!(!cells.contains(&cell), "{:?} alone in their place", folk.who);
+        cells.push(cell);
+        assert!(folk::lines(&world, folk.who).first() == Some(&projects::church_line(&world, folk.who)));
+    }
+    assert_eq!(Spot::Vows(0).facing(), Facing::Right);
+    assert_eq!(Spot::Vows(1).facing(), Facing::Left);
+    // Each walks there from their door.
+    for who in Who::ALL {
+        let home = folk::home_door(&world.town.map, who.home());
+        let spot = folk::spot_cell(&world.town.map, who, projects::church_spot(&world, who));
+        assert!(!folk::route(&world.town.map, home, spot).is_empty(), "{who:?} reaches the church");
+    }
+    // After the morning, back to their day.
+    let after = church_at(0, projects::CHURCH_UNTIL + 1.0);
+    for folk in &after.town.folk {
+        assert!(!matches!(folk.goal, Spot::Yard(_) | Spot::Vows(_)), "{:?}", folk.who);
+    }
+}
+
+#[test]
+fn every_seventh_morning_after_the_town_gathers_in_the_yard_and_two_days_after_show_night_once_the_market_is_back() {
+    let world = church_at(7, 60.0);
+    assert!(projects::church_day(&world) && !projects::vows_day(&world));
+    assert!(world.town.folk.iter().all(|folk| folk.goal == Spot::Yard(folk.who as u8)));
+    for offset in 1..7 {
+        assert!(!projects::church_day(&church_at(offset, 60.0)), "not {offset} days after");
+    }
+    // The market back: five days after market day, never on it nor on show
+    // night.
+    let mut world = church_at(0, 60.0);
+    world.quests.done.push(Quest::Market);
+    world.quests.market_from = world.clock.day + 1;
+    world.projects.built.retain(|&(project, _)| project != Project::Church);
+    world.projects.built.push((Project::Church, world.clock.day - 1));
+    let market = world.quests.market_from;
+    for day in market..market + 21 {
+        world.clock.day = day;
+        let church = projects::church_day(&world);
+        assert_eq!(church, (day - market) % 7 == projects::CHURCH_AFTER_MARKET, "day {day}");
+        assert!(!(church && logger::quests::market_day(&world)), "day {day}");
+        assert!(!(church && projects::show_night(&world)), "day {day}");
+    }
+}
+
+#[test]
+fn the_church_is_drawn_as_its_fenced_lot_until_it_stands_and_kept_in_a_save() {
+    let mut world = world_at("homes_built");
+    assert_eq!(projects::look(&world, Project::Church), (projects::CHURCH, projects::LOT_FRAME));
+    assert_eq!(draw_list(&world).tagged(projects::LOT_TAG).count(), Project::ALL.len());
+    world.projects.built.push((Project::Church, world.clock.day));
+    let save = world.save().expect("the game saves");
+    let loaded = World::load(1, common::tuning_at("homes_built"), &save).unwrap();
+    assert_eq!(loaded.projects, world.projects);
+    assert_eq!(projects::look(&loaded, Project::Church), (projects::CHURCH, projects::STANDING_FRAME));
+}

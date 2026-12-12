@@ -261,6 +261,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     crate::shed::morning(world, events);
     // A kiln burning is charcoal by morning, slept or not (D86).
     crate::kiln::morning(world, events);
+    // A project of the town framed stands, slept or not (D88).
+    crate::projects::morning(world, events);
     // Mown grass grows back after a week, slept or not (D91).
     crate::lawn::morning(world);
 }
@@ -369,11 +371,16 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         for (index, at) in town::lamps(map).into_iter().enumerate() {
             lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, STREET_LAMP_TAG, index as u32));
         }
-        for home in (0..town::HOMES).filter(|&home| town::home_lit(world, home)) {
+        let homes = (0..town::HOMES).chain(crate::projects::homes(world));
+        for home in homes.filter(|&home| town::home_lit(world, home)) {
             for (index, window) in town::HOME_WINDOWS.iter().enumerate() {
                 let at = town::home_base(map, home) + *window;
                 lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));
             }
+        }
+        // The stage's lanterns, once it stands (D88).
+        for (index, at) in crate::projects::lamps(world).into_iter().enumerate() {
+            lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, crate::projects::LANTERN_TAG, index as u32));
         }
     } else {
         // The lamp posts set down on the homestead (D70), as the square's lamps.

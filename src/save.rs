@@ -75,6 +75,8 @@ pub struct Kept {
     /// sites' order (D87). A save made before the giants has none, and a load
     /// stands every one with a fresh id.
     pub giants: Option<Vec<Option<u32>>>,
+    /// The tips seen (D89), each shown once a game.
+    pub tips: Vec<crate::tips::Tip>,
     pub stumps: Vec<Stump>,
     /// The saplings growing.
     pub planted: Vec<Sapling>,
@@ -141,6 +143,9 @@ pub struct Kept {
     /// The kilns' fuel, charge and bags, whether they burn, and whether the
     /// old one has fired (D86); the big kiln itself is among what was bought.
     pub kilns: crate::Kilns,
+    /// The town's projects (D88): the one taken and what is brought toward
+    /// it, the one framed and the ones standing, with the day each stood.
+    pub projects: crate::projects::Projects,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -159,6 +164,7 @@ impl Default for Kept {
             felled: Vec::new(),
             grown: Vec::new(),
             giants: None,
+            tips: Vec::new(),
             stumps: Vec::new(),
             planted: Vec::new(),
             trunks: Vec::new(),
@@ -188,6 +194,7 @@ impl Default for Kept {
             lawn: crate::lawn::Lawn::default(),
             cabin: crate::Cabin::default(),
             kilns: crate::Kilns::default(),
+            projects: crate::projects::Projects::default(),
             next_id: 0,
         }
     }
@@ -262,6 +269,7 @@ pub fn kept(world: &World) -> Kept {
             })
             .collect(),
         giants: Some(crate::giants::kept(world)),
+        tips: world.tips.seen.clone(),
         stumps: world.stumps.clone(),
         planted: world.planted.clone(),
         trunks: world.trunks.clone(),
@@ -297,6 +305,7 @@ pub fn kept(world: &World) -> Kept {
         decor: world.yard.placed.clone(),
         cabin: world.cabin.clone(),
         kilns: world.kilns.clone(),
+        projects: world.projects.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -352,12 +361,14 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.stock = kept.stock;
     world.orders = kept.orders;
     world.bought = kept.bought;
+    world.tips.seen = kept.tips;
     world.known = kept.known;
     world.goods = kept.goods;
     world.garden = kept.garden;
     world.quests = kept.quests;
-    // What the asks done put in the town (D57), and the townsfolk at home on
-    // the kept day's morning.
+    world.projects = kept.projects;
+    // What the asks done and the projects standing put in the town (D57,
+    // D88), and the townsfolk at home on the kept day's morning.
     crate::town::reshape(&mut world);
     world.town.folk = crate::folk::settle(&world, 0);
     world.town.day = world.clock.day;

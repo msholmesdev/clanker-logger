@@ -384,6 +384,17 @@ kind = "modes"
 hz = 1568
 modes = [[1.0, 1.0, 0.1], [2.0, 0.3, 0.06], [2.9, 0.2, 0.04]]
 
+# A stroke of the church's bell at dawn and dusk (D88, M18d): a big bronze
+# bell, low, its partials struck together and ringing on under the next
+# stroke, the hum under the strike note the longest.
+[church_bell]
+energy = -24.0
+
+[[church_bell.layer]]
+kind = "modes"
+hz = 392
+modes = [[0.5, 0.6, 0.26], [1.0, 1.0, 0.22], [1.19, 0.5, 0.17], [1.5, 0.35, 0.13], [2.0, 0.3, 0.1], [2.6, 0.15, 0.07]]
+
 # The train held short of something on the track. sfxr's, as it was: a whistle
 # with steam in it wants a recording.
 [whistle]

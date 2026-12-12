@@ -108,7 +108,7 @@ fn the_axe_is_refused_out_loud_with_or_without_the_bow_saw() {
         let index = giant_in_reach(&world);
         let tool = logger::tools::best(&world, Job::Fell);
         assert_eq!(tool, Tool::Axe, "the bow saw cuts and does not fell (D34)");
-        assert_eq!(line(&hints(&world)), "needs the chainsaw");
+        assert_eq!(line(&hints(&world)), "needs the chainsaw (TOOLS)", "where it is sold (D89)");
         let events = held(&mut world, A, 60);
         assert_eq!(refused(&events), [Refusal::Chainsaw], "once, on the fresh press, with the {tool:?}");
         assert!(!events.iter().any(|event| matches!(event, Event::Chopped { .. })));
@@ -176,8 +176,15 @@ fn on_foot_the_giants_log_is_neither_lifted_nor_cut() {
     let id = world.trunks[index].id;
     assert_eq!(bucking::cuttable(&world.trunks[index]), None);
     assert_eq!(bucking::at_hand(&world), None);
+    // The first of the jinker and the saw shed not owned, and where it is
+    // sold (D89); with both, what each does.
+    assert_eq!(line(&hints(&world)), "needs the jinker (GARAGE)");
+    world.bought.push(Item::Jinker);
+    assert_eq!(line(&hints(&world)), "needs saw shed (warehouse)");
+    world.bought.push(Item::Shed);
     let bar = line(&hints(&world));
     assert!(bar.contains("needs the jinker") && bar.contains("too thick: saw shed"), "{bar}");
+    world.bought.retain(|item| ![Item::Jinker, Item::Shed].contains(item));
     // A tap would open cut mode, and is refused.
     let events = press(&mut world, A);
     assert_eq!(refused(&events), [Refusal::Shed]);
@@ -219,7 +226,7 @@ fn the_grapple_and_the_processor_refuse_the_giants_log() {
     assert!(world.trunks.iter().any(|trunk| trunk.id == id));
 
     let (mut world, id) = tractor_at_log(Item::Processor, tractor::Attachment::Processor);
-    assert!(line(&hints(&world)).contains("too thick: saw shed"), "{}", line(&hints(&world)));
+    assert_eq!(line(&hints(&world)), "needs saw shed (warehouse)  X get out", "where it is sold (D89)");
     let events = press(&mut world, A);
     assert_eq!(refused(&events), [Refusal::Shed]);
     assert!(world.cut.is_none());
