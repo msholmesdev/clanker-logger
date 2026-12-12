@@ -230,3 +230,14 @@ fn the_loaded_jinker_near_the_bay_says_line_up() {
     assert!(logger::shed::near_bay(&world));
     assert!(line(&hints(&world)).contains("line up along the cradle"), "{}", line(&hints(&world)));
 }
+
+#[test]
+fn seeds_new_on_sale_once_the_nursery_stands_name_the_nursery() {
+    // The nursery (D88) sells the acorns and maple saplings once it stands,
+    // so their notice names it, not the farm.
+    let world = world_at("nursery_built");
+    assert_eq!(logger::shop::seller(&world, Item::Acorn), Some(Store::Nursery));
+    let text = line(&Note::New(vec![Item::Acorn, Item::MapleSapling]).line(&world));
+    assert!(text.contains("NURSERY"), "{text:?}");
+    assert!(text.len() < COLUMNS, "{text:?}");
+}

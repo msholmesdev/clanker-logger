@@ -134,6 +134,9 @@ pub struct Kept {
     /// The kilns' fuel, charge and bags, whether they burn, and whether the
     /// old one has fired (D86); the big kiln itself is among what was bought.
     pub kilns: crate::Kilns,
+    /// The town's projects (D88): the one taken and what is brought toward
+    /// it, the one framed and the ones standing, with the day each stood.
+    pub projects: crate::projects::Projects,
     /// The next id to give out, past every id above.
     pub next_id: u32,
 }
@@ -179,6 +182,7 @@ impl Default for Kept {
             decor: Vec::new(),
             cabin: crate::Cabin::default(),
             kilns: crate::Kilns::default(),
+            projects: crate::projects::Projects::default(),
             next_id: 0,
         }
     }
@@ -267,6 +271,7 @@ pub fn kept(world: &World) -> Kept {
         decor: world.yard.placed.clone(),
         cabin: world.cabin.clone(),
         kilns: world.kilns.clone(),
+        projects: world.projects.clone(),
         next_id: world.ids.count(),
     }
 }
@@ -326,8 +331,9 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.known = kept.known;
     world.goods = kept.goods;
     world.quests = kept.quests;
-    // What the asks done put in the town (D57), and the townsfolk at home on
-    // the kept day's morning.
+    world.projects = kept.projects;
+    // What the asks done and the projects standing put in the town (D57,
+    // D88), and the townsfolk at home on the kept day's morning.
     crate::town::reshape(&mut world);
     world.town.folk = crate::folk::settle(&world, 0);
     world.town.day = world.clock.day;

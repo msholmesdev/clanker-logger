@@ -151,9 +151,9 @@ pub fn in_town(world: &World) -> Option<(Point, Facing)> {
         return None;
     }
     let errand = crate::errand::errand(world)?;
-    let (dx, _) = errand.facing.delta();
+    let (dx, dy) = errand.facing.delta();
     let gap = world.tuning.truck.trailer_gap as i32;
-    Some(((errand.at.0 - dx * gap, errand.at.1), errand.facing))
+    Some(((errand.at.0 - dx * gap, errand.at.1 - dy * gap), errand.facing))
 }
 
 /// Its box in town, with the truck there.
@@ -166,9 +166,9 @@ pub fn town_rect_at(world: &World, at: Point, facing: Facing) -> Option<Rect> {
     if !owned(world) {
         return None;
     }
-    let (dx, _) = facing.delta();
+    let (dx, dy) = facing.delta();
     let gap = world.tuning.truck.trailer_gap as i32;
-    Some(truck::footprint_of(SIZE, (at.0 - dx * gap, at.1), facing))
+    Some(truck::footprint_of(SIZE, (at.0 - dx * gap, at.1 - dy * gap), facing))
 }
 
 /// Whether the trailer at home stands within the logger's reach, on foot: its

@@ -76,7 +76,7 @@ impl Note {
             Note::Tip(tip) => tip.line(),
             Note::New(items) => {
                 let Some(&first) = items.first() else { return Vec::new() };
-                let place = first.store().map_or("", crate::Store::sign);
+                let place = shop::seller(world, first).map_or("", crate::Store::sign);
                 let what = if items.len() == 1 {
                     first.name(&world.tuning.shop)
                 } else {
@@ -124,7 +124,7 @@ pub fn on(world: &World) -> bool {
 /// The items a shop lists right now.
 fn on_sale(world: &World) -> Vec<Item> {
     (Item::ALL.into_iter())
-        .filter(|&item| item.store().is_some() && shop::on_sale(world, item))
+        .filter(|&item| shop::seller(world, item).is_some() && shop::on_sale(world, item))
         .collect()
 }
 
@@ -161,9 +161,12 @@ pub fn step(world: &mut World, events: &[Event]) {
         return;
     }
     // One notice a shop, in the shops' order of the items.
+    // The shop is the one selling it now, so the nursery's seeds (D88) name
+    // the nursery once it stands.
     let mut shops: Vec<Vec<Item>> = Vec::new();
     for item in new {
-        match shops.iter_mut().find(|items| items[0].store() == item.store()) {
+        let seller = shop::seller(world, item);
+        match shops.iter_mut().find(|items| shop::seller(world, items[0]) == seller) {
             Some(items) => items.push(item),
             None => shops.push(vec![item]),
         }

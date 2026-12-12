@@ -83,6 +83,7 @@ pub mod tractor;
 pub mod trailer;
 pub mod grapple;
 pub mod processor;
+pub mod projects;
 pub mod trees;
 pub mod truck;
 pub mod truck_trailer;
@@ -172,6 +173,8 @@ pub struct Tuning {
     pub station: StationTuning,
     pub mill: MillTuning,
     pub cabin: CabinTuning,
+    /// The town's projects (D88).
+    pub projects: projects::ProjectsTuning,
     /// The kilns (D86).
     pub kiln: KilnTuning,
     pub wind: wind::WindTuning,
@@ -251,6 +254,9 @@ pub struct World {
     /// The townsfolk's asks taken and done (D55).
     #[serde(default)]
     pub quests: quests::Quests,
+    /// The town's projects taken, brought toward and standing (D88).
+    #[serde(default)]
+    pub projects: projects::Projects,
     /// The goods set down on the homestead, and the logger sitting on one
     /// (D70).
     #[serde(default)]
@@ -390,6 +396,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/shed.sprites"),
         },
         AssetFile {
+            name: "stage.sprites",
+            bytes: include_bytes!("../assets/stage.sprites"),
+        },
+        AssetFile {
             name: "animals.sprites",
             bytes: include_bytes!("../assets/animals.sprites"),
         },
@@ -516,6 +526,7 @@ impl Game for World {
             bought: Vec::new(),
             goods: Vec::new(),
             quests: quests::Quests::default(),
+            projects: projects::Projects::default(),
             yard: decor::Yard::default(),
             menu: None,
             overview: None,
@@ -645,6 +656,8 @@ impl Game for World {
             decor::step(self, events);
             rail::step(self, events);
             mill::step(self, events);
+            // The church's bell at dawn and dusk (D88, M18d).
+            projects::step(self, events);
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
         }
@@ -697,6 +710,7 @@ impl Game for World {
         log_deck::check(self)?;
         mill::check(self)?;
         cabin::check(self)?;
+        projects::check(self)?;
         kiln::check(self)?;
         boom::check(self)?;
         clock::check(self)?;

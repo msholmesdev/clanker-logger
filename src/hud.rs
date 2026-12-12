@@ -158,6 +158,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Take => key("Z", "take"),
             Offer::Taken => note("taken"),
             Offer::TooMany => note(&format!("{} taken", crate::quests::MAX_TAKEN)),
+            Offer::OneProject => note("one at a time"),
             Offer::Nothing => note("nothing here"),
         }];
         if menu::row_count(world, open.tab) > 1 {
@@ -189,6 +190,7 @@ fn keys(world: &World) -> Vec<Hint> {
                     hints.push(key("Z", if give { "give" } else { "talk" }));
                 }
                 Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
+                None if crate::projects::in_zone(world) && haul::hands_full(world) => hints.push(site_hint(world)),
                 None if crate::errand::at_hand(world) && haul::hands_full(world) => {
                     hints.push(if truck::full(world) { note("truck full") } else { key("Z", "load truck") });
                 }
@@ -834,6 +836,33 @@ fn cabin_with(world: &World, pieces: &[Piece], key_name: &'static str) -> Hint {
         (0, _) => note("cabin needs none of these"),
         (1, _) => key(key_name, "fix cabin"),
         (count, _) => key(key_name, &format!("fix cabin {count}")),
+    }
+}
+
+/// What `a` does with what is in the arms in the zone of the town's project
+/// taken (D88): brings it, with how many parts are left, or that the project
+/// needs none of it.
+fn site_hint(world: &World) -> Hint {
+    let name = world.projects.taken.map_or("stage", |project| project.short());
+    if crate::projects::takes_from_hands(world) {
+        let left = crate::projects::left(world);
+        let what = if left <= 1 { format!("build {name}") } else { format!("build {name} {left} left") };
+        return key("Z", &what);
+    }
+    // The last part waits on the money for the church's bell (M18d).
+    let wanted = match (&world.carry, world.arms) {
+        (Some(piece), _) => crate::projects::wants_piece(world, piece),
+        (None, Some(arms)) => crate::projects::wants_good(world, arms.good) > 0,
+        _ => false,
+    };
+    if let Some(short) = crate::projects::fee_short(world)
+        && wanted
+    {
+        return note(&format!("bell: short ${short}"));
+    }
+    match &world.carry {
+        Some(piece) => note(&format!("{name} needs no {} m", bucking::meters_text(piece.half_meters))),
+        None => note(&format!("{name} needs none")),
     }
 }
 

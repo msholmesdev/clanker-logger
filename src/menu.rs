@@ -40,6 +40,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::bucking::meters_text;
 use crate::hud::{BAND_COLOR, HUD_TAG, KEY_COLOR, TEXT_COLOR};
+use crate::projects::{self, Project};
+use crate::quests::Quest;
 use crate::{Event, Item, Store, World, clock, errand, felling, orders, quests, shed, shop, warehouse, workshop};
 
 /// The id of the menu's draw commands under the `hud` tag; the hint bar's is 0.
@@ -230,6 +232,8 @@ pub enum Offer {
     Taken,
     /// As many asks are taken as can be.
     TooMany,
+    /// Another project of the town is taken: one at a time (D88).
+    OneProject,
     /// The tab has no rows.
     Nothing,
 }
@@ -244,7 +248,7 @@ pub fn row_count(world: &World, tab: Tab) -> u32 {
         Tab::Sleep => 1,
         Tab::Make => workshop::on_offer(world).len() as u32,
         Tab::Sell => workshop::kinds(&workshop::sellable(world)).len() as u32,
-        Tab::Asks => quests::board(world).len() as u32,
+        Tab::Asks => notices(world).len() as u32,
         Tab::Bed => errand::loads(world).len() as u32,
         Tab::Drive => errand::Dest::all().len() as u32,
         Tab::Saw => shed::cuts(world).len() as u32,
@@ -313,9 +317,11 @@ pub fn offer(world: &World) -> Offer {
             Some(&(good, _)) => Offer::Sell(workshop::price(world, good)),
             None => Offer::Nothing,
         },
-        Tab::Asks => match quests::board(world).get(row) {
-            Some(&quest) if quests::taken(world, quest) => Offer::Taken,
-            Some(_) if world.quests.taken.len() >= quests::MAX_TAKEN => Offer::TooMany,
+        Tab::Asks => match notices(world).get(row) {
+            Some(&Notice::Quest(quest)) if quests::taken(world, quest) => Offer::Taken,
+            Some(Notice::Quest(_)) if world.quests.taken.len() >= quests::MAX_TAKEN => Offer::TooMany,
+            Some(&Notice::Project(project)) if projects::taken(world, project) => Offer::Taken,
+            Some(Notice::Project(_)) if world.projects.taken.is_some() => Offer::OneProject,
             Some(_) => Offer::Take,
             None => Offer::Nothing,
         },
@@ -326,6 +332,11 @@ pub fn offer(world: &World) -> Offer {
             Some(errand::BedOffer::Fee(_, short)) => Offer::Poor(short),
             Some(errand::BedOffer::Elsewhere(quest)) => Offer::UnloadAt(errand::home_stop(quest.giver())),
             Some(errand::BedOffer::Seated) => Offer::Seated,
+            Some(errand::BedOffer::Site) => Offer::Deliver,
+            Some(errand::BedOffer::FeeShort(short)) => Offer::Poor(short),
+            Some(errand::BedOffer::ToSite) => {
+                Offer::UnloadAt(world.projects.taken.map_or(errand::Stop::Stage, |project| project.stop()))
+            }
             None => Offer::Nothing,
         },
         Tab::Drive => match errand::drive_offer(world, row) {
@@ -490,16 +501,51 @@ pub fn step(world: &mut World, input: &Input, events: &mut Vec<Event>) {
                     return;
                 }
             }
-            Tab::Asks => {
-                if let Some(&quest) = quests::board(world).get(row) {
+            Tab::Asks => match notices(world).get(row) {
+                Some(&Notice::Quest(quest)) => {
                     quests::take(world, quest, events);
                 }
-            }
+                Some(&Notice::Project(project)) => {
+                    projects::take(world, project, events);
+                }
+                None => {}
+            },
             Tab::Make | Tab::Saw => {}
         }
         menu.row = menu.row.min(row_count(world, menu.tab).saturating_sub(1));
     }
     world.menu = Some(menu);
+}
+
+/// A row of the Asks tab: an ask of one of the townsfolk (D55), or, after
+/// them, a project of the town (D88).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    Quest(Quest),
+    Project(Project),
+}
+
+/// The Asks tab's rows: the asks on the board, then the town's projects.
+pub fn notices(world: &World) -> Vec<Notice> {
+    let asks = quests::board(world).into_iter().map(Notice::Quest);
+    asks.chain(projects::board(world).into_iter().map(Notice::Project)).collect()
+}
+
+/// A project's row on the Asks tab: the town, what it is, its pay, and how
+/// much of it is brought, once taken.
+fn project_row(world: &World, project: Project) -> Vec<Part> {
+    let pay = project.pay(&world.tuning.projects);
+    let mut row = vec![
+        part(2, "Town", TEXT_COLOR),
+        part(8, project.name(), TEXT_COLOR),
+        part(22, format!("${pay}"), TEXT_COLOR),
+    ];
+    if projects::taken(world, project) {
+        let total = projects::total(project);
+        let brought = total - projects::left(world);
+        row.push(part(ASK_STATUS_COL, format!("{brought}/{total}"), DIM_COLOR));
+    }
+    row
 }
 
 /// A run of text in a row: the column it starts at, and its color.
@@ -623,8 +669,12 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 ]
             })
             .collect(),
-        Tab::Asks => (quests::board(world).into_iter())
-            .map(|quest| {
+        Tab::Asks => (notices(world).into_iter())
+            .map(|notice| {
+                let quest = match notice {
+                    Notice::Quest(quest) => quest,
+                    Notice::Project(project) => return project_row(world, project),
+                };
                 let mut row = vec![
                     part(2, quest.giver().name(), TEXT_COLOR),
                     part(8, quests::wanted(quest), TEXT_COLOR),
@@ -647,6 +697,13 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                 if let Some(quest) = errand::asked_for(world, load) {
                     let color = if errand::delivers(world, load).is_some() { KEY_COLOR } else { DIM_COLOR };
                     row.push(part(20, format!("for {}", quest.giver().name()), color));
+                } else if errand::site_wants(world, load) {
+                    let color = if crate::projects::truck_at_lot(world) { KEY_COLOR } else { DIM_COLOR };
+                    let short = world.projects.taken.map_or("stage", |project| project.short());
+                    // "for the nursery" would run past the panel's edge.
+                    let text = format!("for the {short}");
+                    let text = if 20 + text.len() <= COLUMNS { text } else { format!("for {short}") };
+                    row.push(part(20, text, color));
                 }
                 row
             })
@@ -751,10 +808,11 @@ pub fn about(world: &World) -> Vec<String> {
         };
     }
     if menu.tab == Tab::Asks {
-        let Some(&quest) = quests::board(world).get(menu.row as usize) else {
-            return Vec::new();
+        return match notices(world).get(menu.row as usize) {
+            Some(Notice::Quest(quest)) => wrap(quest.note(), COLUMNS),
+            Some(Notice::Project(project)) => wrap(project.note(), COLUMNS),
+            None => Vec::new(),
         };
-        return wrap(quest.note(), COLUMNS);
     }
     if menu.tab != Tab::Shop {
         return Vec::new();
