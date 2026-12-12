@@ -167,6 +167,22 @@ pub fn reach(jinker: &Jinker) -> Rect {
     Rect::new(rect.x - r, rect.y - r, rect.w + 2.0 * r, rect.h + 2.0 * r)
 }
 
+/// How far past the winch's reach a giant's log counts as near (D89): the
+/// jinker backed up beside it, but not to its butt.
+pub const NEAR: f32 = 24.0;
+
+/// Whether the empty jinker is near a giant's log with its butt out of the
+/// winch's reach (D89): the hint bar then says to back up to the butt.
+pub fn near_log(world: &World) -> bool {
+    let Some(jinker) = world.jinker.as_ref() else { return false };
+    if jinker.log.is_some() || target(world).is_some() {
+        return false;
+    }
+    let reach = reach(jinker);
+    let near = Rect::new(reach.x - NEAR, reach.y - NEAR, reach.w + 2.0 * NEAR, reach.h + 2.0 * NEAR);
+    (world.trunks.iter()).any(|trunk| crate::wood::too_big(trunk) && trunk.rect(&world.map).overlaps(near))
+}
+
 /// The index of the giant's log whose butt lies in the winch's reach, if any:
 /// the nearest the front bunk, ties to the first.
 pub fn target(world: &World) -> Option<usize> {

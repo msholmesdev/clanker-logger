@@ -48,6 +48,8 @@ The game can ask for three kinds of thing today:
 - "I read the board first thing. Somebody has to know what's going on!"
 - "Otto thinks I don't know he's up to something. Forty years, dear."
 
+**For the town (D88, M18d).** Mabel speaks for the church at the lane's end, Otto's surprise turned into a town's: 24 pine logs of 4 m, 8 maple of 3 m, the workshop's 4 benches for pews and 2 oak beams for the roof (or 6 m maple, before the saw shed), $4,500, with the town's $1,000 for the bell handed over with the last part. Waiting: "Pine, maple, the pews, two big beams. Otto's saving for the bell." Her thanks: "All of it, and the bell paid for! It stands by morning, dear. Here." Standing, she remembers it: "Forty years, and we said it all again. In your church, dear." The morning it stands, she and Otto renew their vows at its door, she on its west side, he on its east, with everyone else in the yard.
+
 ## Otto
 
 **Who.** 74. He drove the log train on the line past the homestead for thirty years and was never late; the train that still runs every three minutes is how he keeps time. Dry, exact, proud of a job done right, quietly romantic. Keeps the works of the old station clock in a drawer.
@@ -78,6 +80,8 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - "Forty years wed come spring. A man ought to mark that, I'd say."
 - "This square wants a clock. I've the works in a drawer. Need a post."
 - "Hank says trucks beat trains. Hank says a lot of things."
+
+**For the town (D88, M18d).** Otto's anniversary comes good at the church Mabel speaks for. He rings its bell, three strokes at dawn and at dusk. On the vows morning: "Forty years. Thought I'd built the surprise. You built the church." On a church morning after: "Bell's sound. Rang it at dawn. Mabel says I rang it too long."
 
 ## June
 
@@ -126,6 +130,8 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 | 2. A jetty | 4 pine pieces of 3 m, brought | medium | $180 | A short jetty into the pond; Hank fishes from its end |
 | 3. A boat (maple) | 2 maple pieces of 4 m, brought | large | $240 | A rowboat tied at the jetty; some mornings Hank is out in it |
 
+**For the town (D88, M18c).** Hank speaks for the nursery by the pond, a glasshouse for the slow trees, Otto sorting the seed: 12 pine logs of 4 m, 8 maple of 4 m and 12 of Otto's oak quarters, $2,500. His thanks: "That's the lot. Glass goes in tonight. Otto's sorting the seed." Standing, he remembers it: "Nursery's got acorns and maple in pots. Few a week. Plant them." Once it stands, his and Otto's own seed asks (D87) leave the board, since the nursery sells what they would open.
+
 **Lines.**
 
 - "Fish aren't biting. Never are, but I come every morning."
@@ -166,6 +172,62 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - "Mabel reads that board like scripture. Give her news to read."
 - "Hank was a wild boy. Ask him about the pond. He'll go red."
 
+## Nell
+
+**Who.** 31, June's old pupil, back from the city to farm (D88). She moves into the west home down the lane the morning after it stands. Brisk, cheerful, practical, and still a little in awe of Mabel.
+
+**Voice.** Quick and warm. Exclamations, small jokes at her own expense.
+
+**The logger and the town.** Sees the logger as a neighbour who works as hard as she means to. Her chain makes a farm of the lane's west home.
+
+**Ties.** June taught her to read under the old tree; Mabel still corrects her letters. Teo is her neighbour across the lane.
+
+**Wants.**
+
+| Step | Asks | Size | Pays about | Could leave |
+|---|---|---|---|---|
+| 1. A run for her hens | 4 fence posts | small | $450 | Her hens out of her kitchen |
+| 2. A farmhouse table (maple) | 1 table | medium | $750 | Supper for the lane at her table |
+
+**Lines.**
+
+- "I went off to the city at eighteen. Came back for the soil."
+- "June taught me to read under that tree. Now look at her."
+- "A farmhouse wants a table. A big one, for the whole lane."
+- "I'll keep hens down the lane. Fence posts first, mind."
+- "The farm store sells me seed. I sell it eggs. Fair trade."
+- "Mabel still corrects my letters. I'm thirty-one!"
+- "You can hear your saw from the lane, you know. All day."
+- "Teo hums when they work. Badly. I don't mind it."
+
+## Teo
+
+**Who.** Rosa's grandchild, a carpenter, come home at her letters (D88). Moves into the east home down the lane the morning after it stands. Quiet, dry and proud of their joints.
+
+**Voice.** Short sentences, a craftsman's pride, a soft spot for their gran they try to hide.
+
+**The logger and the town.** Respects good timber and whoever brings it. Their chain is a carpenter's: logs to work, then chairs to learn from.
+
+**Ties.** Rosa's grandchild. Nell's neighbour across the lane; Otto times their sawing against the train.
+
+**Wants.**
+
+| Step | Asks | Size | Pays about | Could leave |
+|---|---|---|---|---|
+| 1. Pine to work | 6 pine logs of 4 m, brought | medium | $360 | A rocking chair for Rosa |
+| 2. Chairs for the workshop (maple) | 2 chairs | medium | $600 | Something to learn from |
+
+**Lines.**
+
+- "Gran wrote every week. Come home, she said. So I did."
+- "I make things. Doors, frames, the odd cradle. Wood's wood."
+- "My workshop wants chairs I didn't make. Long story."
+- "Bring me pine, 4 m, and I'll show you a proper joint."
+- "Your bench at the square has a wobble. I won't tell."
+- "Gran says I've my grandfather's hands. Never met him."
+- "Otto times my sawing against the train. I'm faster."
+- "Nell's hens woke me at five. I'll build them a coop. Quiet."
+
 ## Ties at a glance
 
 - **Mabel and Otto**, married forty years, share the red home. His chain is his surprise for her.
@@ -174,6 +236,9 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 - **Otto and Hank**, fifty years of trains against trucks.
 - **Rosa and Hank**, her family's wagon, his wild youth.
 - **June and Rosa**, the stories written down for the children.
+- **Nell and June**, pupil and teacher, as June was Mabel's.
+- **Teo and Rosa**, grandchild and grandmother; Teo came home for her.
+- **Nell and Teo**, neighbours across the lane.
 
 ## The asks in order
 
@@ -182,5 +247,10 @@ A suggested order over a game, by what the logger can make when:
 - **Once the workshop is owned (pine):** Mabel 1 and 2, June 1 and 2, Hank 1, Rosa 1, Otto 1.
 - **Larger, still pine:** June 3, Hank 2, Otto 2, Rosa 2.
 - **Once maple is known:** Otto 3, Hank 3, Rosa 3, last of all: market day.
+- **Down the lane, once Rosa's homes stand (D88):** Nell 1 and Teo 1 in pine, then their maple asks.
+- **For the town, once maple and oak are known and the homes stand:** Hank's nursery, before Otto's and Hank's seed asks if they are not done yet.
+- **Last, once maple is known and the homes stand:** Mabel and Otto's church, with the bell's $1,000 on hand for its last part.
+
+**The church's morning (D88, M18d).** Once the church stands, everyone spends the morning in its yard, from a little after dawn until about two minutes into the day, on the morning it stands and every seventh day after (five days after market day once the market is back), and then goes on with their day. Each has a line for it, said first when spoken to that morning: on the vows morning, June: "Mabel and Otto, at the door! I haven't cried at a wedding in years."; Hank: "Otto's got a collar on. Never seen it. Don't tell him I said."; Rosa: "The whole town in one yard, child. Like it was. Like it was."; Nell: "Mum said everyone came to the last one. Now I see why."; Teo: "Gran's crying. I'm not. It's the sawdust. From your beams." On the mornings after, June: "The children sing at church now. Badly. Lovely, though."; Hank: "Church. I stand at the back. Near the door. Old habit."; Rosa: "My mother was married here. Well, where it stands now."; Nell: "Church in the morning, the farm after. Like at home."; Teo: "I check the pews every week. They don't creak. Good benches."; Mabel: "Church this morning, dear. Otto rang the bell himself. Twice."
 
 Every person's lines hint at their next ask; once it is done, the quest session may swap the line for one that remarks on it.

@@ -238,6 +238,8 @@ bird = { day = 90, night = 0, walk = 6.0, run = 80.0, shy = 24.0, roam = 16.0, r
 
 [hud]
 hints = true            # the bar along the bottom naming what the keys do now (D25)
+tips = true             # a line above it, once, when a mechanic first matters, and what is new on sale (D89)
+tip_seconds = 5.0       # seconds each tip shows
 
 [town]
 fade = 0.5              # seconds the trip to town or home fades out, and then in (D46)
@@ -254,6 +256,13 @@ drift = 12.0            # pixels a second a log floats down the river, west, fro
 
 [cabin]
 needs = [4.0, 4.0, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]  # the logs, by length in meters, of any wood, that make the cabin on the far bank whole (D79)
+
+[projects]
+stage_pay = 500  # what June pays for the stage once all its parts are in (D88)
+home_pay = 500   # what Rosa pays for each home down the lane once its logs are in (D88, M18b)
+nursery_pay = 2500   # what Hank pays for the nursery by the pond once its logs are in (D88, M18c)
+church_pay = 4500   # what Mabel pays for the church at the lane's end once its parts are in (D88, M18d)
+church_bell = 1000  # what the town buys the church's bell with, handed over with its last part
 
 [kiln]
 short = 1.0             # the longest piece a kiln's charge takes, in meters (D86)

@@ -523,3 +523,211 @@ pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
 pose legs_side_stride 0 11 body_side 0 7 head_side 0 1
 pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
 pose legs_sit 0 11 body_front 0 6 head_front 0 0
+
+sprite nell
+origin 4 14
+shade topleft
+outline ramp k
+
+part head_front
+..EEEE..
+EEEEEEEE
+.zzzzzz.
+.zkzzkz.
+.zzzzzz.
+..zzzz..
+
+part head_back
+..EEEE..
+EEEEEEEE
+.EEEEEE.
+.EEEEEE.
+.zEEEEz.
+..zzzz..
+
+part head_side
+..EEEE..
+.EEEEEEE
+..zzzzz.
+..zzzkz.
+..zzzzz.
+...zzz..
+
+part body_front
+.xxxxxx.
+xxvxxvxx
+xxxxxxxx
+zxxxxxxz
+.CCCCCC.
+
+part body_back
+.xxxxxx.
+xxxxxxxx
+xxvxxvxx
+zxxxxxxz
+.CCCCCC.
+
+part body_side
+..xxxx..
+..xxxx..
+..xzxx..
+..xxxx..
+..CCCC..
+
+part legs_stand
+.CC..CC.
+.CC..CC.
+.kk..kk.
+
+part legs_left
+.CC..CC.
+.kk..CC.
+.....kk.
+
+part legs_right
+.CC..CC.
+.CC..kk.
+.kk.....
+
+part legs_side_stand
+...CC...
+...CC...
+...kkk..
+
+part legs_side_stride
+..C..C..
+.C....C.
+kk....kk
+
+part legs_side_pass
+...CC...
+...CC...
+..kkk...
+
+part legs_sit
+.CCCCCC.
+.kk..kk.
+
+pose legs_stand 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_left 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_right 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_stand 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_left 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_right 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_side_stand 0 11 body_side 0 6 head_side 0 0
+pose legs_side_stand 0 11 body_side 0 7 head_side 0 1
+pose legs_side_stride 0 11 body_side 0 7 head_side 0 1
+pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
+pose legs_side_stride 0 11 body_side 0 7 head_side 0 1
+pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
+pose legs_sit 0 11 body_front 0 6 head_front 0 0
+
+sprite teo
+origin 4 14
+shade topleft
+outline ramp k
+
+part head_front
+..hhhh..
+.hhhhhh.
+.hyyyyh.
+.ykyyky.
+.yyyyyy.
+..yyyy..
+
+part head_back
+..hhhh..
+.hhhhhh.
+.hhhhhh.
+.hhhhhh.
+.yhhhhy.
+..yyyy..
+
+part head_side
+..hhhh..
+.hhhhhh.
+..hyyyy.
+..hyyky.
+..yyyyy.
+...yyy..
+
+part body_front
+.nnnnnn.
+nnmnnmnn
+nnnnnnnn
+ynnnnnny
+.BBBBBB.
+
+part body_back
+.nnnnnn.
+nnnnnnnn
+nnmnnmnn
+ynnnnnny
+.BBBBBB.
+
+part body_side
+..nnnn..
+..nnnn..
+..nynn..
+..nnnn..
+..BBBB..
+
+part legs_stand
+.BB..BB.
+.BB..BB.
+.kk..kk.
+
+part legs_left
+.BB..BB.
+.kk..BB.
+.....kk.
+
+part legs_right
+.BB..BB.
+.BB..kk.
+.kk.....
+
+part legs_side_stand
+...BB...
+...BB...
+...kkk..
+
+part legs_side_stride
+..B..B..
+.B....B.
+kk....kk
+
+part legs_side_pass
+...BB...
+...BB...
+..kkk...
+
+part legs_sit
+.BBBBBB.
+.kk..kk.
+
+pose legs_stand 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_left 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_right 0 11 body_front 0 6 head_front 0 0
+pose legs_stand 0 11 body_front 0 7 head_front 0 1
+pose legs_stand 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_left 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_right 0 11 body_back 0 6 head_back 0 0
+pose legs_stand 0 11 body_back 0 7 head_back 0 1
+pose legs_side_stand 0 11 body_side 0 6 head_side 0 0
+pose legs_side_stand 0 11 body_side 0 7 head_side 0 1
+pose legs_side_stride 0 11 body_side 0 7 head_side 0 1
+pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
+pose legs_side_stride 0 11 body_side 0 7 head_side 0 1
+pose legs_side_pass 0 11 body_side 0 6 head_side 0 0
+pose legs_sit 0 11 body_front 0 6 head_front 0 0

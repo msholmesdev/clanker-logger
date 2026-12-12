@@ -375,6 +375,24 @@ pub fn in_bay(world: &World) -> bool {
     way.y.abs() < 0.5 && bay.contains(butt) && bay.contains(tip)
 }
 
+/// How far round the bay the loaded jinker counts as near it (D89).
+pub const NEAR_BAY: f32 = 24.0;
+
+/// Whether the tractor's loaded jinker is near the shed's bay but not lined
+/// up in it (D89): the hint bar then says to line up along the cradle.
+pub fn near_bay(world: &World) -> bool {
+    if !built(world) || !crate::tractor::driving(world) || in_bay(world) {
+        return false;
+    }
+    let Some(jinker) = &world.jinker else { return false };
+    if jinker.log.is_none() {
+        return false;
+    }
+    let bay = bay(world);
+    let near = Rect::new(bay.x - NEAR_BAY, bay.y - NEAR_BAY, bay.w + 2.0 * NEAR_BAY, bay.h + 2.0 * NEAR_BAY);
+    jinker.path.rect().overlaps(near)
+}
+
 /// A fresh Shift from the seat in the bay: the giant on the jinker rolls into
 /// the cradle, its butt at the head saw, or is refused with the cradle full.
 pub fn lay_in(world: &mut World, events: &mut Vec<Event>) {

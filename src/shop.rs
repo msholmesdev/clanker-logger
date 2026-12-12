@@ -26,7 +26,9 @@
 //! once Hank's ask for maple is (D87), each a few a week: the shelf holds
 //! `acorns_a_week` and `maple_saplings_a_week` and is full again `WEEK`
 //! mornings after the first of the week's is bought (`Seeds`); an empty shelf
-//! refuses. The farm and the hardware store sell the garden's packs too (D90),
+//! refuses. Once the town's nursery stands (D88, M18c) it sells both in the
+//! farm's place, whether or not the asks are done (`seller`). The farm and
+//! the hardware store sell the garden's packs too (D90),
 //! bought again and again, kept in the warehouse (`garden`).
 
 use serde::{Deserialize, Serialize};
@@ -515,16 +517,31 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::StationCar3 => owned(world, Item::StationCar2),
         Item::Kiln => world.kilns.fired,
         Item::Shed => owned(world, Item::Jinker),
-        Item::Acorn => crate::quests::done(world, crate::quests::Quest::Oaks),
-        Item::MapleSapling => crate::quests::done(world, crate::quests::Quest::Maples),
+        Item::Acorn => crate::quests::done(world, crate::quests::Quest::Oaks) || nursery(world),
+        Item::MapleSapling => crate::quests::done(world, crate::quests::Quest::Maples) || nursery(world),
         _ => true,
+    }
+}
+
+/// Whether the nursery stands (D88, M18c), which sells the acorns and maple
+/// saplings in the farm's place.
+fn nursery(world: &World) -> bool {
+    crate::projects::built(world, crate::projects::Project::Nursery)
+}
+
+/// Who sells `item` now: its store, but the nursery for the acorns and maple
+/// saplings once it stands.
+pub fn seller(world: &World, item: Item) -> Option<Store> {
+    match item {
+        Item::Acorn | Item::MapleSapling if nursery(world) => Some(Store::Nursery),
+        _ => item.store(),
     }
 }
 
 /// What `store` lists, in its order.
 pub fn for_sale(world: &World, store: Store) -> Vec<Item> {
     (Item::ALL.into_iter())
-        .filter(|&item| item.store() == Some(store) && on_sale(world, item))
+        .filter(|&item| seller(world, item) == Some(store) && on_sale(world, item))
         .collect()
 }
 
