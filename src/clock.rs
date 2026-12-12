@@ -263,6 +263,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     crate::kiln::morning(world, events);
     // A project of the town framed stands, slept or not (D88).
     crate::projects::morning(world, events);
+    // Mown grass grows back after a week, slept or not (D91).
+    crate::lawn::morning(world);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {

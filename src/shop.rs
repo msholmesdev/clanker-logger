@@ -110,6 +110,12 @@ pub enum Item {
     /// A maple sapling (D87), at the farm once Hank's ask for maple is done,
     /// a few a week, which grows into a maple on the far bank.
     MapleSapling,
+    /// The push mower (D91), at the hardware store, which mows the grass
+    /// ahead of the logger.
+    PushMower,
+    /// The riding mower (D91), at the garage, driven, which mows wider and
+    /// faster.
+    RidingMower,
     /// A pack of a garden good (D90), bought again and again: paths, flowers
     /// and the like, kept in the warehouse to set down at home.
     Garden(Good),
@@ -117,7 +123,7 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 35] = [
+    pub const ALL: [Item; 37] = [
         Item::Cow,
         Item::Planter,
         Item::Acorn,
@@ -145,8 +151,10 @@ impl Item {
         Item::Processor,
         Item::TractorGrinder,
         Item::Jinker,
+        Item::RidingMower,
         Item::Chainsaw,
         Item::Grinder,
+        Item::PushMower,
         Item::Garden(Good::GravelPath),
         Item::Garden(Good::StonePath),
         Item::Garden(Good::BrickPath),
@@ -173,6 +181,8 @@ impl Item {
             Item::Barn => tuning.barn_price,
             Item::Kiln => tuning.kiln_price,
             Item::Tractor => tuning.tractor_price,
+            Item::PushMower => tuning.push_mower_price,
+            Item::RidingMower => tuning.riding_mower_price,
             Item::Trailer => tuning.trailer_price,
             Item::Grapple => tuning.grapple_price,
             Item::Processor => tuning.processor_price,
@@ -215,6 +225,8 @@ impl Item {
             Item::Processor => "Processor head".to_string(),
             Item::TractorGrinder => "Tractor grinder".to_string(),
             Item::Jinker => "Jinker".to_string(),
+            Item::PushMower => "Push mower".to_string(),
+            Item::RidingMower => "Riding mower".to_string(),
             Item::Shed => "Saw shed".to_string(),
             Item::Station => "Rail station".to_string(),
             Item::StationCar2 => "Second flatcar".to_string(),
@@ -262,6 +274,8 @@ impl Item {
             ),
             Item::Bridge => "Mends the broken bridge, so the road south crosses the river.".to_string(),
             Item::Grinder => "Grinds a stump away, leaving clean grass.".to_string(),
+            Item::PushMower => "Mows the grass ahead of you, neat for a week. Waits at home.".to_string(),
+            Item::RidingMower => "Mows a wider strip, faster than a walk. Waits at home.".to_string(),
             Item::Workshop => "Makes goods from short pieces in stock. Sell them in town.".to_string(),
             Item::Barn => format!(
                 "Takes {} pieces of {} m pine from stock. Stands by next morning.",
@@ -322,7 +336,7 @@ impl Item {
             | Item::Kiln
             | Item::Shed => Some(Store::Warehouse),
             Item::Cow | Item::Planter | Item::Acorn | Item::MapleSapling => Some(Store::Farm),
-            Item::BowSaw | Item::Chainsaw | Item::Grinder => Some(Store::Hardware),
+            Item::BowSaw | Item::Chainsaw | Item::Grinder | Item::PushMower => Some(Store::Hardware),
             Item::Truck
             | Item::TruckTrailer
             | Item::Tractor
@@ -330,7 +344,8 @@ impl Item {
             | Item::Grapple
             | Item::Processor
             | Item::TractorGrinder
-            | Item::Jinker => Some(Store::Garage),
+            | Item::Jinker
+            | Item::RidingMower => Some(Store::Garage),
             Item::Rack => Some(Store::Workshop),
             Item::Bridge | Item::Station | Item::StationCar2 | Item::StationCar3 | Item::Mill => None,
             Item::Garden(good) => Some(crate::garden::store(good)),
@@ -390,6 +405,9 @@ pub struct ShopTuning {
     pub barn_half_meters: u32,
     /// The price of the tractor, on sale once the barn stands (D56).
     pub tractor_price: u32,
+    /// The mowers' prices (D91).
+    pub push_mower_price: u32,
+    pub riding_mower_price: u32,
     /// The price of the trailer, on sale once the tractor is owned (D58).
     pub trailer_price: u32,
     /// The prices of the grapple and the processor, on sale once the
@@ -517,6 +535,7 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::StationCar3 => owned(world, Item::StationCar2),
         Item::Kiln => world.kilns.fired,
         Item::Shed => owned(world, Item::Jinker),
+        Item::RidingMower => owned(world, Item::PushMower),
         Item::Acorn => crate::quests::done(world, crate::quests::Quest::Oaks) || nursery(world),
         Item::MapleSapling => crate::quests::done(world, crate::quests::Quest::Maples) || nursery(world),
         _ => true,
@@ -659,6 +678,7 @@ pub fn buy(world: &mut World, item: Item, events: &mut Vec<Event>) -> bool {
         Item::Workshop => crate::workshop::raise(world),
         Item::Kiln => crate::kiln::raise(world),
         Item::Tractor => crate::tractor::arrive_at_road(world),
+        Item::PushMower | Item::RidingMower => crate::mower::arrive(world),
         _ => {}
     }
     events.push(Event::Bought {
@@ -688,6 +708,7 @@ pub fn check(world: &World) -> Result<(), String> {
         (Item::StationCar2, Item::Station),
         (Item::StationCar3, Item::StationCar2),
         (Item::Shed, Item::Jinker),
+        (Item::RidingMower, Item::PushMower),
     ] {
         if owned(world, item) && !owned(world, before) {
             return Err(format!("{item:?} is owned without {before:?}"));

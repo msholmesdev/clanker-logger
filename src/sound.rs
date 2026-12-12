@@ -89,6 +89,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Sat { .. } => "sit",
         Event::Delivered { .. } | Event::Unloaded { .. } | Event::GoodsUnloaded { .. } | Event::Shelved { .. } => "stack",
         Event::Boarded => "truck_start",
+        // The mowers (D91) borrow the tractor's start and the lead's let-go.
+        Event::MowerStarted | Event::MowerTaken => "tractor_start",
+        Event::MowerLeft => "let_go",
         Event::TractorStarted => "tractor_start",
         Event::Gripped { .. } => "head",
         Event::Attached { .. } | Event::Hitched { .. } => "hitch",

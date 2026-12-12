@@ -62,6 +62,9 @@ enum Thing {
     Kiln(crate::kiln::Which),
     /// A good set down on the homestead (D70): an index into its decorations.
     Decor(usize),
+    /// The push mower and the riding mower (D91).
+    PushMower,
+    RidingMower,
 }
 
 /// The whole frame.
@@ -112,6 +115,7 @@ pub fn world(world: &World, d: &mut DrawList) {
 fn ground(world: &World, view: Rect, d: &mut DrawList) {
     d.tiles(&world.map).tag("map", 0);
     water::draw(world, &world.map, view, d);
+    crate::lawn::draw(world, view, d);
     warehouse::draw_zone(world, d);
     crate::workshop::draw_zone(world, d);
     crate::shed::draw_zone(world, d);
@@ -132,6 +136,7 @@ fn ground(world: &World, view: Rect, d: &mut DrawList) {
     tractor::draw_shadow(world, d);
     trailer::draw_shadow(world, d);
     crate::jinker::draw_shadow(world, d);
+    crate::mower::draw_shadow(world, d);
     animals::draw_shadows(world, view, d);
     rail::draw_shadows(world, view, d);
     if !truck::riding(world) && !decor::seated(world) {
@@ -199,6 +204,12 @@ fn things(world: &World, view: Rect) -> Vec<(i32, Thing)> {
     }
     if let Some(jinker) = &world.jinker {
         things.push((crate::jinker::foot(jinker), Thing::Jinker));
+    }
+    if let Some(push) = &world.mowers.push {
+        things.push((crate::mower::push_foot(push), Thing::PushMower));
+    }
+    if let Some(riding) = &world.mowers.riding {
+        things.push((crate::mower::riding_foot(riding), Thing::RidingMower));
     }
     if let Some(foot) = barn::foot(world) {
         things.push((foot, Thing::Barn));
@@ -293,6 +304,8 @@ fn figures(world: &World, things: &[(i32, Thing)], d: &mut DrawList) {
             Thing::Truck => truck::draw(world, d),
             Thing::TruckTrailer => truck_trailer::draw(world, d),
             Thing::Tractor => tractor::draw(world, d),
+            Thing::PushMower => crate::mower::draw_push(world, d),
+            Thing::RidingMower => crate::mower::draw_riding(world, d),
             Thing::Trailer => trailer::draw(world, d),
             Thing::Jinker => crate::jinker::draw(world, d),
             Thing::Barn => barn::draw(world, d),

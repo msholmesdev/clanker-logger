@@ -162,7 +162,7 @@ pub fn driving(world: &World) -> bool {
 
 /// Whether the logger is in a vehicle: the truck or the tractor (D56).
 pub fn riding(world: &World) -> bool {
-    driving(world) || crate::tractor::driving(world)
+    driving(world) || crate::tractor::driving(world) || crate::mower::riding(world)
 }
 
 /// Whether the truck stands within the logger's reach: its footprint under
@@ -407,6 +407,7 @@ pub fn fences(world: &World) -> Vec<Rect> {
     let mut fences = rail::fences(world);
     fences.extend(world.ford);
     fences.extend(world.tractor.as_ref().map(|tractor| tractor.rect()));
+    fences.extend(world.mowers.riding.map(|riding| riding.rect()));
     fences
 }
 
@@ -484,6 +485,7 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let mut moved = truck.clone();
     let mut others: Vec<Rect> = world.ford.into_iter().collect();
     others.extend(world.tractor.as_ref().map(|tractor| tractor.rect()));
+    others.extend(world.mowers.riding.map(|riding| riding.rect()));
     let (at, facing, beat, held_back) =
         travel(world, SIZE, &others, (truck.at, truck.facing, truck.beat), world.tuning.truck.speed, input);
     (moved.at, moved.facing, moved.beat) = (at, facing, beat);

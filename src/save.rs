@@ -14,7 +14,8 @@
 //! station (D66), which a load stands on its site with the logs on its car;
 //! the mill (D77), which a load stands with its logs waiting at the boom;
 //! and the goods set down on the homestead (D70), standing where they were,
-//! with the garden's goods in the warehouse and any carried (D90);
+//! with the garden's goods in the warehouse and any carried (D90); the mowers
+//! where they were left and the grass mown (D91);
 //! which giant oaks still stand, with their ids (D87); and the saw shed,
 //! which a load stands built with the giant in its cradle and the beams on
 //! its rack (D87).
@@ -131,6 +132,11 @@ pub struct Kept {
     pub decor: Vec<crate::decor::Decor>,
     /// The garden's goods kept in the warehouse (D90), with any carried.
     pub garden: Vec<Good>,
+    /// The mowers where they stand, let go (D91); each is among what was
+    /// bought.
+    pub mowers: crate::mower::Mowers,
+    /// The grass mown, and when (D91).
+    pub lawn: crate::lawn::Lawn,
     /// The cabin on the far bank: the logs brought, whether it is whole, and
     /// the bed last slept in, where a load wakes the logger (D79).
     pub cabin: crate::Cabin,
@@ -184,6 +190,8 @@ impl Default for Kept {
             mill: Vec::new(),
             decor: Vec::new(),
             garden: Vec::new(),
+            mowers: crate::mower::Mowers::default(),
+            lawn: crate::lawn::Lawn::default(),
             cabin: crate::Cabin::default(),
             kilns: crate::Kilns::default(),
             projects: crate::projects::Projects::default(),
@@ -217,6 +225,17 @@ pub fn saves(event: &Event) -> bool {
 /// The map's pines as a new game has them, with their ids.
 fn map_trees(map: &Map) -> Vec<Tree> {
     trees::from_map(map, &mut Ids::new())
+}
+
+/// The mowers to keep (D91): let go and got off, where they stand.
+fn let_go(mut mowers: crate::mower::Mowers) -> crate::mower::Mowers {
+    if let Some(push) = mowers.push.as_mut() {
+        push.held = false;
+    }
+    if let Some(riding) = mowers.riding.as_mut() {
+        riding.driven = false;
+    }
+    mowers
 }
 
 /// The garden's goods to keep (D90): the warehouse's, and an armful of them
@@ -278,6 +297,8 @@ pub fn kept(world: &World) -> Kept {
         known: world.known.clone(),
         goods: world.goods.clone(),
         garden: garden(world),
+        mowers: let_go(world.mowers),
+        lawn: world.lawn.clone(),
         quests: world.quests.clone(),
         station: world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default(),
         mill: crate::mill::all(world),
@@ -412,6 +433,10 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     crate::truck_trailer::step(&mut world);
     world.tractor = None;
     crate::tractor::arrive(&mut world);
+    // The mowers where they were left, or at their spots (D91).
+    world.mowers = let_go(kept.mowers);
+    crate::mower::arrive(&mut world);
+    world.lawn = kept.lawn;
     if let Some(ends) = kept.ends {
         for (end, on) in [(End::Front, ends.front), (End::Rear, ends.rear)] {
             if on.is_none_or(|on| crate::tractor::owned(&world, on)) {

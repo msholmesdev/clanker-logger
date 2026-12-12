@@ -31,6 +31,7 @@ v0.3, dated today, and commits nothing. -->
 - The town buys the church's bell: you need $1,000 on hand when the last part goes in, and it comes out of Mabel's pay.
 - The morning the church stands, Mabel and Otto renew their vows at its door with the whole town in the yard. The bell rings at dawn and dusk, and the town gathers there one morning a week.
 - The farm and the hardware store sell garden things that only make the place your own: paths of gravel, stone or brick, beds of tulips, daisies and bluebells, shrubs, a garden gnome, a bird bath and a $6,000 fountain. They wait in the warehouse's Stock tab; set them down with X and lift them again by holding Z. Paths are walked on.
+- The hardware store sells a push mower for $350, and the garage a riding mower for $2,500 once you own it. Both wait by the west road. Mown grass shows neat stripes for a week.
 
 ## Controls
 

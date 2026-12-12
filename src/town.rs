@@ -315,6 +315,8 @@ pub enum Burden {
     Tractor,
     /// On foot in town with the truck parked there, which goes home with them.
     Truck,
+    /// Pushing or riding a mower, which stays home (D91).
+    Mower,
 }
 
 impl Burden {
@@ -324,6 +326,7 @@ impl Burden {
             Burden::Leading => "let go of cow first",
             Burden::Tractor => "tractor stays home",
             Burden::Truck => "drive the truck home",
+            Burden::Mower => "mower stays home",
         }
     }
 }
@@ -379,6 +382,8 @@ pub fn burden(world: &World) -> Option<Burden> {
         Some(Burden::Tractor)
     } else if world.cow.as_ref().is_some_and(|cow| cow.led) {
         Some(Burden::Leading)
+    } else if crate::mower::pushing(world) || crate::mower::riding(world) {
+        Some(Burden::Mower)
     } else if here(world) && errand::parked(world) {
         Some(Burden::Truck)
     } else {

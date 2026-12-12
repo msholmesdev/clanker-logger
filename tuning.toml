@@ -85,6 +85,8 @@ barn_price = 1500       # the barn (D56), in the warehouse's menu, with timber f
 barn_pieces = 12         #   pieces of pine it takes,
 barn_half_meters = 8    #   each 4 m long
 tractor_price = 3000    # the tractor (D56), at the garage once the barn stands
+push_mower_price = 350  # the push mower (D91), at the hardware store
+riding_mower_price = 2500  # the riding mower (D91), at the garage
 trailer_price = 1000    # the trailer (D58), at the garage once the tractor is owned
 grapple_price = 1500    # the grapple (D60), at the garage once the tractor is owned
 processor_price = 2000  # the processor (D60), likewise
@@ -155,6 +157,10 @@ speed = 60              # px/s on any ground (D56): the walk's pace, 1 a step
 grip_steps = 30         # steps `a` is held at a tree for the felling head to fell it: 0.5 s
 saw_steps = 15          # steps the key is held at the mark for the processor to cut there (D60): 0.25 s
 grind_steps = 30        # steps the key is held at a stump for the grinder to grind it away (D64): 0.5 s
+
+[lawn]
+days = 7                # mornings mown grass stays neat before it grows back (D91)
+riding_speed = 90.0     # px/s, the riding mower: half again a walk
 
 [trailer]
 gap = 20                # px of the tractor's path between its middle and the front bunk's (D58)

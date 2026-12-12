@@ -255,6 +255,8 @@ pub fn on_track(world: &World) -> Vec<Rect> {
     if let Some(trailer) = &world.truck_trailer {
         boxes.push(trailer.rect());
     }
+    // The mowers (D91).
+    boxes.extend(crate::mower::rects(world));
     boxes.retain(|rect| rect.overlaps(track));
     boxes
 }
