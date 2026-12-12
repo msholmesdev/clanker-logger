@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 92] = [
+pub const STARTS: [&str; 94] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -83,6 +83,8 @@ pub const STARTS: [&str; 92] = [
     "homes_built",
     "nursery",
     "nursery_built",
+    "church",
+    "church_built",
     "barn_ready",
     "barn",
     "tractor",
@@ -999,6 +1001,48 @@ pub fn build(world: &mut World, name: &str) {
             let door = crate::town::door_zone(&world.town.map, crate::Store::Nursery);
             world.player = Player::standing_at((door.center().x as i32, door.bottom() as i32 - 1));
             world.player.facing = Facing::Up;
+        }
+        // `town_truck` with the stage and both homes standing, maple known, and
+        // the church taken (D88, M18d), the saw shed not built: on the bed,
+        // four 3 m maple logs and two of 6 m, the goods off it.
+        "church" => {
+            build(world, "town_truck");
+            let day = world.clock.day;
+            world.projects.built.extend([
+                (crate::projects::Project::Stage, day),
+                (crate::projects::Project::HomeWest, day),
+                (crate::projects::Project::HomeEast, day),
+            ]);
+            world.known.push(Species::Maple);
+            world.projects.taken = Some(crate::projects::Project::Church);
+            let load: Vec<Piece> = [6, 6, 6, 6, 12, 12]
+                .into_iter()
+                .map(|half_meters| Piece {
+                    id: world.ids.next_id(),
+                    species: Species::Maple,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                })
+                .collect();
+            if let Some(truck) = world.truck.as_mut() {
+                truck.goods.clear();
+                truck.load = load;
+            }
+        }
+        // `homes_built` with the church standing this morning (M18d), the
+        // morning of Mabel and Otto's vows: the town in its yard, settled, a
+        // minute in, and the logger on the lane beside it, facing down.
+        "church_built" => {
+            build(world, "homes_built");
+            world.known.push(Species::Maple);
+            let today = world.clock.day;
+            world.projects.built.push((crate::projects::Project::Church, today));
+            world.clock.tick = 60 * 60;
+            world.town.folk = crate::folk::settle(world, world.clock.tick);
+            let stop = (world.town.map.spawns_of("stop_church").next()).expect("the town has a church stop");
+            world.player = Player::on_cell(&world.town.map, Cell::new(stop.col + 1, stop.row - 3));
+            world.player.facing = Facing::Down;
         }
         // At the wheel of the truck at the west road's end, a cell south of
         // where it waits, clear of the pine the road bends round, facing the

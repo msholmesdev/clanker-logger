@@ -124,6 +124,7 @@ fn every_event() -> Vec<Event> {
         Event::SiteRefused { project: logger::projects::Project::Stage },
         Event::ProjectFramed { project: logger::projects::Project::Stage, pay: 500, money: 900 },
         Event::ProjectStood { project: logger::projects::Project::Stage },
+        Event::ChurchBell { x: 0.0, y: 0.0 },
         Event::CabinRepaired,
         Event::KilnLoaded { kiln: logger::kiln::Which::Old, pieces: 1, fuel: true, charge: 0 },
         Event::KilnRefused { kiln: logger::kiln::Which::Old, piece: Some(4), why: logger::kiln::Refusal::Length },

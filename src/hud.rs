@@ -826,14 +826,26 @@ fn cabin_with(world: &World, pieces: &[Piece], key_name: &'static str) -> Hint {
 /// taken (D88): brings it, with how many parts are left, or that the project
 /// needs none of it.
 fn site_hint(world: &World) -> Hint {
+    let name = world.projects.taken.map_or("stage", |project| project.short());
     if crate::projects::takes_from_hands(world) {
         let left = crate::projects::left(world);
-        let what = if left <= 1 { "build stage".to_string() } else { format!("build stage {left} left") };
+        let what = if left <= 1 { format!("build {name}") } else { format!("build {name} {left} left") };
         return key("Z", &what);
     }
+    // The last part waits on the money for the church's bell (M18d).
+    let wanted = match (&world.carry, world.arms) {
+        (Some(piece), _) => crate::projects::wants_piece(world, piece),
+        (None, Some(arms)) => crate::projects::wants_good(world, arms.good) > 0,
+        _ => false,
+    };
+    if let Some(short) = crate::projects::fee_short(world)
+        && wanted
+    {
+        return note(&format!("bell: short ${short}"));
+    }
     match &world.carry {
-        Some(piece) => note(&format!("stage needs no {} m", bucking::meters_text(piece.half_meters))),
-        None => note("stage needs none"),
+        Some(piece) => note(&format!("{name} needs no {} m", bucking::meters_text(piece.half_meters))),
+        None => note(&format!("{name} needs none")),
     }
 }
 

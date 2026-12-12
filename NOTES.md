@@ -27,6 +27,9 @@ v0.3, dated today, and commits nothing. -->
 - Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
 - Once the second home stands and you know maple and oak, Hank posts a nursery by the pond: 12 pine logs of 4 m, 8 maple of 4 m and 12 oak quarters of 3 m or longer, paying $2,500. The truck brings the heavy logs to "Lane, east".
 - When the nursery stands, its door sells the acorns and maple saplings in the farm's place, even if Otto's and Hank's seed asks were never done. Those two asks leave the board then. Its bed of seedlings thins after you buy and fills again as the shelf's next morning nears.
+- Once the second home stands and you know maple, Mabel posts a church at the lane's end: 24 pine logs of 4 m, 8 maple of 3 m, 4 benches and 2 oak beams, paying $4,500. Without the saw shed, two 6 m maple logs do for the beams. The truck has a new stop at the lane's end, "The church".
+- The town buys the church's bell: you need $1,000 on hand when the last part goes in, and it comes out of Mabel's pay.
+- The morning the church stands, Mabel and Otto renew their vows at its door with the whole town in the yard. The bell rings at dawn and dusk, and the town gathers there one morning a week.
 
 ## Controls
 

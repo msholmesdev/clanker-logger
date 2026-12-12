@@ -256,6 +256,9 @@ pub enum Event {
     /// The crossing's lamps changed while it warns of a train: the bell rings
     /// there, at `x`, `y`.
     Bell { x: f32, y: f32 },
+    /// A stroke of the church's bell at dawn or dusk (D88, M18d), where it
+    /// hangs, at `x`, `y`.
+    ChurchBell { x: f32, y: f32 },
     /// The train stopped short of something on the track, its nose at `x`, `y`,
     /// and whistled.
     TrainHeld { x: f32, y: f32 },

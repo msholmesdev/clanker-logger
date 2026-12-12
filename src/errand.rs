@@ -50,6 +50,8 @@ pub enum Stop {
     LaneEast,
     /// The home west of the lane, down it.
     LaneWest,
+    /// The church at the lane's end, level with its yard (D88, M18d).
+    Church,
     /// June's home.
     Home2,
     /// Rosa's home, south of the street.
@@ -63,7 +65,7 @@ pub enum Stop {
 
 impl Stop {
     /// Every stop, from the street's east end, where the truck comes in, west.
-    pub const ALL: [Stop; 12] = [
+    pub const ALL: [Stop; 13] = [
         Stop::Goods,
         Stop::Garage,
         Stop::Hardware,
@@ -71,6 +73,7 @@ impl Stop {
         Stop::Stage,
         Stop::LaneEast,
         Stop::LaneWest,
+        Stop::Church,
         Stop::Home2,
         Stop::Home4,
         Stop::Square,
@@ -88,6 +91,7 @@ impl Stop {
             Stop::Stage => "stop_stage",
             Stop::LaneEast => "stop_lane_east",
             Stop::LaneWest => "stop_lane_west",
+            Stop::Church => "stop_church",
             Stop::Home2 => "stop_home_2",
             Stop::Home4 => "stop_home_4",
             Stop::Square => "stop_square",
@@ -106,6 +110,7 @@ impl Stop {
             Stop::Stage => "The stage",
             Stop::LaneEast => "Lane, east",
             Stop::LaneWest => "Lane, west",
+            Stop::Church => "The church",
             Stop::Home2 => "June's",
             Stop::Home4 => "Rosa's",
             Stop::Square => "The square",
@@ -142,7 +147,7 @@ impl Stop {
     /// down the lane to it and stands facing down, and the logger gets out
     /// on its place's side, west or east.
     pub fn on_lane(self) -> bool {
-        matches!(self, Stop::LaneWest | Stop::LaneEast)
+        matches!(self, Stop::LaneWest | Stop::LaneEast | Stop::Church)
     }
 
     /// Whether its place is south of the street, so the logger gets out below
@@ -488,6 +493,9 @@ pub enum BedOffer {
     /// Unload what the project of the town taken still wants onto its lot,
     /// parked at its stop (D88).
     Site,
+    /// It is the last the project taken wants, but the money for its fee is
+    /// short this many dollars (M18d).
+    FeeShort(u32),
     /// It is for the project of the town taken, too heavy to lift: it is
     /// unloaded at its lot (D88).
     ToSite,
@@ -504,6 +512,12 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
     }
     let for_site = site_wants(world, load);
     if for_site && projects::truck_at_lot(world) {
+        // The last part waits on the money for its fee (M18d).
+        if projects::on_bed(world) == 0
+            && let Some(short) = projects::fee_short(world)
+        {
+            return Some(BedOffer::FeeShort(short));
+        }
         return Some(BedOffer::Site);
     }
     let asked = asked_for(world, load);
@@ -547,6 +561,10 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             true
         }
         BedOffer::Seated => false,
+        BedOffer::FeeShort(_) => {
+            projects::take_from_bed(world, events);
+            false
+        }
         BedOffer::Site => {
             projects::take_from_bed(world, events);
             if world.town.talk.is_none() {
@@ -725,7 +743,7 @@ pub fn exit_spot(world: &World) -> Option<((i32, i32), Facing)> {
     let west = ((rect.x as i32 - BODY_W / 2 - 1, foot), Facing::Left);
     let east = ((rect.right() as i32 + BODY_W / 2 + 1, foot), Facing::Right);
     let sides = match errand.stop {
-        Some(Stop::LaneWest) => [west, east],
+        Some(Stop::LaneWest | Stop::Church) => [west, east],
         Some(Stop::LaneEast) => [east, west],
         Some(stop) if stop.south() => [below, above],
         _ => [above, below],

@@ -333,7 +333,10 @@ pub fn offer(world: &World) -> Offer {
             Some(errand::BedOffer::Elsewhere(quest)) => Offer::UnloadAt(errand::home_stop(quest.giver())),
             Some(errand::BedOffer::Seated) => Offer::Seated,
             Some(errand::BedOffer::Site) => Offer::Deliver,
-            Some(errand::BedOffer::ToSite) => Offer::UnloadAt(errand::Stop::Stage),
+            Some(errand::BedOffer::FeeShort(short)) => Offer::Poor(short),
+            Some(errand::BedOffer::ToSite) => {
+                Offer::UnloadAt(world.projects.taken.map_or(errand::Stop::Stage, |project| project.stop()))
+            }
             None => Offer::Nothing,
         },
         Tab::Drive => match errand::drive_offer(world, row) {
@@ -696,7 +699,11 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                     row.push(part(20, format!("for {}", quest.giver().name()), color));
                 } else if errand::site_wants(world, load) {
                     let color = if crate::projects::truck_at_lot(world) { KEY_COLOR } else { DIM_COLOR };
-                    row.push(part(20, "for the stage", color));
+                    let short = world.projects.taken.map_or("stage", |project| project.short());
+                    // "for the nursery" would run past the panel's edge.
+                    let text = format!("for the {short}");
+                    let text = if 20 + text.len() <= COLUMNS { text } else { format!("for {short}") };
+                    row.push(part(20, text, color));
                 }
                 row
             })
