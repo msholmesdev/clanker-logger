@@ -2,7 +2,8 @@
 """Writes assets/stage.sprites: the town's stage (D88) on its lot, as a fenced
 lot with a sign, as a bare frame, and standing; and the two homes down the
 lane (M18b), their lot and frame, and standing, recolored from the red home in
-assets/town.sprites. Run from the repository's root:
+assets/town.sprites; and the nursery (M18c), its lot, frame, and standing with
+its bed of seedlings. Run from the repository's root:
 python3 scripts/make_stage.py"""
 
 W, H = 48, 36
@@ -148,6 +149,100 @@ def stage():
     return g
 
 
+# The nursery (M18c): 72 by 48 on its lot of 9 cells by 5, a glasshouse on the
+# west six cells and a bed of seedlings in pots on the east three.
+NW, NH = 72, 48
+NFOOT = NH - 40
+# The glasshouse's west and east edges, and its door.
+GX0, GX1 = 2, 54
+DOOR = (24, 32)
+
+
+def nursery_frame():
+    g = grid(NW, NH)
+    # Posts at the corners and the middle, a ridge beam and an eaves beam,
+    # rafters between them: the glasshouse's frame, no glass yet.
+    for x in (GX0, 26, GX1 - 2):
+        post(g, x, 16, NH)
+    fill(g, GX0, 2, GX1, 4, "j")
+    fill(g, GX0, 3, GX1, 4, "i")
+    fill(g, GX0, 16, GX1, 18, "j")
+    fill(g, GX0, 17, GX1, 18, "i")
+    for x in range(GX0, GX1, 8):
+        for y in range(4, 16):
+            g[y][x] = "i"
+    # The bed's boards, laid out, no soil yet.
+    for x in range(56, NW - 1):
+        g[NH - 1][x] = "h"
+        g[NH - 14][x] = "j"
+    for y in range(NH - 14, NH):
+        g[y][56] = "j"
+        g[y][NW - 2] = "j"
+    return g
+
+
+# Where the pots stand in the bed, the first few first: the bottom of each.
+POTS = [(59, 42), (63, 46), (67, 38), (63, 38), (59, 46), (67, 42), (59, 38), (63, 42), (67, 46)]
+
+
+def nursery(pots):
+    g = grid(NW, NH)
+    # The roof: glass panes, lighter toward the ridge, between rafters.
+    fill(g, GX0, 2, GX1, 17, "t")
+    fill(g, GX0, 2, GX1, 7, "q")
+    for x in range(GX0, GX1 + 1, 8):
+        for y in range(2, 17):
+            g[y][min(x, GX1 - 1)] = "i"
+    fill(g, GX0, 2, GX1, 3, "h")
+    fill(g, GX0, 16, GX1, 18, "j")
+    # The front: glass, the green of the plants inside low behind it.
+    fill(g, GX0, 18, GX1, 40, "s")
+    for x in range(GX0 + 2, GX1 - 2, 5):
+        fill(g, x, 32, x + 3, 40, "c")
+        fill(g, x + 1, 30, x + 2, 32, "d")
+        g[33][x + 1] = "d"
+    for x in range(GX0, GX1 + 1, 8):
+        for y in range(18, 40):
+            g[y][min(x, GX1 - 1)] = "i"
+    for x in range(GX0, GX1):
+        g[28][x] = "i"
+    # A glint on each upper pane.
+    for x in range(GX0 + 2, GX1 - 2, 8):
+        g[20][x + 3] = "q"
+        g[21][x + 2] = "q"
+        g[22][x + 1] = "q"
+    # The knee wall of boards under the glass.
+    for y in range(40, NH):
+        for x in range(GX0, GX1):
+            g[y][x] = "h" if x % 4 == 0 else "j"
+    for x in range(GX0, GX1):
+        g[40][x] = "i"
+        g[NH - 1][x] = "h"
+    # The door: a glazed door in a dark frame, its handle brass.
+    fill(g, DOOR[0], 24, DOOR[1], NH, "h")
+    fill(g, DOOR[0] + 1, 25, DOOR[1] - 1, 37, "t")
+    fill(g, DOOR[0] + 1, 38, DOOR[1] - 1, NH - 1, "i")
+    g[30][DOOR[1] - 2] = "E"
+    # The bed: a box of boards full of soil.
+    fill(g, 56, NH - 14, NW - 1, NH, "j")
+    fill(g, 57, NH - 13, NW - 2, NH - 1, "l")
+    for x in range(58, NW - 2, 3):
+        g[NH - 9][x] = "m"
+        g[NH - 4][x + 1] = "m"
+    for x in range(56, NW - 1):
+        g[NH - 1][x] = "h"
+    # The pots, each a seedling over it.
+    for x, y in POTS[:pots]:
+        fill(g, x - 1, y - 1, x + 2, y + 1, "v")
+        g[y - 1][x - 1] = "x"
+        g[y][x - 1] = "u"
+        g[y][x + 1] = "u"
+        g[y - 2][x] = "d"
+        g[y - 3][x - 1] = "d"
+        g[y - 3][x + 1] = "c"
+    return g
+
+
 def write(f, name, origin, frames):
     f.write(f"sprite {name}\norigin {origin[0]} {origin[1]}\nshade topleft\noutline ramp k\n")
     for index, g in enumerate(frames):
@@ -176,3 +271,9 @@ with open("assets/stage.sprites", "w") as f:
     west = recolor(red, {"u": "m", "v": "n", "x": "n"})
     east = recolor(red, {"u": "f", "v": "g", "x": "g"})
     write(f, "lane_home", (0, HH), [west, east])
+    f.write("\n# The nursery (M18c), 72 by 48, on its lot of 9 cells by 5 east of the lane\n")
+    f.write("# by the pond; its origin the bottom-left of its footprint. Frame 0, the lot\n")
+    f.write("# fenced with its sign; 1, the bare frame of the glasshouse and the bed's\n")
+    f.write("# boards the day its last part comes; standing, 2 with a few pots of\n")
+    f.write("# seedlings in its bed, 3 with more, 4 with the bed full.\n")
+    write(f, "nursery", (0, NH), [lot(NW, NH, NFOOT + 8), nursery_frame(), nursery(3), nursery(6), nursery(9)])

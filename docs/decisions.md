@@ -1135,6 +1135,15 @@ What M18b builds, **Decided**:
 
 Where M18b differs from the draft: the homes' parts are logs only, without a shelf of goods to furnish them; the neighbours walk to the square from their door along the lane like the five, with no errand of their own on the lane; and the homes share the town's window places. Their asks, pay and looks are first guesses, *Proposed*, for the designer to judge.
 
-Left for later milestones: the nursery (M18c), the church (M18d), and the grapple at a lot.
+What M18c builds, **Decided**:
+
+- **Hank's nursery.** `Project::Nursery`, a glasshouse and a bed of seedlings by the pond, east of the lane: 12 pine logs of 4 m, 8 maple of 4 m and 12 oak quarters of 3 m or longer, $2,500 (`[projects] nursery_pay`), Hank speaking for it with Otto in his lines. It is posted once the east home stands and both maple and oak have reached stock (`projects::posted`). Its lot is 9 by 5 cells with a path to the lane, and the truck serves it from "Lane, east", the east home's stop, so the Drive tab keeps its thirteen rows. The maple and the oak go on the truck; the pine can be carried.
+- **Its door sells the seeds.** Once it stands, its door is a shop like the shopfronts (`Store::Nursery`, `town::door`): "NURSERY", selling the acorns and maple saplings in the farm's place (`shop::seller`), with D87's prices and weekly shelf unchanged. It sells both whether or not Otto's and Hank's seed asks were done, and from then on those two asks are no longer posted (`quests::posted`).
+- **Its bed shows the week.** Standing, its bed holds nine pots of seedlings while neither shelf waits for its morning, three in the days just after a week's first buy, and six once the shelf's morning is three days off or less (`projects::bed`, `BED_FEW`, `BED_SOME`, `BED_FULL`).
+- **Drawn.** `scripts/make_stage.py` writes `nursery` to `assets/stage.sprites`: the fenced lot, the bare frame, and standing in three frames for its bed.
+
+Where M18c differs from the draft: D87's seed asks were built first (M17f), so the draft's "either order" holds: the shelf starts at the farm by Otto's and Hank's asks, and moves to the nursery when it stands, keeping the week's count, while the asks, which would only open what is open, leave the board. Someone who took one of them before the nursery stood can still finish it, and their thanks still name the farm. Hank speaks for the nursery alone, since a project has one speaker. The parts and pay are first guesses, *Proposed*, for the designer to judge.
+
+Left for later milestones: the church (M18d), and the grapple at a lot.
 
 Turned down: a second town map loaded below the first, which the designer ruled out ("not a new load in"); one project a week whatever the logger does; parts that may be any length, which leaves the sawing nothing to weigh.

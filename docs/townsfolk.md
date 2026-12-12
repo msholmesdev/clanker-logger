@@ -126,6 +126,8 @@ The clock's post is 5 m, longer than any order asks for (4 m), so it asks the lo
 | 2. A jetty | 4 pine pieces of 3 m, brought | medium | $180 | A short jetty into the pond; Hank fishes from its end |
 | 3. A boat (maple) | 2 maple pieces of 4 m, brought | large | $240 | A rowboat tied at the jetty; some mornings Hank is out in it |
 
+**For the town (D88, M18c).** Hank speaks for the nursery by the pond, a glasshouse for the slow trees, Otto sorting the seed: 12 pine logs of 4 m, 8 maple of 4 m and 12 of Otto's oak quarters, $2,500. His thanks: "That's the lot. Glass goes in tonight. Otto's sorting the seed." Standing, he remembers it: "Nursery's got acorns and maple in pots. Few a week. Plant them." Once it stands, his and Otto's own seed asks (D87) leave the board, since the nursery sells what they would open.
+
 **Lines.**
 
 - "Fish aren't biting. Never are, but I come every morning."
@@ -242,5 +244,6 @@ A suggested order over a game, by what the logger can make when:
 - **Larger, still pine:** June 3, Hank 2, Otto 2, Rosa 2.
 - **Once maple is known:** Otto 3, Hank 3, Rosa 3, last of all: market day.
 - **Down the lane, once Rosa's homes stand (D88):** Nell 1 and Teo 1 in pine, then their maple asks.
+- **For the town, once maple and oak are known and the homes stand:** Hank's nursery, before Otto's and Hank's seed asks if they are not done yet.
 
 Every person's lines hint at their next ask; once it is done, the quest session may swap the line for one that remarks on it.

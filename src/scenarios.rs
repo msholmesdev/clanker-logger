@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 90] = [
+pub const STARTS: [&str; 92] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -81,6 +81,8 @@ pub const STARTS: [&str; 90] = [
     "stage_built",
     "lane",
     "homes_built",
+    "nursery",
+    "nursery_built",
     "barn_ready",
     "barn",
     "tractor",
@@ -957,6 +959,46 @@ pub fn build(world: &mut World, name: &str) {
             let turn = (world.town.map.spawns_of(crate::errand::LANE_TURN).next()).expect("the town has a lane");
             world.player = Player::on_cell(&world.town.map, Cell::new(turn.col, turn.row + 6));
             world.player.facing = Facing::Down;
+        }
+        // `town_truck` with the stage and both homes standing, maple and oak
+        // known, and Hank's nursery taken (D88, M18c): on the bed, four 4 m
+        // maple logs and two oak quarters of 3 m, the goods off it.
+        "nursery" => {
+            build(world, "town_truck");
+            let day = world.clock.day;
+            world.projects.built.extend([
+                (crate::projects::Project::Stage, day),
+                (crate::projects::Project::HomeWest, day),
+                (crate::projects::Project::HomeEast, day),
+            ]);
+            world.known.extend([Species::Maple, Species::Oak]);
+            world.projects.taken = Some(crate::projects::Project::Nursery);
+            let load: Vec<Piece> = [(Species::Maple, 8); 4]
+                .into_iter()
+                .chain([(Species::Oak, 6); 2])
+                .map(|(species, half_meters)| Piece {
+                    id: world.ids.next_id(),
+                    species,
+                    tree: 0,
+                    half_meters,
+                    crown: false,
+                })
+                .collect();
+            if let Some(truck) = world.truck.as_mut() {
+                truck.goods.clear();
+                truck.load = load;
+            }
+        }
+        // `homes_built` with the nursery standing since yesterday (M18c), its
+        // bed full, the logger at its door, facing it.
+        "nursery_built" => {
+            build(world, "homes_built");
+            world.known.extend([Species::Maple, Species::Oak]);
+            let yesterday = world.clock.day - 1;
+            world.projects.built.push((crate::projects::Project::Nursery, yesterday));
+            let door = crate::town::door_zone(&world.town.map, crate::Store::Nursery);
+            world.player = Player::standing_at((door.center().x as i32, door.bottom() as i32 - 1));
+            world.player.facing = Facing::Up;
         }
         // At the wheel of the truck at the west road's end, a cell south of
         // where it waits, clear of the pine the road bends round, facing the
