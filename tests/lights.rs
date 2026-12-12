@@ -1,6 +1,7 @@
-//! The night's lights (D80): headlights ahead of the vehicle the logger drives
-//! and no lantern while they drive it, and the cap: however many lights fall
-//! on a pixel, it gets no more than `light_max` over the ambient.
+//! The night's lights (D80, D93): headlights ahead of the vehicle the logger
+//! drives and no lantern while they drive it, and the cap: however many lights
+//! fall on a pixel, it gets no more than `light_max` over the ambient, and a
+//! light that crosses another's pool keeps its whole reach.
 
 mod common;
 
@@ -9,9 +10,9 @@ use engine::assets::Assets;
 use engine::prelude::*;
 use engine::{Cone, pixel_lights_at};
 use logger::clock::{self, HEADLIGHT_TAG, LANTERN_TAG, STREET_LAMP_TAG};
-use logger::decor::{self, LAMP_LIGHT_TAG};
+use logger::decor::{self, Decor, Ground, LAMP_LIGHT_TAG};
 use logger::workshop::Good;
-use logger::{Facing, World, lights};
+use logger::{Facing, World};
 
 const WAYS: [Facing; 4] = [Facing::Right, Facing::Down, Facing::Left, Facing::Up];
 
@@ -34,7 +35,8 @@ fn light_layer(world: &World) -> DrawList {
         let tag = command.tag;
         match command.op {
             Op::Camera { pos } => layer.camera(pos),
-            Op::Lights { ambient } => layer.lights(ambient),
+            Op::Lights { ambient, max: None } => layer.lights(ambient),
+            Op::Lights { ambient, max: Some(max) } => layer.lights_max(ambient, max),
             Op::Light { center, radius, color, bands, dither, cone, .. } => {
                 let light = layer.light(center, radius, color).bands(bands);
                 let light = if dither { light.dither() } else { light };
@@ -217,50 +219,50 @@ fn the_square_at_night_stays_under_the_cap_too() {
     }
 }
 
-/// Every pixel within `radius` of a light, as halves of a pixel from it.
-fn deltas(radius: f32) -> Vec<(i64, i64)> {
-    let reach = (2.0 * f64::from(radius)).powi(2).floor() as i64;
-    let span = radius.ceil() as i64 + 1;
-    let mut all = Vec::new();
-    for y in -span..=span {
-        for x in -span..=span {
-            let (dx, dy) = (2 * x + 1, 2 * y + 1);
-            if dx * dx + dy * dy <= reach {
-                all.push((dx, dy));
-            }
+/// The tractor at midnight facing up, driven, with a lamp post set down a
+/// little ahead of it on each side and one beside it on each side, as a player
+/// had them along a road: their pools reach into the beam.
+fn tractor_between_lamps(lamps: bool) -> World {
+    let mut world = world_at("tractor");
+    night(&mut world);
+    world.tractor.as_mut().expect("the tractor").facing = Facing::Up;
+    if lamps {
+        let middle = world.tractor.as_ref().expect("the tractor").middle();
+        let here = world.map.cell_at(middle).expect("on the map");
+        for (index, (dc, dr)) in [(-3_i32, -5_i32), (3, -5), (-3, 1), (3, 1)].into_iter().enumerate() {
+            let cell = Cell::new((here.col as i32 + dc) as _, (here.row as i32 + dr) as _);
+            let mut lamp = Decor { id: 900 + index as u32, good: Good::Lamp, cell, under: vec![] };
+            lamp.under = vec![Ground::Grass; lamp.cells().len()];
+            world.yard.placed.push(lamp);
         }
+        assert_eq!(decor::lamps(&world).len(), 4 + decor::lamps(&tractor_between_lamps(false)).len());
     }
-    all
+    world
 }
 
+/// The player's report: the tractor's beam cut short where lamp posts' pools
+/// met it. Every pixel the headlights light alone they still light between the
+/// lamps, and none of those is darker than with no lamps.
 #[test]
-fn a_lights_sectors_hold_each_of_its_pixels_once() {
-    let tuning = world_at("clearing").tuning.clock;
-    let n = tuning.light_sectors;
-    let radius = tuning.headlight_radius.max(tuning.lamp_radius).max(tuning.lantern_radius);
-    let pixels = deltas(radius);
-    // A light every way: each pixel in one sector, no more and no fewer.
-    let round = lights::sectors(None, n);
-    assert_eq!(round.len(), n as usize);
-    for &(dx, dy) in &pixels {
-        let held = round.iter().filter(|(way, half)| lights::holds(*way, *half, dx, dy)).count();
-        assert_eq!(held, 1, "({dx}, {dy}) in {held} sectors of a round light");
-    }
-    // A beam, the headlights' each way and the train's lamp's: each pixel of
-    // the beam in one of its sectors, and none outside it in any.
-    let mut beams: Vec<(f32, f32)> = WAYS.iter().map(|way| (clock::angle(*way), tuning.headlight_spread)).collect();
-    beams.extend([(clock::angle(Facing::Up), 0.45), (clock::angle(Facing::Down), 0.45)]);
-    for (way, half) in beams {
-        let parts = lights::sectors(Some((way, half)), n);
-        assert!(parts.len() > 1, "a beam of {half} is cut");
-        for &(dx, dy) in &pixels {
-            let held = parts.iter().filter(|(part, part_half)| lights::holds(*part, *part_half, dx, dy)).count();
-            assert!(held <= 1, "({dx}, {dy}) in {held} sectors of the beam {way}");
-            if held == 0 && lights::holds(way, half, dx, dy) {
-                // The beam's own edge may round a pixel either way; inside, none.
-                let inner = lights::holds(way, half * 0.98, dx, dy);
-                assert!(!inner, "({dx}, {dy}) inside the beam {way} in no sector");
+fn the_headlights_keep_their_whole_beam_between_lamp_posts() {
+    let alone = tractor_between_lamps(false);
+    let between = tractor_between_lamps(true);
+    let (start, _, _) = clock::headlights(&between).expect("headlights while driving");
+    let (bare, lit) = (light_layer(&alone), light_layer(&between));
+    let mut seen = 0;
+    for y in -80..=0 {
+        for x in -40..=40 {
+            let at = (start.x as i32 + x, start.y as i32 + y);
+            let Some((was, tags)) = lit_at(&bare, at) else { continue };
+            if !tags.contains(&HEADLIGHT_TAG) {
+                continue;
             }
+            seen += 1;
+            let (now, tags) = lit_at(&lit, at).expect("on screen");
+            assert!(tags.contains(&HEADLIGHT_TAG), "{at:?} lost the beam between the lamps: {tags:?}");
+            assert!((0..3).all(|c| now[c] >= was[c]), "{at:?} darker between the lamps: {now:?} from {was:?}");
         }
     }
+    assert!(seen > 500, "the beam's pixels were read: {seen}");
+    assert!(lit.tagged(LAMP_LIGHT_TAG).count() >= 4, "the lamps are lit");
 }
