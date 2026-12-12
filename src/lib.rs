@@ -55,6 +55,7 @@ pub mod haul;
 pub mod log_deck;
 pub mod mill;
 pub mod hud;
+pub mod tips;
 pub mod kiln;
 pub mod lights;
 pub mod menu;
@@ -259,6 +260,9 @@ pub struct World {
     /// The map screen, while it is open (D52); the world stands still.
     #[serde(default)]
     pub overview: Option<Overview>,
+    /// The tips seen and the line shown above the hint bar (D89).
+    #[serde(default)]
+    pub tips: tips::Tips,
     /// The cow and its sled, once bought.
     pub cow: Option<Cow>,
     /// The small truck, once bought (D39).
@@ -515,6 +519,7 @@ impl Game for World {
             yard: decor::Yard::default(),
             menu: None,
             overview: None,
+            tips: tips::Tips::default(),
             cow: None,
             truck: None,
             truck_trailer: None,
@@ -643,6 +648,7 @@ impl Game for World {
             let fresh = events[first..].to_vec();
             animals::step(self, &fresh, events);
         }
+        tips::step(self, &events[first..]);
         self.camera = camera::follow(self.player.feet(), town::map(self));
         self.prev_input = held;
     }
@@ -676,6 +682,7 @@ impl Game for World {
         quests::check(self)?;
         menu::check(self)?;
         overview::check(self)?;
+        tips::check(self)?;
         cow::check(self)?;
         truck::check(self)?;
         truck_trailer::check(self)?;

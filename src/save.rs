@@ -73,6 +73,8 @@ pub struct Kept {
     /// sites' order (D87). A save made before the giants has none, and a load
     /// stands every one with a fresh id.
     pub giants: Option<Vec<Option<u32>>>,
+    /// The tips seen (D89), each shown once a game.
+    pub tips: Vec<crate::tips::Tip>,
     pub stumps: Vec<Stump>,
     /// The saplings growing.
     pub planted: Vec<Sapling>,
@@ -150,6 +152,7 @@ impl Default for Kept {
             felled: Vec::new(),
             grown: Vec::new(),
             giants: None,
+            tips: Vec::new(),
             stumps: Vec::new(),
             planted: Vec::new(),
             trunks: Vec::new(),
@@ -231,6 +234,7 @@ pub fn kept(world: &World) -> Kept {
             })
             .collect(),
         giants: Some(crate::giants::kept(world)),
+        tips: world.tips.seen.clone(),
         stumps: world.stumps.clone(),
         planted: world.planted.clone(),
         trunks: world.trunks.clone(),
@@ -318,6 +322,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.stock = kept.stock;
     world.orders = kept.orders;
     world.bought = kept.bought;
+    world.tips.seen = kept.tips;
     world.known = kept.known;
     world.goods = kept.goods;
     world.quests = kept.quests;

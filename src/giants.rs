@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::planting::SAPLING_KIND;
 use crate::trees::{self, GROUND_KIND, TRUNK_KIND};
-use crate::{Look, Species, Tree, World};
+use crate::{Item, Look, Species, Tree, World};
 
 /// The top-left map cell of each site's 4 by 4 cells, on an even tree cell, in
 /// the open stands of the hills' north half (D40): each has a clear fall of
@@ -100,6 +100,24 @@ impl Refusal {
             Refusal::Grip => "too big to grip",
             Refusal::Jinker => "needs the jinker",
             Refusal::Shed => "too thick: saw shed",
+        }
+    }
+
+    /// The hint with where to buy what it asks for, while that is not owned
+    /// (D89): "needs the jinker (GARAGE)", the shopfront's sign as the town
+    /// shows it, or "needs saw shed (warehouse)".
+    pub fn hint_in(self, world: &World) -> String {
+        // The saw shed's says what is missing, not why, to fit beside the
+        // tractor's "X get out".
+        let (item, needs) = match self {
+            Refusal::Chainsaw => (Item::Chainsaw, self.hint()),
+            Refusal::Jinker => (Item::Jinker, self.hint()),
+            Refusal::Shed => (Item::Shed, "needs saw shed"),
+            Refusal::Grip => return self.hint().to_string(),
+        };
+        match item.store() {
+            Some(store) if !crate::shop::owned(world, item) => format!("{needs} ({})", store.sign()),
+            _ => self.hint().to_string(),
         }
     }
 }

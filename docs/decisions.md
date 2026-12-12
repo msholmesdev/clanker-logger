@@ -1106,3 +1106,17 @@ Where M17f differs from the draft: acorns go only at the 24 giants' places, not 
 Left for later milestones: the tree shear if wanted (M17e), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.
+
+## D89. Tips for the giant oaks' chain, and a notice when something new goes on sale
+
+**Decided** (2026-12-12) by the designer, from "Can we do a pass on the UI / UX / possibly needing to explain new mechanics with simple UI hints or something", then "Build the first slice" of the review's proposal: one-time tips for the oak chain, hints that say where to buy what is missing, hints that show up just before a key works, and a notice when something goes on sale. Built as one slice on its own branch; the gamepad's missing Shift and the engine are left alone.
+
+- **One-time tips.** A band just above the hint bar (`tips::BAND`, y 158 to 169) shows a tip for 5 s (`[hud] tip_seconds`), tagged "tip" in the draw list, keys in the hint bar's key color. Each shows once in a save's life (`Kept::tips`), in turn: the chainsaw bought, "Giant oaks in the hills: Enter map"; the jinker bought, "Shift at the barn puts the jinker on"; driving with the jinker on and empty, "hold Shift at a giant's butt to winch"; loaded with the shed built, "Shift by the shed's cradle lays it in"; a giant in the cradle, "Z at the shed's door to saw it". A tip is marked seen when it is queued, so a load never shows it again.
+- **New on sale.** The first step of a game or a load notes what is on sale without a word; after that, each thing that newly goes on sale gives one notice per shop, "New at GARAGE: Jinker", or with more than one, "New at GARAGE: 5 things", the shop named by its sign ("warehouse" at home). It is not kept in the save: a load notes what is on sale again.
+- **When neither shows.** Not over the map screen, a talk, sleep's fade or the trip, and the clock waits while one is covered. With the hint bar off (`[hud] hints`) or `[hud] tips = false`, none shows and the queue is dropped; what was seen stays seen.
+- **Where to buy it.** A refusal for gear not owned names the shop: "needs the chainsaw (TOOLS)", "needs the jinker (GARAGE)", "needs saw shed (warehouse)" (`giants::Refusal::hint_in`). On foot at a giant's log the bar asks for the jinker, then the shed, before its old two hints.
+- **Near misses.** With the jinker on and empty within 24 px of a giant's log but not at its butt, the bar says "back up to its butt" (`jinker::near_log`); loaded, near the shed's bay but not in it, "line up along the cradle" (`shed::near_bay`).
+
+Where it differs from the review's proposal: no line from Otto pointing to the hills, since `folk.rs` and `townsfolk.md` are being changed on the town's branches; the Shed's "too thick" refusal beside the processor's "X get out" is shortened to "needs saw shed (warehouse)" to fit the bar.
+
+Left for later: tips for the earlier gear (the cow, the truck, the barn's attachments), Shift on a gamepad, and a way to show a seen tip again.
