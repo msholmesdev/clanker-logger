@@ -251,6 +251,7 @@ impl Good {
             Good::Bench | Good::Table | Good::Planter => (2, 1),
             Good::Picnic => (3, 2),
             Good::Fountain => (2, 2),
+            Good::Tulips | Good::Daisies | Good::Bluebells => (2, 1),
             _ => (1, 1),
         }
     }
