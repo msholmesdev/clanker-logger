@@ -11,7 +11,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::lights::{Lights, Spec};
+use crate::lights::{Spec, put};
 use crate::{Event, Facing, World, errand, orders, planting, rail, town, tractor, truck};
 
 pub const LANTERN_TAG: &str = "lantern";
@@ -65,11 +65,8 @@ pub struct ClockTuning {
     pub headlight_color: Color,
     pub headlight_spread: f32,
     /// The most light any pixel gets over the ambient, each channel, however
-    /// many lights fall on it (D80): one full light's.
+    /// many lights fall on it (D80, D93): one full light's, the layer's most.
     pub light_max: Color,
-    /// The sectors to a whole turn that a light which would pass the most is
-    /// cut into, each as far and as strong as the most lets it (D80).
-    pub light_sectors: u32,
     /// Seconds sleep fades the world out, and then in.
     pub fade: f32,
 }
@@ -350,9 +347,9 @@ pub fn headlights(world: &World) -> Option<(Vec2, f32, u32)> {
 /// ambient, then the lamps while they are lit: the homestead's at home, or in
 /// town the square's lamps and the windows of the homes with someone in (D54),
 /// then the headlights of the vehicle the logger drives, or else the lantern
-/// round them (D80). Every light goes down under the most a pixel may have
-/// (`lights`, D80), the later giving way to the earlier, so the lantern, last,
-/// gives way to them all. Nothing by day, awake and not on the road.
+/// round them (D80). The layer holds every pixel at `light_max` over the
+/// ambient at most, by the engine's own most (D93), and every light goes down
+/// whole. Nothing by day, awake and not on the road.
 pub fn draw_lights(world: &World, d: &mut DrawList) {
     let tuning = &world.tuning.clock;
     let bright = brightness(world);
@@ -360,22 +357,21 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
     if ambient == Color::WHITE {
         return;
     }
-    d.lights(ambient);
+    d.lights_max(ambient, scale(tuning.light_max, bright));
     if !lamps_lit(tuning, world.clock.tick) {
         return;
     }
-    let mut lights = Lights::new(scale(tuning.light_max, bright), tuning.light_sectors);
     let lamp = scale(tuning.window_color, bright);
     if town::here(world) {
         let map = &world.town.map;
         for (index, at) in town::lamps(map).into_iter().enumerate() {
-            lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, STREET_LAMP_TAG, index as u32));
+            put(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, STREET_LAMP_TAG, index as u32));
         }
         let homes = (0..town::HOMES).chain(crate::projects::homes(world));
         for home in homes.filter(|&home| town::home_lit(world, home)) {
             for (index, window) in town::HOME_WINDOWS.iter().enumerate() {
                 let at = town::home_base(map, home) + *window;
-                lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));
+                put(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));
             }
         }
         // The stage's lanterns, once it stands (D88).
@@ -385,16 +381,16 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
     } else {
         // The lamp posts set down on the homestead (D70), as the square's lamps.
         for (id, at) in crate::decor::lamps(world) {
-            lights.add(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, crate::decor::LAMP_LIGHT_TAG, id));
+            put(d, Spec::round(at, tuning.window_radius * 1.5, lamp, 3, crate::decor::LAMP_LIGHT_TAG, id));
         }
         // The glow at a burning kiln's firebox (D86).
         for (id, at) in crate::kiln::glows(world) {
             let color = scale(tuning.lantern_color, bright);
-            lights.add(d, Spec::round(at, tuning.window_radius, color, 3, crate::kiln::GLOW_TAG, id));
+            put(d, Spec::round(at, tuning.window_radius, color, 3, crate::kiln::GLOW_TAG, id));
         }
         for (index, window) in WINDOWS.iter().enumerate() {
             let at = world.warehouse_base() + *window;
-            lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, WINDOW_TAG, index as u32));
+            put(d, Spec::round(at, tuning.window_radius, lamp, 3, WINDOW_TAG, index as u32));
         }
         if let Some(train) = &world.rail.train
             && train.bells == 0
@@ -405,7 +401,7 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
                 _ => std::f32::consts::FRAC_PI_2,
             };
             let color = scale(tuning.lamp_color, bright);
-            lights.add(d, Spec::round(vec2(x, train.nose as f32), tuning.lamp_radius, color, 4, LAMP_TAG, 0).beam(way, 0.45));
+            put(d, Spec::round(vec2(x, train.nose as f32), tuning.lamp_radius, color, 4, LAMP_TAG, 0).beam(way, 0.45));
         }
         for (index, cell) in world.map.spawns_of(rail::SIGNAL_SPAWN).enumerate() {
             let frame = rail::signal_frame(&world.rail, index);
@@ -416,16 +412,16 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
             let foot = vec2(rect.center().x, rect.bottom() - 1.0);
             let at = foot + SIGNAL_LAMPS[frame as usize - 1];
             let color = scale(tuning.signal_color, bright);
-            lights.add(d, Spec::round(at, tuning.signal_radius, color, 2, SIGNAL_LAMP_TAG, index as u32).plain());
+            put(d, Spec::round(at, tuning.signal_radius, color, 2, SIGNAL_LAMP_TAG, index as u32).plain());
         }
     }
     if let Some((at, way, id)) = headlights(world) {
         let color = scale(tuning.headlight_color, bright);
-        lights.add(d, Spec::round(at, tuning.headlight_radius, color, 4, HEADLIGHT_TAG, id).beam(way, tuning.headlight_spread));
+        put(d, Spec::round(at, tuning.headlight_radius, color, 4, HEADLIGHT_TAG, id).beam(way, tuning.headlight_spread));
     } else {
         let at = world.player.feet() - vec2(0.0, LANTERN_UP);
         let color = scale(tuning.lantern_color, bright);
-        lights.add(d, Spec::round(at, tuning.lantern_radius, color, 4, LANTERN_TAG, 0));
+        put(d, Spec::round(at, tuning.lantern_radius, color, 4, LANTERN_TAG, 0));
     }
 }
 

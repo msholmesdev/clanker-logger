@@ -39,6 +39,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- Lamp posts no longer cut off your headlights: the beam now shines through a lamp's light to its full length.
+
 # v0.12 · 2026-12-05
 
 ## Gameplay
