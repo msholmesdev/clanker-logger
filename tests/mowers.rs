@@ -244,6 +244,27 @@ fn the_lawn_and_the_mowers_are_drawn() {
         })
         .collect();
     assert_eq!(names, [LIGHT, DARK].map(String::from));
+    // Each stripe fades into the unmown grass beside it, never onto a mown
+    // cell, a trunk or the dirt: one soft edge for each such neighbour.
+    let edges: Vec<Cell> = (list.commands().iter())
+        .filter(|command| command.tag.is_some_and(|tag| tag.kind == lawn::EDGE_TAG))
+        .map(|command| match &command.op {
+            Op::Sprite { pos, .. } => world.map.cell_at(*pos + vec2(1.0, 1.0)).expect("on the map"),
+            _ => panic!("not a sprite"),
+        })
+        .collect();
+    let mut expected = 0;
+    for mown in [near, dark] {
+        for (dc, dr) in [(1i32, 0i32), (-1, 0), (0, -1), (0, 1)] {
+            let next = cell((mown.col as i32 + dc) as u32, (mown.row as i32 + dr) as u32);
+            if world.map.kind(next) == Some("grass") && !lawn::mown(&world, next) {
+                expected += 1;
+                assert!(edges.contains(&next), "{next:?}");
+            }
+        }
+    }
+    assert_eq!(edges.len(), expected);
+    assert!(expected >= 4);
 }
 
 #[test]

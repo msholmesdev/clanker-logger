@@ -30,7 +30,7 @@ pub const MOWER_TAG: &str = "mower";
 pub const MOWER_SHADOW_TAG: &str = "mower_shadow";
 
 /// The push mower's footprint, facing along x and along y.
-pub const PUSH_SIZE: Size = Size { across: (10, 6), along: (8, 8) };
+pub const PUSH_SIZE: Size = Size { across: (14, 7), along: (10, 10) };
 
 /// The riding mower's footprint: smaller than the tractor's.
 pub const RIDING_SIZE: Size = Size { across: (16, 12), along: (12, 16) };
@@ -197,10 +197,10 @@ fn ahead(world: &World, facing: Facing) -> (i32, i32) {
     let feet = world.player.feet();
     let (x, y) = (feet.x as i32, feet.y as i32);
     match facing {
-        Facing::Right => (x + 8, y - 2),
-        Facing::Left => (x - 8, y - 2),
-        Facing::Down => (x, y + 5),
-        Facing::Up => (x, y - 8),
+        Facing::Right => (x + 11, y - 2),
+        Facing::Left => (x - 11, y - 2),
+        Facing::Down => (x, y + 8),
+        Facing::Up => (x, y - 11),
     }
 }
 
@@ -218,15 +218,24 @@ pub fn step_push(world: &mut World, input: &Input, events: &mut Vec<Event>) -> b
 }
 
 /// After the walk: the push mower held comes along ahead of the logger, and
-/// the grass under its middle is mown.
+/// the grass under its middle and every cell whose middle its deck covers is
+/// mown, so it cuts right up to a trunk the logger stops short of.
 pub fn follow(world: &mut World) {
     if !pushing(world) {
         return;
     }
     let facing = world.player.facing;
     let at = ahead(world, facing);
-    world.mowers.push = Some(PushMower { at, facing, held: true });
-    if let Some(cell) = world.map.cell_at(vec2(at.0 as f32, at.1 as f32)) {
+    let push = PushMower { at, facing, held: true };
+    world.mowers.push = Some(push);
+    let deck = push.rect();
+    let mut cells: Vec<Cell> = world.map.cell_at(vec2(at.0 as f32, at.1 as f32)).into_iter().collect();
+    for cell in cells_under(world, deck) {
+        if deck.contains(world.map.cell_rect(cell).center()) && !cells.contains(&cell) {
+            cells.push(cell);
+        }
+    }
+    for cell in cells {
         lawn::mow(world, cell, facing);
     }
 }
