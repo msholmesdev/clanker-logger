@@ -283,7 +283,7 @@ impl Item {
                 crate::bucking::meters_text(tuning.shop.barn_half_meters)
             ),
             Item::Tractor => {
-                "Hold Z at a tree to fell it in a moment. Slow, and no ford.".to_string()
+                "Hold {a} at a tree to fell it in a moment. Slow, and no ford.".to_string()
             }
             Item::Trailer => format!(
                 "Its winch takes {} logs, whole ones too. Swap it on at the barn.",

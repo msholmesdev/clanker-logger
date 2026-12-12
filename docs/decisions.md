@@ -1201,3 +1201,37 @@ Turned down: making them at the bench, which would make them pay; putting them o
 
 Turned down: a mown cell as a ground kind of its own, which every check for grass would have to know; the mower solid to the logger, which would trap them against it; mowing the yard's dirt and the paths; taking a mower to town.
 
+## D92. Three save slots and the engine's title screen
+
+**Decided** (2026-12-11) by the designer, at "Build it", of the engine's A147 (save slots and a title screen), which names this game. Built on the branch `save-slots` as D87 and renumbered D92 when merged into `main` on 2026-12-12.
+
+- **What.** `Game::SLOTS` is 3. The shipped player opens on the engine's title screen: `Continue`, the slot slept in last; `New game` in an empty slot, or over a full one after `Sure?`; `Load` and `Delete`; `Sound`; and `Exit` on the desktop. Esc's menu gains `Quit to title`, after `Sure?`, since a day not slept through is lost.
+- **A slot's line.** `summary` is the day the save wakes to and the money, `Day 12, $340`, with how long ago it was saved under the list.
+- **The save that was.** The one save a player had is carried into slot 1 at the first launch, by the engine. `Kept` and its `version` are unchanged: sleep stays the one way to save (D50).
+- **Checked.** The game's tests, which check each save loads and saves the same on every step, and a test of the line. Not in the window or a browser, which is the designer's.
+
+Turned down: a title screen of the game's own, since game code reads and writes no file and could not list or delete a slot.
+
+## D93. Headlights through lamp light: the cap moves into the engine
+
+**Decided** (2026-12-11) by the designer, at "Make the fix", after a player's report, "Lighting appears to have collision with other light. The tractor's light will get blocked by lamppost lights", and the agent's diagnosis. This changes D80's cap, not its aim.
+
+- **The bug.** D80 put each light down through `Lights`, the later giving way to the earlier, and cut a light that would pass the cap into 16 cones, each shortened and dimmed to fit. The headlights go down after the lamps, so where a lamp post's pool reached into the beam, the cones toward it were cut short: between two lamp posts the beam shrank to a sliver, as if the lamps blocked it.
+- **The fix.** The engine's light layer now has a most (its A148): `d.lights_max(ambient, max)` holds each channel of every pixel's light at `max` over the ambient where the layer closes, however many lights fall on it. `clock::draw_lights` opens the layer that way at `light_max` and puts every light down whole (`lights::put`). The cap is as exact as before, no pixel past one full light over the ambient, and no light gives way: under a lamp the lantern adds nothing past the lamp, and the beam runs through a lamp's pool to its whole reach.
+- **What went.** `Lights`, its sectors, its copy of the engine's falloff, bands, dither and cone test, and `[clock] light_sectors`. `src/lights.rs` keeps `Spec` and `put`.
+- **Checked.** `tests/lights.rs` `the_headlights_keep_their_whole_beam_between_lamp_posts`: the tractor at midnight between four lamp posts set as the player had them; every pixel the beam lights alone it lights between them, none darker. It fails on D80's code. The cap's tests round a lamp post and in the square pass unchanged.
+- **The engine.** Built with the engine on its branch `light-max` (A148). Merged into `main` on 2026-12-12 with the engine pinned at its `main` (b9df0d7), which holds A147, A148 and A149; built as D88 and renumbered D93 then.
+
+Turned down: drawing the headlights before the lamps, which cuts the lamps' pools instead; leaving the headlights out of the cap, which brings back the doubled light D80 fixed.
+
+## D94. Button names that follow the device, and the engine's hint bar
+
+**Decided** (2026-12-12) by the designer, "Build it", after asking whether the engine should have a tutorial system and hearing the agent's lean: the engine's first piece of one is button names that follow the device and Logger's hint bar made shared, tried here first. Built on the branch `buttons-hints` as D89 and renumbered D94 when merged into `main`, after the town (D88), the tips (D89), the garden (D90) and the mowers (D91) had taken those numbers.
+
+- **What.** The hint bar names the buttons for the device the player pressed last: "Z chop  X drop" at the keyboard, "A chop  B drop" on a pad, "Enter map" and "Start map", "Enter/X close" and "Start/B close". The game writes the engine's marks, `{a}`, `{b}` and `{start}` (its A149), and the window names them; each mark's two names are the same length, so the line is as wide on either and nothing moves when the player picks up a pad. Shift (the tractor's rear, D64, the planter's row, D73) and the arrows are written as they are. The tractor's description in the garage says "Hold {a} at a tree", named the same way, and the menu wraps it by the name's width.
+- **The tips' band (D89)** is an engine `HintBar` too, `tips::TIP_BAR`, so a tip names its buttons as the bar does.
+- **The bar is the engine's.** `hud::BAR` is the engine's `HintBar` in Logger's place and colors, with the menu's `<>` and `^v` spare as before, so `fit`, the single-space gap (D81) and the drawing are the engine's. `hud::hints` and every hint in it are as they were. `hud::line` gives the keyboard's names, so the tests read as before.
+- **Checked.** The game's tests on the branch, the bar's test also naming the buttons for a pad. Not with a pad in hand.
+
+This takes back D25's "Turned down: the buttons' own names, A and B", for a player on a pad, and D84's "The hint bar still names the keyboard's keys".
+

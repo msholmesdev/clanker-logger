@@ -12,9 +12,17 @@ fn bar(world: &World) -> String {
     line(&hints(world))
 }
 
-/// The bar's words as drawn: every text command tagged `hud`, joined.
+/// The bar's words as drawn at the keyboard.
 fn drawn(world: &World) -> Vec<String> {
-    (draw_list(world).tagged(HUD_TAG))
+    drawn_for(world, Device::Keyboard)
+}
+
+/// The bar's words as drawn: every text command tagged `hud`, its buttons
+/// named for `device` as the window names them (D94).
+fn drawn_for(world: &World, device: Device) -> Vec<String> {
+    let mut list = draw_list(world);
+    list.name_buttons(device);
+    (list.tagged(HUD_TAG))
         .filter_map(|c| match &c.op {
             Op::Text { text, .. } => Some(text.clone()),
             _ => None,
@@ -87,6 +95,9 @@ fn carrying_names_putting_down_and_in_the_zone_delivering() {
 fn the_bar_is_drawn_along_the_bottom_with_the_keys_apart() {
     let world = world_at("pieces");
     assert_eq!(drawn(&world), ["Z", "cut", "hold Z", "lift"]);
+    // On a pad the window names the same buttons A, and nothing moves (D94).
+    assert_eq!(drawn_for(&world, Device::Pad), ["A", "cut", "hold A", "lift"]);
+    assert_eq!(logger::hud::BAR.line(&hints(&world), Device::Pad), "A cut  hold A lift");
     let list = draw_list(&world);
     for command in list.tagged(HUD_TAG) {
         if let Op::Text { pos, .. } = &command.op {

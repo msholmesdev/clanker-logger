@@ -25,6 +25,17 @@ pub const TIP_TAG: &str = "tip";
 pub const BAND: Rect = Rect::new(0.0, 158.0, 320.0, 11.0);
 pub const TEXT_AT: Vec2 = vec2(4.0, 160.0);
 
+/// The band as an engine `HintBar` (its A149), drawn as the hint bar is, its
+/// buttons named for the device pressed last (D94).
+pub const TIP_BAR: HintBar = HintBar {
+    text_at: TEXT_AT,
+    band_color: BAND_COLOR,
+    key_color: KEY_COLOR,
+    text_color: TEXT_COLOR,
+    tag: (TIP_TAG, 0),
+    ..HintBar::new(BAND)
+};
+
 /// The tips, each shown once a game (D89). The giant oaks' chain, in the
 /// order a player meets it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,11 +61,11 @@ impl Tip {
     /// Its line, keys in yellow as the hint bar names them.
     pub fn line(self) -> Vec<Hint> {
         match self {
-            Tip::Giants => vec![note("Giant oaks in the hills:"), key("Enter", "map")],
+            Tip::Giants => vec![note("Giant oaks in the hills:"), key(buttons::START, "map")],
             Tip::Jinker => vec![key("Shift", "at the barn puts the jinker on")],
             Tip::Winch => vec![key("hold Shift", "at a giant's butt to winch")],
             Tip::Bay => vec![key("Shift", "by the shed's cradle lays it in")],
-            Tip::Saw => vec![key("Z", "at the shed's door to saw it")],
+            Tip::Saw => vec![key(buttons::A, "at the shed's door to saw it")],
         }
     }
 }
@@ -224,19 +235,5 @@ pub fn check(world: &World) -> Result<(), String> {
 /// Draws the line shown in its band, in screen space, keys in yellow.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(hints) = shown(world) else { return };
-    d.rect(BAND, BAND_COLOR).tag(TIP_TAG, 0);
-    let mut at = TEXT_AT;
-    let glyph = 8.0;
-    let gap = crate::hud::gap(&hints);
-    for (index, hint) in hints.iter().enumerate() {
-        if index > 0 {
-            at.x += glyph * gap.len() as f32;
-        }
-        if let Some(name) = hint.key {
-            d.text(at, name, KEY_COLOR).tag(TIP_TAG, 0);
-            at.x += glyph * (name.len() + 1) as f32;
-        }
-        d.text(at, &hint.text, TEXT_COLOR).tag(TIP_TAG, 0);
-        at.x += glyph * hint.text.len() as f32;
-    }
+    TIP_BAR.draw(&hints, d);
 }
