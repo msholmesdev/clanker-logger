@@ -245,6 +245,7 @@ needs = [4.0, 4.0, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]  # the logs, by length in meter
 [projects]
 stage_pay = 500  # what June pays for the stage once all its parts are in (D88)
 home_pay = 500   # what Rosa pays for each home down the lane once its logs are in (D88, M18b)
+nursery_pay = 2500   # what Hank pays for the nursery by the pond once its logs are in (D88, M18c)
 
 [kiln]
 short = 1.0             # the longest piece a kiln's charge takes, in meters (D86)

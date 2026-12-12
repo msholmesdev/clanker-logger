@@ -21,6 +21,10 @@
 //! back: at dusk June is up on the boards, the others on its benches and
 //! before it, and its lanterns are lit from dusk to dawn.
 //!
+//! Rosa's two homes down the lane follow (M18b), and then Hank's nursery by
+//! the pond (M18c), from pine and maple of 4 m and Otto's oak quarters, its
+//! door selling the farm's acorns and maple saplings once it stands.
+//!
 //! The projects are content, here in code, as the asks are. What is taken,
 //! the parts brought and what stands are kept in a save.
 
@@ -43,6 +47,9 @@ pub enum Project {
     HomeWest,
     /// Rosa's second, east of the lane.
     HomeEast,
+    /// Hank's nursery by the pond (M18c), whose door sells the acorns and
+    /// maple saplings once it stands.
+    Nursery,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,17 +59,20 @@ pub struct ProjectsTuning {
     pub stage_pay: u32,
     /// What each home down the lane pays (M18b).
     pub home_pay: u32,
+    /// What the nursery pays (M18c).
+    pub nursery_pay: u32,
 }
 
 impl Project {
     /// Every project, in the order the board lists them.
-    pub const ALL: [Project; 3] = [Project::Stage, Project::HomeWest, Project::HomeEast];
+    pub const ALL: [Project; 4] = [Project::Stage, Project::HomeWest, Project::HomeEast, Project::Nursery];
 
     /// Who speaks for it.
     pub fn speaker(self) -> Who {
         match self {
             Project::Stage => Who::June,
             Project::HomeWest | Project::HomeEast => Who::Rosa,
+            Project::Nursery => Who::Hank,
         }
     }
 
@@ -72,6 +82,7 @@ impl Project {
             Project::Stage => "Stage",
             Project::HomeWest => "Home, west",
             Project::HomeEast => "Home, east",
+            Project::Nursery => "Nursery",
         }
     }
 
@@ -79,7 +90,7 @@ impl Project {
     /// moves in the morning after it stands.
     pub fn home(self) -> Option<(usize, Who)> {
         match self {
-            Project::Stage => None,
+            Project::Stage | Project::Nursery => None,
             Project::HomeWest => Some((4, Who::Nell)),
             Project::HomeEast => Some((5, Who::Teo)),
         }
@@ -94,6 +105,11 @@ impl Project {
                 (Want::Goods(Good::Bench), 2),
             ],
             Project::HomeWest | Project::HomeEast => &[(Want::Logs(Species::Pine, 8), 10), (Want::Logs(Species::Pine, 4), 4)],
+            Project::Nursery => &[
+                (Want::Logs(Species::Pine, 8), 12),
+                (Want::Logs(Species::Maple, 8), 8),
+                (Want::Longer(Species::Oak, 6), 12),
+            ],
         }
     }
 
@@ -102,6 +118,7 @@ impl Project {
         match self {
             Project::Stage => tuning.stage_pay,
             Project::HomeWest | Project::HomeEast => tuning.home_pay,
+            Project::Nursery => tuning.nursery_pay,
         }
     }
 
@@ -112,6 +129,7 @@ impl Project {
             Project::Stage => "stage",
             Project::HomeWest => "home_5",
             Project::HomeEast => "home_6",
+            Project::Nursery => NURSERY,
         }
     }
 
@@ -120,7 +138,7 @@ impl Project {
         match self {
             Project::Stage => Stop::Stage,
             Project::HomeWest => Stop::LaneWest,
-            Project::HomeEast => Stop::LaneEast,
+            Project::HomeEast | Project::Nursery => Stop::LaneEast,
         }
     }
 
@@ -130,6 +148,7 @@ impl Project {
             Project::Stage => "A stage by the pond: 8 pine 3 m, 6 pine 2 m, 2 benches. - June",
             Project::HomeWest => "A home by the lane: 10 pine 4 m, 4 pine 2 m. - Rosa",
             Project::HomeEast => "A second home: 10 pine 4 m, 4 pine 2 m. - Rosa",
+            Project::Nursery => "A nursery: 12 pine 4 m, 8 maple 4 m, 12 oak 3 m+. - Hank",
         }
     }
 
@@ -138,6 +157,7 @@ impl Project {
         match self {
             Project::Stage => "Pine logs, 3 m and 2 m, and two benches. The children can't wait!",
             Project::HomeWest | Project::HomeEast => "Ten pine logs of 4 m, child, and four of 2 m. For the young.",
+            Project::Nursery => "Pine and maple, 4 m, and oak quarters, 3 m or more. Otto's oak.",
         }
     }
 
@@ -147,6 +167,7 @@ impl Project {
             Project::Stage => "That's all of it! It'll stand by morning. Here, from all of us!",
             Project::HomeWest => "A home's worth of pine. It stands by morning. I've someone in mind.",
             Project::HomeEast => "There. Another home. Someone's coming back to us, child. Here.",
+            Project::Nursery => "That's the lot. Glass goes in tonight. Otto's sorting the seed.",
         }
     }
 
@@ -156,6 +177,7 @@ impl Project {
             Project::Stage => "Our own stage! Show night, every week. Come and sit with us at dusk!",
             Project::HomeWest => "Nell's farming again, down the lane. June's old pupil. Good girl.",
             Project::HomeEast => "My grandchild Teo lives down the lane now. Mind their saw, child.",
+            Project::Nursery => "Nursery's got acorns and maple in pots. Few a week. Plant them.",
         }
     }
 
@@ -164,7 +186,7 @@ impl Project {
     pub fn reshaped(self) -> &'static [&'static str] {
         match self {
             Project::Stage => &[BENCH],
-            Project::HomeWest | Project::HomeEast => &[],
+            Project::HomeWest | Project::HomeEast | Project::Nursery => &[],
         }
     }
 
@@ -174,6 +196,7 @@ impl Project {
         match self {
             Project::Stage => ((0, 1), (6, 2)),
             Project::HomeWest | Project::HomeEast => ((0, 1), (5, 2)),
+            Project::Nursery => ((0, 1), (9, 2)),
         }
     }
 
@@ -183,6 +206,7 @@ impl Project {
             Project::Stage => ((6, -2), (2, 4)),
             Project::HomeWest => ((-2, -3), (2, 4)),
             Project::HomeEast => ((5, -3), (2, 4)),
+            Project::Nursery => ((-2, -3), (2, 4)),
         }
     }
 }
@@ -220,6 +244,15 @@ pub const STANDING_FRAME: u32 = 2;
 /// standing, a frame of `LANE_HOME`, the west's 0 and the east's 1.
 pub const HOME_LOT: &str = "home_lot";
 pub const LANE_HOME: &str = "lane_home";
+
+/// The nursery's spawn and its sprite (M18c), frames `LOT_FRAME` and
+/// `FRAME_FRAME`, and standing, its bed of seedlings in pots: a few the week
+/// a shelf of the nursery's was bought from, more as its morning nears, and
+/// full while both shelves are.
+pub const NURSERY: &str = "nursery";
+pub const BED_FEW: u32 = 2;
+pub const BED_SOME: u32 = 3;
+pub const BED_FULL: u32 = 4;
 
 /// How far up June is drawn on show night, standing on the boards from her
 /// spot before them.
@@ -274,7 +307,8 @@ fn finished(world: &World, project: Project) -> bool {
 /// Whether `project` is on the board for the taking: not taken, framed or
 /// standing, and what it asks for to hand. The stage once the workshop is
 /// owned, for its benches; the homes down the lane each once the one before
-/// stands (M18b).
+/// stands (M18b); the nursery once the second home stands and both maple and
+/// oak have reached stock (M18c).
 pub fn posted(world: &World, project: Project) -> bool {
     !taken(world, project)
         && !finished(world, project)
@@ -282,6 +316,9 @@ pub fn posted(world: &World, project: Project) -> bool {
             Project::Stage => crate::workshop::owned(world),
             Project::HomeWest => built(world, Project::Stage),
             Project::HomeEast => built(world, Project::HomeWest),
+            Project::Nursery => {
+                built(world, Project::HomeEast) && [Species::Maple, Species::Oak].iter().all(|species| world.known.contains(species))
+            }
         }
 }
 
@@ -653,12 +690,33 @@ pub fn frame(world: &World, project: Project) -> u32 {
 }
 
 /// The sprite and frame `project`'s lot is drawn with now: the stage's own,
-/// or a home's lot and frame, and standing, its own of `LANE_HOME`.
+/// or a home's lot and frame, and standing, its own of `LANE_HOME`; the
+/// nursery's own, standing with its bed as the shelves are.
 pub fn look(world: &World, project: Project) -> (&'static str, u32) {
+    if project == Project::Nursery {
+        return match frame(world, project) {
+            STANDING_FRAME => (NURSERY, bed(world)),
+            frame => (NURSERY, frame),
+        };
+    }
     match (project.home(), frame(world, project)) {
         (None, frame) => (SPRITE, frame),
         (Some((home, _)), STANDING_FRAME) => (LANE_HOME, (home - town::HOMES) as u32),
         (Some(_), frame) => (HOME_LOT, frame),
+    }
+}
+
+/// The frame of the nursery's bed standing: full while neither of its
+/// shelves waits for its morning, a few pots while one has more than half
+/// its week to wait, and more after.
+pub fn bed(world: &World) -> u32 {
+    let day = world.clock.day;
+    let shelves = [world.seeds.acorns, world.seeds.maples];
+    let wait = (shelves.iter()).filter(|shelf| shelf.refill > 0).map(|shelf| shelf.refill.saturating_sub(day)).max();
+    match wait {
+        None => BED_FULL,
+        Some(days) if days > crate::shop::WEEK / 2 => BED_FEW,
+        Some(_) => BED_SOME,
     }
 }
 

@@ -27,6 +27,8 @@
 //! Two asks stand apart from the chains (D87): Otto's for oak quarters, once
 //! oak has reached stock, and Hank's for maple, once maple has; each done,
 //! the farm sells a few acorns or maple saplings a week (`shop::Seeds`).
+//! Once the town's nursery stands (D88, M18c), which sells both, neither is
+//! posted any more.
 //!
 //! The asks are content, here in code, as the townsfolk's lines are. What is
 //! taken and done is kept in a save.
@@ -397,7 +399,8 @@ pub fn taken(world: &World, quest: Quest) -> bool {
 
 /// Whether `quest` is on the board for the taking: not taken or done, its
 /// giver living in the town (D88), the ask before it done, and what it wants
-/// of a species the logger knows.
+/// of a species the logger knows; Otto's oak and Hank's maple not once the
+/// nursery stands (M18c), which sells what they would open.
 pub fn posted(world: &World, quest: Quest) -> bool {
     let species = quest.wants().0.species();
     !taken(world, quest)
@@ -405,6 +408,7 @@ pub fn posted(world: &World, quest: Quest) -> bool {
         && crate::projects::moved_in(world, quest.giver())
         && quest.after().is_none_or(|before| done(world, before))
         && (species == Species::Pine || world.known.contains(&species))
+        && !(matches!(quest, Quest::Oaks | Quest::Maples) && crate::projects::built(world, crate::projects::Project::Nursery))
 }
 
 /// The board's rows: every ask posted or taken, in the board's order.

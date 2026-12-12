@@ -163,6 +163,9 @@ pub enum Store {
     /// The saw shed at home (D87), whose menu is its head saw, opened in the
     /// zone at its door.
     Shed,
+    /// The nursery down the lane (D88, M18c), once it stands: its door sells
+    /// the acorns and maple saplings.
+    Nursery,
 }
 
 impl Store {
@@ -180,6 +183,7 @@ impl Store {
             Store::Board => crate::folk::BOARD,
             Store::Truck => errand::TRUCK_IN,
             Store::Workshop | Store::Shed => "warehouse",
+            Store::Nursery => crate::projects::NURSERY,
         }
     }
 
@@ -200,6 +204,7 @@ impl Store {
             Store::Truck => "TRUCK",
             Store::Workshop => "WORKSHOP",
             Store::Shed => "SAW SHED",
+            Store::Nursery => "NURSERY",
         }
     }
 
@@ -215,6 +220,7 @@ impl Store {
             Store::Truck => "truck",
             Store::Workshop => "workshop",
             Store::Shed => "saw shed",
+            Store::Nursery => "NURSERY",
         }
     }
 
@@ -245,6 +251,7 @@ impl Store {
             Store::Truck => "truck_side",
             Store::Workshop => "workshop",
             Store::Shed => "saw_shed",
+            Store::Nursery => crate::projects::NURSERY,
         }
     }
 }
@@ -473,13 +480,15 @@ pub fn door_zone(map: &Map, store: Store) -> Rect {
     Rect::new(first.x, first.y, first.w * w as f32, first.h * h as f32)
 }
 
-/// The shopfront at whose door the middle of the logger's feet is, in town.
+/// The shopfront at whose door the middle of the logger's feet is, in town,
+/// or the nursery's once it stands (M18c).
 pub fn door(world: &World) -> Option<Store> {
     if !here(world) {
         return None;
     }
     let feet = world.player.body.rect().center();
-    Store::TOWN.into_iter().find(|&store| door_zone(&world.town.map, store).contains(feet))
+    let nursery = crate::projects::built(world, crate::projects::Project::Nursery).then_some(Store::Nursery);
+    (Store::TOWN.into_iter().chain(nursery)).find(|&store| door_zone(&world.town.map, store).contains(feet))
 }
 
 /// In town, a fresh press of `a` at a door opens that shopfront's menu, and the

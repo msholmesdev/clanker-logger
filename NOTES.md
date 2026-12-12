@@ -25,6 +25,8 @@ v0.3, dated today, and commits nothing. -->
 - Once the stage stands, Rosa posts a home for the lane: 10 pine logs of 4 m and 4 of 2 m, paying $500. When it stands, she posts a second.
 - The morning after each home stands, a new neighbour moves in: Nell, back to farm, and Teo, Rosa's grandchild and a carpenter. Each has asks of their own on the board.
 - Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
+- Once the second home stands and you know maple and oak, Hank posts a nursery by the pond: 12 pine logs of 4 m, 8 maple of 4 m and 12 oak quarters of 3 m or longer, paying $2,500. The truck brings the heavy logs to "Lane, east".
+- When the nursery stands, its door sells the acorns and maple saplings in the farm's place, even if Otto's and Hank's seed asks were never done. Those two asks leave the board then. Its bed of seedlings thins after you buy and fills again as the shelf's next morning nears.
 
 ## Controls
 
