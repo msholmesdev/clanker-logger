@@ -788,8 +788,17 @@ impl Game for World {
     /// attachment, as `a` its front's (D64).
     const KEYS: bool = true;
 
+    /// Three save slots and the engine's title screen (its A147, D92).
+    const SLOTS: u32 = 3;
+
     fn save(&self) -> Option<Save> {
         Some(Save::of(&save::kept(self)))
+    }
+
+    /// A slot's line on the title screen (D92): the day the save wakes to and
+    /// the money.
+    fn summary(&self) -> Option<String> {
+        Some(format!("Day {}, ${}", self.clock.day, self.money))
     }
 
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
