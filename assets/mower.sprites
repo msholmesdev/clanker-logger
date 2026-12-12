@@ -7,26 +7,26 @@
 # A mown cell's light stripe, where the mower went right or down.
 sprite mown_light
 origin 0 0
-cccccccc
-cccdcccc
-cccccccc
-cccccccd
-cdcccccc
-cccccccc
-ccccdccc
-cccccccc
+dddddddd
+dddcdddd
+dddddddd
+dddddddc
+dcdddddd
+dddddddd
+ddddcddd
+dddddddd
 
 # A mown cell's dark stripe, where the mower went left or up.
 sprite mown_dark
 origin 0 0
 bbbbbbbb
-bbbbbbcb
+bbbbbbab
 bbbbbbbb
-bcbbbbbb
+babbbbbb
 bbbbbbbb
-bbbbbcbb
+bbbbbabb
 bbbbbbbb
-bbcbbbbb
+bbabbbbb
 
 # The push mower from the side, facing right, its handle back toward the logger.
 sprite push_mower_side
