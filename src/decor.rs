@@ -582,7 +582,7 @@ fn sprite(good: Good) -> (&'static str, Vec2) {
         Good::Signpost => ("signpost", Vec2::ZERO),
         Good::Mailbox => ("mailbox", Vec2::ZERO),
         // Never set down (`Good::decor`): the bag as carried, should one be.
-        Good::Charcoal => ("ware", Vec2::ZERO),
+        Good::Charcoal | Good::Beam => ("ware", Vec2::ZERO),
     }
 }
 

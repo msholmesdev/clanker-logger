@@ -360,6 +360,7 @@ pub fn check(world: &World) -> Result<(), String> {
     ids.extend(world.truck.iter().flat_map(|truck| truck.load.iter()).map(|piece| piece.id));
     ids.extend(world.trailer.iter().flat_map(|trailer| trailer.load.iter()).map(|piece| piece.id));
     ids.extend(world.jinker.iter().filter_map(|jinker| jinker.log.as_ref()).map(|log| log.id));
+    ids.extend(crate::shed::in_cradle(world).map(|log| log.id));
     ids.extend(world.tractor.iter().filter_map(|tractor| tractor.jaws.as_ref()).map(|piece| piece.id));
     ids.extend(world.station.iter().flat_map(|station| station.car.iter()).map(|piece| piece.id));
     ids.extend(world.rail.train.iter().flat_map(|train| train.cargo.iter()).map(|piece| piece.id));

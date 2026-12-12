@@ -6,7 +6,8 @@
 //! end of its road. On it: the logger, blinking, in town too; the warehouse;
 //! the places of the wider map (the fork, the landings, the ford, the bridge,
 //! the station's and the cabin's sites); the cow, the truck and the tractor
-//! once bought; and under the town's box, the asks taken.
+//! once bought; each giant oak still standing (D87); and under the town's box,
+//! the asks taken.
 //!
 //! It is opened only on foot or at the wheel, with no menu open, and not while
 //! asleep or on the trip to town. A screen to read, it makes no sound.
@@ -59,7 +60,13 @@ pub enum Mark {
     Tractor = 11,
     /// The mill (D77): its sign till it is bought, then the mill (D78).
     Mill = 12,
+    /// A standing giant oak (D87), till it is felled.
+    Giant = 13,
 }
+
+/// A standing giant oak's mark, the dark green of its crown, ringed in ink
+/// so it stands off the woods drawn round it (D87).
+pub const GIANT_COLOR: Color = Color::hex(0x3a6b51);
 
 /// The tractor's mark: its paint, the dark yellow (D56).
 pub const TRACTOR_COLOR: Color = Color::hex(0xb07a2a);
@@ -343,6 +350,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         label(d, at, "Mill", side(Mark::Mill), TEXT_COLOR);
     }
 
+    // Each giant oak still standing, a dark green dot till it is felled (D87).
+    for tree in giants(world) {
+        dot(d, place_cell(map, MAP_AT, tree.trunk), 2.0, GIANT_COLOR, Mark::Giant);
+    }
+
     // The cow and the truck, then the logger over them, blinking.
     if let Some(cow) = &world.cow {
         let (x, y) = cow.at();
@@ -376,6 +388,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(x + 1.0, y + 2.0, 3.0, 3.0), color).tag(HUD_TAG, OVERVIEW_ID);
         d.text(vec2(x + 8.0, y), text, DIM_COLOR).tag(HUD_TAG, OVERVIEW_ID);
     }
+}
+
+/// The giant oaks standing on the homestead's map (D87).
+pub fn giants(world: &World) -> impl Iterator<Item = &crate::trees::Tree> {
+    world.trees.iter().filter(|tree| tree.giant)
 }
 
 /// The id the asks under the town's box are tagged with, under the HUD's tag.
@@ -427,6 +444,9 @@ pub fn key_at(world: &World) -> Vec<(f32, f32, Color, &'static str)> {
         entries.push((TRACTOR_COLOR, "Tractor"));
     }
     entries.push((PLACE_COLOR, "Landing"));
+    if giants(world).next().is_some() {
+        entries.push((GIANT_COLOR, "Giant oak"));
+    }
     if !river::repaired(world) {
         entries.push((Color::hex(0xd4594a), "Bridge out"));
     }

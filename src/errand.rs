@@ -430,6 +430,12 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
             return Some(asked.map_or(BedOffer::TooHeavy(kg), BedOffer::Elsewhere));
         }
     }
+    // An oak beam is sold from the bed, never lifted (D87).
+    if let Load::Goods(index) = load
+        && world.truck.as_ref()?.goods[index].good.heavy()
+    {
+        return Some(BedOffer::TooHeavy(crate::shed::beam_kg(world)));
+    }
     Some(BedOffer::Take)
 }
 

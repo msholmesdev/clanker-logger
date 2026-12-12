@@ -185,6 +185,8 @@ pub enum Offer {
     Saw,
     /// The stock has room for only this many of the cut's pieces (D87).
     RoomFor(u32),
+    /// The beam rack is full (D87).
+    RackFull,
     /// The shelf holds all it can.
     ShelfFull,
     /// Take what is kept on the row into the arms (D59).
@@ -329,6 +331,7 @@ pub fn offer(world: &World) -> Offer {
             Some(&cut) => match shed::refusal(world, cut) {
                 None => Offer::Saw,
                 Some(shed::Refusal::Room { room }) => Offer::RoomFor(room),
+                Some(shed::Refusal::RackFull) => Offer::RackFull,
             },
             None => Offer::Nothing,
         },
@@ -659,6 +662,10 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                         let wood = format!("Ends, {} oak {} m", shed::QUARTERS, meters_text(shed::END_HALF_METERS));
                         vec![part(2, wood, TEXT_COLOR)]
                     }
+                    shed::Cut::Beam => {
+                        let wood = format!("Beam, oak {} m", meters_text(shed::BEAM_HALF_METERS));
+                        vec![part(2, wood, TEXT_COLOR)]
+                    }
                 };
                 // The cut under way shows its bar in place of its status.
                 let working = shed::picked(world) == Some(cut) && shed::progress(world).is_some();
@@ -666,6 +673,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Vec<Part>> {
                     row.push(match shed::refusal(world, cut) {
                         None => part(STATUS_COL, "ready", KEY_COLOR),
                         Some(shed::Refusal::Room { .. }) => part(STATUS_COL, "stock full", DIM_COLOR),
+                        Some(shed::Refusal::RackFull) => part(STATUS_COL, "rack full", DIM_COLOR),
                     });
                 }
                 row
@@ -717,7 +725,13 @@ pub fn about(world: &World) -> Vec<String> {
         return vec![format!("{about}."), to.to_string()];
     }
     if menu.tab == Tab::Saw {
-        let stock = format!("Stock {}/{}.", warehouse::piled(world), warehouse::capacity(world));
+        let stock = format!(
+            "Stock {}/{}, rack {}/{}.",
+            warehouse::piled(world),
+            warehouse::capacity(world),
+            shed::beams(world),
+            shed::RACK
+        );
         return match shed::in_cradle(world) {
             Some(log) => vec![format!("Cradle: giant {} m.", meters_text(log.half_meters)), stock],
             None => vec!["Bring a giant on the jinker.".to_string(), stock],

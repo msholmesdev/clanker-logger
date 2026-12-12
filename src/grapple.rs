@@ -9,6 +9,10 @@
 //! (`bed_half_meters`), up to its capacity; or else down on the ground beyond
 //! the end, the way it faces, where a ghost shows it will lie, refused where a
 //! put-down would be. While it holds a log, the grapple is not swapped off.
+//!
+//! At the saw shed's beam rack, its jaws empty, a fresh press takes an oak
+//! beam off it (D87). A beam held goes only onto the truck's bed, a load of
+//! goods for the general store, or back onto the rack with room on it.
 
 use engine::prelude::*;
 
@@ -49,6 +53,9 @@ pub enum Offer {
     Truck,
     /// Set the log held down beyond the grapple's end.
     SetDown,
+    /// Take an oak beam off the saw shed's rack, the jaws empty, or lay the
+    /// beam held back on it (D87).
+    Rack,
 }
 
 /// Whether the tractor is driven with the grapple on.
@@ -101,13 +108,30 @@ pub fn truck_at(world: &World) -> bool {
     end(tractor).is_some_and(|end| truck.rect().overlaps(reach(tractor, end)))
 }
 
+/// Whether the saw shed's beam rack stands in the grapple's reach (D87).
+pub fn rack_at(world: &World) -> bool {
+    let Some(tractor) = &world.tractor else { return false };
+    crate::shed::built(world) && end(tractor).is_some_and(|end| crate::shed::rack_rect(world).overlaps(reach(tractor, end)))
+}
+
 /// What a fresh press of its key would do now, driving with the grapple on.
 pub fn offer(world: &World) -> Option<Offer> {
     if !on(world) {
         return None;
     }
     if held(world).is_none() {
-        return target(world).map(Offer::Grip);
+        let rack = rack_at(world) && crate::shed::beams(world) > 0;
+        return target(world).map(Offer::Grip).or(rack.then_some(Offer::Rack));
+    }
+    // A beam goes on the truck or back on the rack, nowhere else (D87).
+    if held(world).is_some_and(crate::shed::is_beam) {
+        return if truck_at(world) {
+            Some(Offer::Truck)
+        } else if rack_at(world) {
+            Some(Offer::Rack)
+        } else {
+            None
+        };
     }
     Some(if crate::station::in_zone(world) {
         Offer::Car
@@ -178,6 +202,7 @@ pub fn drive(world: &mut World, key: Button, events: &mut Vec<Event>) -> bool {
         }
         Some(Offer::Truck) => load_truck(world, events),
         Some(Offer::SetDown) => set_down(world, events),
+        Some(Offer::Rack) => rack(world, events),
         None => return false,
     }
     true
@@ -210,10 +235,60 @@ fn stock(world: &mut World, events: &mut Vec<Event>) {
     events.push(Event::Delivered { piece: id, stock: world.stock.len() as u32 });
 }
 
+/// Takes a beam off the rack in the jaws, or lays the beam held back on it,
+/// refused with the rack full (D87).
+fn rack(world: &mut World, events: &mut Vec<Event>) {
+    let held = world.tractor.as_ref().and_then(|tractor| tractor.jaws.clone());
+    match held {
+        None => {
+            if crate::shed::beams(world) == 0 {
+                return;
+            }
+            let id = world.ids.next_id();
+            let (Some(shed), Some(tractor)) = (world.shed.as_mut(), world.tractor.as_mut()) else { return };
+            shed.beams -= 1;
+            tractor.jaws = Some(crate::shed::beam_piece(id));
+            events.push(Event::BeamGrappled { rack: shed.beams });
+        }
+        Some(_) => {
+            if crate::shed::beams(world) >= crate::shed::RACK {
+                events.push(Event::SawRefused {
+                    log: 0,
+                    why: crate::shed::Refusal::RackFull,
+                });
+                return;
+            }
+            let (Some(shed), Some(tractor)) = (world.shed.as_mut(), world.tractor.as_mut()) else { return };
+            tractor.jaws = None;
+            shed.beams += 1;
+            events.push(Event::BeamRacked { rack: shed.beams });
+        }
+    }
+}
+
 /// Puts the log held on the truck's bed, or refuses one longer than the bed,
-/// or a full bed.
+/// or a full bed. A beam goes on as a load of goods, for the general store
+/// (D87).
 fn load_truck(world: &mut World, events: &mut Vec<Event>) {
     let Some(piece) = held(world).cloned() else { return };
+    if crate::shed::is_beam(&piece) {
+        if crate::truck::full(world) {
+            events.push(Event::BedFull { good: crate::Good::Beam });
+            return;
+        }
+        let (Some(truck), Some(tractor)) = (world.truck.as_mut(), world.tractor.as_mut()) else { return };
+        tractor.jaws = None;
+        truck.goods.push(crate::Armful {
+            good: crate::Good::Beam,
+            count: 1,
+        });
+        events.push(Event::GoodsLoaded {
+            good: crate::Good::Beam,
+            count: 1,
+            load: crate::truck::loads(truck),
+        });
+        return;
+    }
     let longest = world.tuning.truck.bed_half_meters;
     if piece.half_meters > longest {
         events.push(Event::BedTooShort { piece: piece.id, half_meters: piece.half_meters });

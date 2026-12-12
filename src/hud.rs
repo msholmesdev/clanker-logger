@@ -128,6 +128,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::ShelfFull => note("shelf full"),
             Offer::Saw => key("Z", "saw (hold)"),
             Offer::RoomFor(_) => note(&format!("room for {}", crate::shed::QUARTERS)),
+            Offer::RackFull => note("rack full"),
             Offer::TakeOut => key("Z", "take out"),
             Offer::PutBack => key("Z", "put back"),
             Offer::LoadBed => key("Z", "load truck"),
@@ -219,8 +220,10 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(truck) = truck::driven(world) {
         let mut hints = Vec::new();
-        if warehouse::in_zone(world) && !truck.empty() {
-            hints.push(unload(world, &truck.load, truck.goods.len()));
+        // An oak beam stays on the bed, for the general store (D87).
+        let light = truck.goods.iter().filter(|load| !load.good.heavy()).count();
+        if warehouse::in_zone(world) && (!truck.load.is_empty() || light > 0) {
+            hints.push(unload(world, &truck.load, light));
         } else if station::in_zone(world) && !truck.load.is_empty() {
             hints.push(unload_car(world, truck.load.len()));
         } else if mill::in_zone(world) && !truck.load.is_empty() {
@@ -573,7 +576,13 @@ fn attachment_hints(world: &World, hints: &mut Vec<Hint>) {
 /// The grapple's key (D60): what a fresh press of `end`'s does with it.
 fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>) {
     use crate::grapple::{self, Offer};
-    let Some(offer) = grapple::offer(world) else { return };
+    let Some(offer) = grapple::offer(world) else {
+        // A beam held, away from the truck and the rack (D87).
+        if grapple::on(world) && grapple::held(world).is_some_and(crate::shed::is_beam) {
+            hints.push(note("beam: truck or rack"));
+        }
+        return;
+    };
     let held = grapple::held(world).map_or(0, |piece| piece.half_meters);
     hints.push(match offer {
         Offer::Grip(index) if crate::wood::too_big(&world.trunks[index]) => note(crate::giants::Refusal::Jinker.hint()),
@@ -599,6 +608,9 @@ fn grapple_hints(world: &World, end: crate::tractor::End, hints: &mut Vec<Hint>)
             key(end.key(), "set down")
         }
         Offer::SetDown => note("no room to set down"),
+        Offer::Rack if grapple::held(world).is_none() => key(end.key(), "take beam"),
+        Offer::Rack if crate::shed::beams(world) >= crate::shed::RACK => note("rack full"),
+        Offer::Rack => key(end.key(), "rack beam"),
     });
 }
 

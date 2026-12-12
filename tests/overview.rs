@@ -230,7 +230,8 @@ fn the_asks_taken_are_listed_under_the_town() {
 
 #[test]
 fn the_key_keeps_inside_the_panel_with_everything_owned() {
-    // The cow, the truck and the tractor, and the bridge out: two rows.
+    // The cow, the truck and the tractor, the giant oaks (D87) and the
+    // bridge out: two rows.
     let mut world = world_at("barn");
     let cow = world_at("cow_owned").cow;
     let truck = world_at("truck_owned").truck;
@@ -239,7 +240,7 @@ fn the_key_keeps_inside_the_panel_with_everything_owned() {
     world.bought.extend([logger::Item::Cow, logger::Item::Truck]);
     tap(&mut world, START);
     let key = overview::key_at(&world);
-    assert_eq!(key.len(), 6);
+    assert_eq!(key.len(), 7);
     for (x, y, _, text) in &key {
         let glyphs = Rect::new(x + 8.0, *y, 8.0 * text.len() as f32, 8.0);
         assert!(overview::PANEL.contains_rect(glyphs), "`{text}` at {x},{y} leaves the panel");

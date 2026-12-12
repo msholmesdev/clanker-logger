@@ -89,6 +89,8 @@ pub struct WorkshopTuning {
     pub mailbox: Recipe,
     /// A bag of charcoal (D86), made by the kilns: its pay alone counts.
     pub charcoal: Recipe,
+    /// An oak beam (D87), made by the saw shed: its pay alone counts.
+    pub beam: Recipe,
 }
 
 /// Something the workshop makes.
@@ -110,6 +112,10 @@ pub enum Good {
     Mailbox,
     /// A bag of charcoal (D86), burned in a kiln, never made at the bench.
     Charcoal,
+    /// An oak beam (D87), cut in the saw shed, never made at the bench: too
+    /// heavy to lift, the grapple takes it from the shed's rack to the truck's
+    /// bed, a load of its own, and the general store buys it.
+    Beam,
 }
 
 impl Good {
@@ -129,8 +135,8 @@ impl Good {
     ];
 
     /// Every good there is, in the order the stock and the store list them:
-    /// the Make tab's, then charcoal.
-    pub const EVERY: [Good; 12] = [
+    /// the Make tab's, then charcoal and the oak beam.
+    pub const EVERY: [Good; 13] = [
         Good::Birdhouse,
         Good::Stool,
         Good::Posts,
@@ -143,6 +149,7 @@ impl Good {
         Good::Signpost,
         Good::Mailbox,
         Good::Charcoal,
+        Good::Beam,
     ];
 
     /// Its name in the menus.
@@ -160,6 +167,7 @@ impl Good {
             Good::Signpost => "Signpost",
             Good::Mailbox => "Mailbox",
             Good::Charcoal => "Charcoal bag",
+            Good::Beam => "Oak beam",
         }
     }
 
@@ -167,6 +175,7 @@ impl Good {
     pub fn species(self) -> Species {
         match self {
             Good::Chair | Good::Table => Species::Maple,
+            Good::Beam => Species::Oak,
             _ => Species::Pine,
         }
     }
@@ -186,7 +195,7 @@ impl Good {
             Good::Picnic => &[(4, 3)],
             Good::Signpost => &[(3, 1), (1, 1)],
             Good::Mailbox => &[(2, 1), (1, 1)],
-            Good::Charcoal => &[],
+            Good::Charcoal | Good::Beam => &[],
         }
     }
 
@@ -196,14 +205,20 @@ impl Good {
         match self {
             Good::Birdhouse | Good::Posts => 3,
             Good::Stool | Good::Signpost | Good::Mailbox | Good::Charcoal => 2,
-            Good::Bench | Good::Chair | Good::Table | Good::Lamp | Good::Planter | Good::Picnic => 1,
+            Good::Bench | Good::Chair | Good::Table | Good::Lamp | Good::Planter | Good::Picnic | Good::Beam => 1,
         }
     }
 
     /// Whether it may be set down on the homestead (D70): all but charcoal
-    /// (D86).
+    /// (D86) and the oak beam (D87).
     pub fn decor(self) -> bool {
-        self != Good::Charcoal
+        !matches!(self, Good::Charcoal | Good::Beam)
+    }
+
+    /// Whether it is too heavy to lift (D87): the oak beam, which the grapple
+    /// moves and never the arms.
+    pub fn heavy(self) -> bool {
+        self == Good::Beam
     }
 
     /// The cells it takes set down on the homestead (D70), across and down.
@@ -259,6 +274,7 @@ impl Good {
             Good::Signpost => tuning.signpost,
             Good::Mailbox => tuning.mailbox,
             Good::Charcoal => tuning.charcoal,
+            Good::Beam => tuning.beam,
         }
     }
 
@@ -529,17 +545,21 @@ pub fn draw_shadow(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The shelf holds no more than it can, goods but charcoal (D86) only once
-/// the workshop is owned, and work goes on only on the Make tab.
+/// The shelf holds no more than it can, goods but charcoal (D86) and beams
+/// (D87) only once the workshop is owned, no beam on the shelf or in the
+/// arms, and work goes on only on the Make tab.
 pub fn check(world: &World) -> Result<(), String> {
     if world.goods.len() as u32 > world.tuning.workshop.shelf {
         return Err(format!("{} goods on a shelf of {}", world.goods.len(), world.tuning.workshop.shelf));
     }
-    let made = |good: &Good| *good != Good::Charcoal;
+    let made = |good: &Good| !matches!(good, Good::Charcoal | Good::Beam);
     let bed = world.truck.as_ref().is_some_and(|truck| truck.goods.iter().any(|load| made(&load.good)));
     let arms = world.arms.is_some_and(|arms| made(&arms.good));
     if (world.goods.iter().any(made) || arms || bed) && !owned(world) {
         return Err("goods without the workshop".to_string());
+    }
+    if world.goods.iter().any(|good| good.heavy()) || world.arms.is_some_and(|arms| arms.good.heavy()) {
+        return Err("an oak beam on the shelf or in the arms".to_string());
     }
     if let Some(menu) = world.menu
         && menu.work > 0
