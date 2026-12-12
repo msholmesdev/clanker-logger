@@ -100,7 +100,8 @@ fn taken(world: &World) -> BTreeSet<Cell> {
             || crate::truck::in_the_way(world, &[cell]).is_some()
             || crate::truck_trailer::in_the_way(world, &[cell]).is_some()
             || crate::tractor::in_the_way(world, &[cell]).is_some()
-            || crate::trailer::in_the_way(world, &[cell]).is_some();
+            || crate::trailer::in_the_way(world, &[cell]).is_some()
+            || crate::jinker::in_the_way(world, &[cell]).is_some();
         if blocked {
             taken.insert(cell);
         }

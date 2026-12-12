@@ -75,6 +75,7 @@ pub mod tools;
 pub mod town;
 pub mod folk;
 pub mod giants;
+pub mod jinker;
 pub mod quests;
 pub mod tractor;
 pub mod trailer;
@@ -117,6 +118,7 @@ pub use barn::Barn;
 pub use tools::{Tool, ToolsTuning};
 pub use tractor::{Attachment, End, Tractor, TractorTuning};
 pub use trailer::{Trailer, TrailerTuning};
+pub use jinker::{Jinker, JinkerTuning};
 pub use town::{Place, Store, Town, TownTuning};
 pub use trees::{Look, Species, Stump, Tree};
 pub use truck::{Truck, TruckTuning};
@@ -153,6 +155,8 @@ pub struct Tuning {
     pub truck: TruckTuning,
     pub tractor: TractorTuning,
     pub trailer: TrailerTuning,
+    /// The jinker (D87).
+    pub jinker: JinkerTuning,
     pub rail: RailTuning,
     pub clock: ClockTuning,
     pub planting: PlantingTuning,
@@ -260,6 +264,10 @@ pub struct World {
     /// in the barn, empty.
     #[serde(default)]
     pub trailer: Option<Trailer>,
+    /// The jinker, while it is hitched to the tractor (D87); unhitched, it is
+    /// in the barn, empty.
+    #[serde(default)]
+    pub jinker: Option<Jinker>,
     /// The rail station, once bought, and the logs on its car (D66).
     #[serde(default)]
     pub station: Option<Station>,
@@ -490,6 +498,7 @@ impl Game for World {
             barn: None,
             tractor: None,
             trailer: None,
+            jinker: None,
             station: None,
             mill: None,
             cabin: Cabin::default(),
@@ -570,6 +579,7 @@ impl Game for World {
                 || truck::press(self, input, events)
                 || tractor::press(self, input, events)
                 || trailer::press(self, input, events)
+                || jinker::press(self, input, events)
                 || cow::press(self, input, events)
                 || kiln::press(self, input, events)
                 || river::press(self, input, events)
@@ -598,6 +608,7 @@ impl Game for World {
         cow::step(self);
         planter::step(self, events);
         trailer::step(self);
+        jinker::step(self);
         truck_trailer::step(self);
         folk::step(self);
         // The line keeps to the clock, which stands still through sleep's fade.
@@ -647,6 +658,7 @@ impl Game for World {
         barn::check(self)?;
         tractor::check(self)?;
         trailer::check(self)?;
+        jinker::check(self)?;
         rail::check(self)?;
         river::check(self)?;
         station::check(self)?;

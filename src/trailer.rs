@@ -534,14 +534,23 @@ pub fn step(world: &mut World) {
     };
     let (to, facing) = (tractor.at, tractor.facing);
     let lengths = lengths(world);
-    let gap = lengths.0 as usize;
     let Some(trailer) = world.trailer.as_mut() else { return };
+    follow(trailer, &world.map, (to, facing), lengths, KEEP);
+}
+
+/// The front bunk of `trailer` follows the tractor's middle at `to`, facing
+/// `facing`: its trail grows to it and the bunk goes along until it is `gap`
+/// behind, `keep` points of trail kept behind the bunk; a jump that is no
+/// drive starts the trail again behind the tractor, `span` long. The log
+/// trailer's step, and the jinker's (D87).
+pub fn follow(trailer: &mut Trailer, map: &Map, (to, facing): (Point, Facing), lengths: (u32, u32), keep: usize) {
+    let gap = lengths.0 as usize;
     let last = *trailer.trail.last().expect("a trail has a point");
     if to != last {
-        match way(&world.map, last, to) {
+        match way(map, last, to) {
             Some(path) => trailer.trail.extend(path),
             None => {
-                let fresh = Trailer::behind(&world.map, to, facing, lengths);
+                let fresh = Trailer::behind(map, to, facing, lengths);
                 (trailer.trail, trailer.place, trailer.facing) = (fresh.trail, fresh.place, fresh.facing);
             }
         }
@@ -550,9 +559,9 @@ pub fn step(world: &mut World) {
         trailer.place += 1;
     }
     trailer.facing = heading(&trailer.trail, trailer.place, trailer.facing);
-    if trailer.place > KEEP {
-        trailer.trail.drain(..trailer.place - KEEP);
-        trailer.place = KEEP;
+    if trailer.place > keep {
+        trailer.trail.drain(..trailer.place - keep);
+        trailer.place = keep;
     }
 }
 
@@ -695,7 +704,7 @@ pub fn near_cell(world: &World, cell: Cell) -> bool {
 }
 
 /// The frame of a bunk's sprite: running along x, or along y.
-fn frame(facing: Facing) -> u32 {
+pub fn frame(facing: Facing) -> u32 {
     u32::from(!facing.is_across())
 }
 

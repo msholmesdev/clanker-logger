@@ -100,7 +100,7 @@ fn the_garage_sells_the_grapple_the_processor_and_the_grinder_once_the_tractor_i
     world.bought.push(Item::Tractor);
     assert_eq!(
         shop::for_sale(&world, Store::Garage),
-        [Item::Truck, Item::Tractor, Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder]
+        [Item::Truck, Item::Tractor, Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder, Item::Jinker]
     );
     world.money = 5000;
     press(&mut world, A);

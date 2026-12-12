@@ -69,6 +69,8 @@ pub enum Item {
     Processor,
     /// The tractor's stump grinder (D64), on either end.
     TractorGrinder,
+    /// The jinker (D87), the tractor's, which hauls one giant oak's log.
+    Jinker,
     /// The rail station (D66), paid at the sign on its site, not in a menu,
     /// which ships logs home by train.
     Station,
@@ -94,7 +96,7 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the order the shop lists them.
-    pub const ALL: [Item; 21] = [
+    pub const ALL: [Item; 22] = [
         Item::Cow,
         Item::Planter,
         Item::Capacity,
@@ -114,6 +116,7 @@ impl Item {
         Item::Grapple,
         Item::Processor,
         Item::TractorGrinder,
+        Item::Jinker,
         Item::Chainsaw,
         Item::Grinder,
     ];
@@ -140,6 +143,7 @@ impl Item {
             Item::Grapple => tuning.grapple_price,
             Item::Processor => tuning.processor_price,
             Item::TractorGrinder => tuning.tractor_grinder_price,
+            Item::Jinker => tuning.jinker_price,
             Item::Station => tuning.station_price,
             Item::StationCar2 => tuning.station_car_2_price,
             Item::StationCar3 => tuning.station_car_3_price,
@@ -172,6 +176,7 @@ impl Item {
             Item::Grapple => "Log grapple".to_string(),
             Item::Processor => "Processor head".to_string(),
             Item::TractorGrinder => "Tractor grinder".to_string(),
+            Item::Jinker => "Jinker".to_string(),
             Item::Station => "Rail station".to_string(),
             Item::StationCar2 => "Second flatcar".to_string(),
             Item::StationCar3 => "Third flatcar".to_string(),
@@ -223,6 +228,7 @@ impl Item {
             Item::Grapple => "Carries any log in its jaws, to stock, the truck or the ground.".to_string(),
             Item::Processor => "Cuts a log at the mark you slide, in a moment.".to_string(),
             Item::TractorGrinder => "Grinds a stump away in a moment. Fit it front or rear.".to_string(),
+            Item::Jinker => "Hauls one giant oak's log. Swap it on at the barn.".to_string(),
             Item::Station => format!(
                 "Load {} logs on its flatcar. The train north takes them home.",
                 tuning.station.capacity
@@ -266,7 +272,8 @@ impl Item {
             | Item::Trailer
             | Item::Grapple
             | Item::Processor
-            | Item::TractorGrinder => Some(Store::Garage),
+            | Item::TractorGrinder
+            | Item::Jinker => Some(Store::Garage),
             Item::Rack => Some(Store::Workshop),
             Item::Bridge | Item::Station | Item::StationCar2 | Item::StationCar3 | Item::Mill => None,
         }
@@ -331,6 +338,8 @@ pub struct ShopTuning {
     /// The tractor's stump grinder (D64), at the garage once the tractor is
     /// owned.
     pub tractor_grinder_price: u32,
+    /// The price of the jinker, at the garage once the tractor is owned (D87).
+    pub jinker_price: u32,
     /// The price of the rail station, paid at its sign (D66).
     pub station_price: u32,
     /// The prices of its second and third flatcars, paid at the same sign
@@ -369,7 +378,9 @@ pub fn on_sale(world: &World, item: Item) -> bool {
         Item::Capacity3 => owned(world, Item::Capacity2),
         Item::TruckTrailer => owned(world, Item::Truck),
         Item::Tractor => crate::barn::built(world),
-        Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder => owned(world, Item::Tractor),
+        Item::Trailer | Item::Grapple | Item::Processor | Item::TractorGrinder | Item::Jinker => {
+            owned(world, Item::Tractor)
+        }
         Item::Rack => owned(world, Item::Workshop),
         Item::Planter => owned(world, Item::Cow),
         Item::StationCar2 => owned(world, Item::Station),
@@ -478,7 +489,7 @@ pub fn check(world: &World) -> Result<(), String> {
     if owned(world, Item::Chainsaw) && !owned(world, Item::BowSaw) {
         return Err("the chainsaw is owned without the bow saw".to_string());
     }
-    for item in [Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder] {
+    for item in [Item::Trailer, Item::Grapple, Item::Processor, Item::TractorGrinder, Item::Jinker] {
         if owned(world, item) && !owned(world, Item::Tractor) {
             return Err(format!("{item:?} is owned without the tractor"));
         }

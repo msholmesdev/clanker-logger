@@ -252,13 +252,15 @@ pub fn put_spot(world: &World) -> Option<Trunk> {
 /// would block a fall there, but for the logger, who walks over it, and the
 /// truck and its trailer (D39, D67), the tractor and its trailer (D56, D58).
 pub fn put_blocker(world: &World, trunk: &Trunk) -> Option<Blocker> {
-    let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters);
+    // A giant's log lies `girth` cells wide, each cell of its line as many times.
+    let count = wood::span_cell_count(&world.map, trunk.toward, trunk.offset, trunk.half_meters) * trunk.girth.max(1);
     let cells = trunk.cells(&world.map);
     (felling::blocker(&world.map, &cells, count, &world.trunks, None))
         .or_else(|| truck::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
         .or_else(|| crate::truck_trailer::in_the_way(world, &cells).map(|cell| Blocker::Truck { cell }))
         .or_else(|| crate::tractor::in_the_way(world, &cells).map(|cell| Blocker::Tractor { cell }))
         .or_else(|| crate::trailer::in_the_way(world, &cells).map(|cell| Blocker::Trailer { cell }))
+        .or_else(|| crate::jinker::in_the_way(world, &cells).map(|cell| Blocker::Trailer { cell }))
 }
 
 /// Puts the piece carried, or else the sled's log, down at `put_spot`, or
@@ -357,6 +359,7 @@ pub fn check(world: &World) -> Result<(), String> {
     ids.extend(world.cow.iter().filter_map(|cow| cow.load.as_ref()).map(|piece| piece.id));
     ids.extend(world.truck.iter().flat_map(|truck| truck.load.iter()).map(|piece| piece.id));
     ids.extend(world.trailer.iter().flat_map(|trailer| trailer.load.iter()).map(|piece| piece.id));
+    ids.extend(world.jinker.iter().filter_map(|jinker| jinker.log.as_ref()).map(|log| log.id));
     ids.extend(world.tractor.iter().filter_map(|tractor| tractor.jaws.as_ref()).map(|piece| piece.id));
     ids.extend(world.station.iter().flat_map(|station| station.car.iter()).map(|piece| piece.id));
     ids.extend(world.rail.train.iter().flat_map(|train| train.cargo.iter()).map(|piece| piece.id));

@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use engine::prelude::*;
-use logger::{Tuning, World};
+use logger::{Facing, Tuning, World};
 
 /// The tuning with the start `start`.
 pub fn tuning_at(start: &str) -> Tuning {
@@ -272,4 +272,90 @@ pub fn at_door(tuning: Tuning, store: logger::Store) -> World {
     assert_eq!(logger::town::door(&world), Some(store));
     world.check_invariants().unwrap();
     world
+}
+
+/// The cells the tractor drives from the cell under it to `to`, from one
+/// cell's middle to the next where it fits facing that way at both: the
+/// cheapest way, a dirt or gravel cell costing 1 and any other `off_road`, so
+/// it keeps to the roads (D87). The tractor's cell left out, `to` the last.
+pub fn tractor_route(world: &World, to: Cell, off_road: u32) -> Vec<Cell> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let map = &world.map;
+    let at = world.tractor.as_ref().expect("a tractor").at;
+    let from = map.cell_at(vec2(at.0 as f32, at.1 as f32)).expect("the tractor is on the map");
+    let fits = |cell: Cell, facing: Facing| {
+        let middle = map.cell_rect(cell).center();
+        let mut probe = logger::Tractor::standing_at((middle.x as i32, middle.y as i32));
+        probe.facing = facing;
+        logger::truck::fits(map, probe.rect())
+    };
+    let index = |cell: Cell| (cell.row * map.width() + cell.col) as usize;
+    let mut cost = vec![u32::MAX; (map.width() * map.height()) as usize];
+    let mut came: Vec<Option<Cell>> = vec![None; cost.len()];
+    let mut queue = BinaryHeap::from([Reverse((0u32, from.row, from.col))]);
+    cost[index(from)] = 0;
+    while let Some(Reverse((spent, row, col))) = queue.pop() {
+        let cell = Cell::new(col, row);
+        if cell == to {
+            break;
+        }
+        if spent > cost[index(cell)] {
+            continue;
+        }
+        for (dx, dy) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+            let (col, row) = (i64::from(cell.col) + dx, i64::from(cell.row) + dy);
+            if col < 0 || row < 0 || col >= i64::from(map.width()) || row >= i64::from(map.height()) {
+                continue;
+            }
+            let next = Cell::new(col as u32, row as u32);
+            let facing = if dx == 0 { Facing::Down } else { Facing::Right };
+            if (cell != from && !fits(cell, facing)) || !fits(next, facing) {
+                continue;
+            }
+            let step = if matches!(map.kind(next), Some("dirt" | "gravel")) { 1 } else { off_road };
+            if spent + step < cost[index(next)] {
+                cost[index(next)] = spent + step;
+                came[index(next)] = Some(cell);
+                queue.push(Reverse((spent + step, next.row, next.col)));
+            }
+        }
+    }
+    assert!(came[index(to)].is_some(), "no way for the tractor from {from} to {to}");
+    let mut cells = vec![to];
+    while *cells.last().unwrap() != from {
+        cells.push(came[index(*cells.last().unwrap())].unwrap());
+    }
+    cells.pop();
+    cells.reverse();
+    cells
+}
+
+/// Drives the tractor along `route`, from cell middle to cell middle, the
+/// arrows on one axis at a time, every step checked and `each` called after
+/// it.
+pub fn drive_route(world: &mut World, route: &[Cell], each: &mut dyn FnMut(&World)) {
+    for &cell in route {
+        let middle = world.map.cell_rect(cell).center();
+        let to = (middle.x as i32, middle.y as i32);
+        let mut still = 0;
+        for _ in 0..200 {
+            let at = world.tractor.as_ref().expect("a tractor").at;
+            let (dx, dy) = (to.0 - at.0, to.1 - at.1);
+            if dx == 0 && dy == 0 {
+                break;
+            }
+            let input = if dx.abs() >= dy.abs() {
+                if dx > 0 { RIGHT } else { LEFT }
+            } else if dy > 0 {
+                DOWN
+            } else {
+                UP
+            };
+            held(world, input, 1);
+            each(world);
+            still = if world.tractor.as_ref().expect("a tractor").at == at { still + 1 } else { 0 };
+            assert!(still < 8, "the tractor held up at {at:?} on its way to {cell}");
+        }
+    }
 }

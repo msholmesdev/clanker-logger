@@ -558,28 +558,43 @@ pub fn draw_ground(world: &World, d: &mut DrawList) {
 /// sled's (its butt on the sled's middle) or the trailer's (D58). Its width in
 /// lines a pixel apart, a cut end's light wood on each end, or the crown's
 /// tip, turned, on the last.
-pub fn draw_log(butt: Vec2, way: Vec2, piece: &Piece, (kind, id): (&'static str, u32), d: &mut DrawList) {
+pub fn draw_log(butt: Vec2, way: Vec2, piece: &Piece, tag: (&'static str, u32), d: &mut DrawList) {
+    draw_wide_log(butt, way, piece, 1, tag, d);
+}
+
+/// A log as `draw_log` draws it, `girth` times as wide: each of its lines
+/// drawn `girth` times side by side. A giant's log on the jinker is twice as
+/// wide (D87).
+pub fn draw_wide_log(butt: Vec2, way: Vec2, piece: &Piece, girth: u32, (kind, id): (&'static str, u32), d: &mut DrawList) {
+    let girth = girth.max(1) as usize;
     let long = (piece.half_meters * PX_PER_M / 2) as f32;
     let bark = if piece.crown { (long - TIP + 2.0).max(1.0) } else { long };
     let end = butt + way * (bark - 1.0);
     // Lines side by side fill the width with no gap when they are a pixel apart
     // across the log's shorter axis.
     let across = way.x.abs() >= way.y.abs();
+    let middle = (6 * girth / 2) as f32;
     let side = |row: usize| {
-        let off = row as f32 - 3.0;
+        let off = row as f32 - middle;
         if across { vec2(0.0, off) } else { vec2(off, 0.0) }
     };
     for (row, color) in log_colors(piece.species).iter().enumerate() {
-        d.line(butt + side(row), end + side(row), *color).tag(kind, id);
+        for k in 0..girth {
+            let line = row * girth + k;
+            d.line(butt + side(line), end + side(line), *color).tag(kind, id);
+        }
     }
     for (row, color) in CUT_COLORS.iter().enumerate() {
-        let at = butt + side(row + 1);
-        d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
-            .tag(kind, id);
-        if !piece.crown {
-            let at = end + side(row + 1);
+        for k in 0..girth {
+            let line = (row + 1) * girth + k;
+            let at = butt + side(line);
             d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
                 .tag(kind, id);
+            if !piece.crown {
+                let at = end + side(line);
+                d.rect(Rect::new(at.x.round(), at.y.round(), 1.0, 1.0), *color)
+                    .tag(kind, id);
+            }
         }
     }
     if piece.crown {

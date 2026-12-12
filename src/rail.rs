@@ -228,7 +228,8 @@ pub fn cargo_on<'a>(train: &'a Train, tuning: &crate::Tuning, index: u32) -> &'a
 
 /// What is on the track: the logger's feet's box, and the cow's and the sled's,
 /// each the box the logger's feet had at its point of the trail, and the
-/// truck's footprint (D39) and its trailer's box (D67), the tractor's (D56) and its trailer's parts (D58). The logger
+/// truck's footprint (D39) and its trailer's box (D67), the tractor's (D56), its trailer's parts (D58)
+/// and its jinker's (D87). The logger
 /// never steps into the train, and the train stops `stop_gap` short of all
 /// three, so the cow and sled, coming along a trail whose bends between them
 /// reach at most half their gap toward it, never run into it either.
@@ -247,6 +248,9 @@ pub fn on_track(world: &World) -> Vec<Rect> {
     }
     if let Some(trailer) = &world.trailer {
         boxes.extend(trailer.parts(world.tuning.trailer.span));
+    }
+    if let Some(jinker) = &world.jinker {
+        boxes.extend(jinker.parts());
     }
     if let Some(trailer) = &world.truck_trailer {
         boxes.push(trailer.rect());

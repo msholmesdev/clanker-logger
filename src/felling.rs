@@ -239,7 +239,8 @@ pub fn fall(world: &World, tree: &Tree, toward: Facing) -> Preview {
             .or_else(|| crate::truck::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }))
             .or_else(|| crate::truck_trailer::in_the_way(world, &fall.cells).map(|cell| Blocker::Truck { cell }))
             .or_else(|| crate::tractor::in_the_way(world, &fall.cells).map(|cell| Blocker::Tractor { cell }))
-            .or_else(|| crate::trailer::in_the_way(world, &fall.cells).map(|cell| Blocker::Trailer { cell }));
+            .or_else(|| crate::trailer::in_the_way(world, &fall.cells).map(|cell| Blocker::Trailer { cell }))
+            .or_else(|| crate::jinker::in_the_way(world, &fall.cells).map(|cell| Blocker::Trailer { cell }));
     }
     fall
 }

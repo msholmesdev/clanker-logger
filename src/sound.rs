@@ -120,6 +120,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::KilnRefused { .. }
         | Event::SleepRefused
         | Event::TrailerFull { .. }
+        | Event::JinkerFull { .. }
         | Event::SwapRefused { .. }
         | Event::HitchRefused { .. }
         | Event::BedTooShort { .. }

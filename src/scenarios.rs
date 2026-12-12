@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 80] = [
+pub const STARTS: [&str; 81] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -91,7 +91,12 @@ pub const STARTS: [&str; 80] = [
     "truck_parked",
     "giant",
     "giant_felled",
+    "jinker",
 ];
+
+/// The landings of the hill road (D87), cells on the dirt where a giant felled
+/// beside one is winched onto the jinker: north, east and south.
+pub const LANDINGS: [(u32, u32); 3] = [(221, 17), (284, 48), (250, 96)];
 
 /// The open block `decorating` and `yard` find near the start (D70), in
 /// cells across and down.
@@ -611,6 +616,27 @@ pub fn build(world: &mut World, name: &str) {
             let index = felling::target(&world.player, &world.map, &world.trees).expect("the giant is in reach");
             let toward = world.player.facing;
             felling::fell(world, index, toward, &mut Vec::new());
+        }
+        // The giant nearest the north landing felled (D87), the barn, the
+        // tractor and the jinker bought, the jinker on its rear and the logger
+        // in the seat, the giant's butt in the winch's reach, found by
+        // `jinker_by`: holding Shift winches it on.
+        "jinker" => {
+            let landing = Cell::new(LANDINGS[0].0, LANDINGS[0].1);
+            let (index, toward) = giant_to_fell_near(world, landing).expect("a giant by the landing");
+            world.player = stand_by(world, index, toward);
+            world.bought.extend([Item::BowSaw, Item::Chainsaw, Item::Barn, Item::Tractor, Item::Jinker]);
+            felling::fell(world, index, toward, &mut Vec::new());
+            barn::raise(world);
+            world.barn = Some(crate::Barn { built: true });
+            tractor::arrive(world);
+            let log = world.trunks.len() - 1;
+            let (at, facing) = jinker_by(world, log).expect("room for the jinker at the giant's butt");
+            if let Some(tractor) = world.tractor.as_mut() {
+                (tractor.at, tractor.facing) = (at, facing);
+            }
+            crate::jinker::hitch(world, None);
+            tractor::board(world, &mut Vec::new());
         }
         // On grass in the clearing, as `planting` with no saplings, and one of
         // each animal standing calm in view (D36), each further than its `shy`,
@@ -1312,6 +1338,12 @@ pub fn tractor_by(world: &World, toward: Facing) -> Option<(usize, (i32, i32))> 
 /// down, that its fall is clear.
 pub fn giant_to_fell(world: &World) -> Option<(usize, Facing)> {
     let start = (world.map.spawns_of("start").next()).expect("homestead.map has a start");
+    giant_to_fell_near(world, start)
+}
+
+/// The giant oak nearest `near` that the logger can stand by and fell with
+/// the way clear, and the first way its fall is clear, as `giant_to_fell`.
+pub fn giant_to_fell_near(world: &World, start: Cell) -> Option<(usize, Facing)> {
     let distance = |cell: Cell| {
         let dx = i64::from(cell.col) - i64::from(start.col);
         let dy = i64::from(cell.row) - i64::from(start.row);
@@ -1451,6 +1483,48 @@ pub fn trailer_by(world: &World, index: usize) -> Option<(i32, i32)> {
         }
     }
     best.map(|(_, at)| at)
+}
+
+/// Where the tractor stands, and which way it faces, so the jinker's front
+/// bunk behind it has the butt of the giant's log at `index` in its winch's
+/// reach (D87): of the cells' middles round the butt where the tractor and
+/// the bunk fit off the track and off the log, the one whose bunk is nearest
+/// the butt's middle.
+pub fn jinker_by(world: &World, index: usize) -> Option<((i32, i32), Facing)> {
+    let log = &world.trunks[index];
+    let butt = crate::jinker::butt_rect(&world.map, log);
+    let whole = log.rect(&world.map);
+    let middle = butt.center();
+    let gap = world.tuning.jinker.gap;
+    let track = rail::track(&world.map);
+    let mut best: Option<(i64, (i32, i32), Facing)> = None;
+    let (w, h) = world.map.cell_size();
+    let (w, h) = (w as i32, h as i32);
+    for facing in [Facing::Up, Facing::Down, Facing::Left, Facing::Right] {
+        for x in (butt.x as i32 - 48..butt.right() as i32 + 48).filter(|x| x.rem_euclid(w) == w / 2) {
+            for y in (butt.y as i32 - 48..butt.bottom() as i32 + 48).filter(|y| y.rem_euclid(h) == h / 2) {
+                let mut probe = crate::Tractor::standing_at((x, y));
+                probe.facing = facing;
+                let body = probe.rect();
+                if !truck::fits(&world.map, body) || body.overlaps(track) || body.overlaps(whole) {
+                    continue;
+                }
+                let path = crate::Trailer::behind(&world.map, (x, y), facing, (gap, 0));
+                if path.trail.len() as u32 != gap + 1 || path.rect().overlaps(whole) || path.rect().overlaps(track) {
+                    continue;
+                }
+                let jinker = crate::Jinker { path, log: None, winch: None };
+                if !crate::jinker::reach(&jinker).overlaps(butt) {
+                    continue;
+                }
+                let off = (jinker.middle() - middle).length() as i64;
+                if best.is_none_or(|(least, _, _)| off < least) {
+                    best = Some((off, (x, y), facing));
+                }
+            }
+        }
+    }
+    best.map(|(_, at, facing)| (at, facing))
 }
 
 /// The logger just below the butt of `trunk`, lying across, facing up at it:
