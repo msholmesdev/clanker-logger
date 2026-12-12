@@ -180,15 +180,15 @@ impl End {
     /// Its key in the hint bar.
     pub fn key(self) -> &'static str {
         match self {
-            End::Front => "Z",
+            End::Front => engine::buttons::A,
             End::Rear => "Shift",
         }
     }
 
-    /// Its key held, as `hold Z`.
+    /// Its key held, as `hold {a}`, the mark the window names `hold Z`.
     pub fn hold(self) -> &'static str {
         match self {
-            End::Front => "hold Z",
+            End::Front => "hold {a}",
             End::Rear => "hold Shift",
         }
     }

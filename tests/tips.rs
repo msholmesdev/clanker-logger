@@ -171,7 +171,7 @@ fn a_tip_is_drawn_in_its_band_above_the_bar() {
         })
         .collect();
     assert_eq!(texts, ["hold Shift", "at a giant's butt to winch"]);
-    assert!(tips::BAND.bottom() <= logger::hud::BAR.y, "clear of the bar");
+    assert!(tips::BAND.bottom() <= logger::hud::BAR.band.y, "clear of the bar");
     assert!(tips::BAND.y >= logger::menu::PANEL.bottom(), "clear of the menu");
 }
 

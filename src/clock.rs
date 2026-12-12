@@ -376,7 +376,7 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
         }
         // The stage's lanterns, once it stands (D88).
         for (index, at) in crate::projects::lamps(world).into_iter().enumerate() {
-            lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, crate::projects::LANTERN_TAG, index as u32));
+            put(d, Spec::round(at, tuning.window_radius, lamp, 3, crate::projects::LANTERN_TAG, index as u32));
         }
     } else {
         // The lamp posts set down on the homestead (D70), as the square's lamps.

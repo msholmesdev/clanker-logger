@@ -226,7 +226,7 @@ Every tool keeps a use after the next one arrives. *Proposed* (D13). The axe kee
 - `b`: back. Leave a menu, put down what you carry, get out.
 - `start`: the map screen, which stops the world while it is open. **Decided** (D52)
 - **A gamepad.** **Decided** (D84): on the desktop a pad is the same controller through the engine (its A146): d-pad or left stick, bottom face button `a`, right one `b`, Start `start`, Back the player's menu. Shift, the tractor's rear key (D64) and the planter's row (D73), has no pad button yet, which is Open.
-- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down", "Z warehouse", "Z lead cow", "hold Z load sled" or "X let go", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
+- **Hints.** A bar along the bottom of the screen names what the keys do right now, by the keyboard's keys, Z, X and the arrows, or by a pad's, A, B and Start, whichever was pressed last (D94), such as "Z chop", "Z cut  hold Z lift", "Z deliver 3/12  X put down", "Z warehouse", "Z lead cow", "hold Z load sled" or "X let go", and in the menu "Z fill  ^v pick  <> tab  X close", and says why when nothing can be done ("blocked: fell another way", "too heavy to lift", "need 2 more", "short $380"). It shows whenever there is something to do. **Decided** (D25)
 
 ## Never
 
