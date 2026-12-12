@@ -154,6 +154,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Take => key("Z", "take"),
             Offer::Taken => note("taken"),
             Offer::TooMany => note(&format!("{} taken", crate::quests::MAX_TAKEN)),
+            Offer::OneProject => note("one at a time"),
             Offer::Nothing => note("nothing here"),
         }];
         if menu::row_count(world, open.tab) > 1 {
@@ -185,6 +186,7 @@ fn keys(world: &World) -> Vec<Hint> {
                     hints.push(key("Z", if give { "give" } else { "talk" }));
                 }
                 Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
+                None if crate::projects::in_zone(world) && haul::hands_full(world) => hints.push(site_hint(world)),
                 None if crate::errand::at_hand(world) && haul::hands_full(world) => {
                     hints.push(if truck::full(world) { note("truck full") } else { key("Z", "load truck") });
                 }
@@ -817,6 +819,21 @@ fn cabin_with(world: &World, pieces: &[Piece], key_name: &'static str) -> Hint {
         (0, _) => note("cabin needs none of these"),
         (1, _) => key(key_name, "fix cabin"),
         (count, _) => key(key_name, &format!("fix cabin {count}")),
+    }
+}
+
+/// What `a` does with what is in the arms in the zone of the town's project
+/// taken (D88): brings it, with how many parts are left, or that the project
+/// needs none of it.
+fn site_hint(world: &World) -> Hint {
+    if crate::projects::takes_from_hands(world) {
+        let left = crate::projects::left(world);
+        let what = if left <= 1 { "build stage".to_string() } else { format!("build stage {left} left") };
+        return key("Z", &what);
+    }
+    match &world.carry {
+        Some(piece) => note(&format!("stage needs no {} m", bucking::meters_text(piece.half_meters))),
+        None => note("stage needs none"),
     }
 }
 

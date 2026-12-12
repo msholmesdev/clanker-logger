@@ -495,6 +495,11 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
     if world.town.talk.is_some() || (door(world).is_none() && folk::ahead(world).is_some()) {
         return folk::press(world, input, events);
     }
+    // The parts of the town's project taken, into its zone (D88).
+    if fresh.a && haul::hands_full(world) && crate::projects::in_zone(world) && door(world).is_none() {
+        crate::projects::bring_from_hands(world, events);
+        return false;
+    }
     if fresh.b && haul::hands_full(world) {
         match (world.arms, &world.carry) {
             (Some(arms), _) => events.push(Event::SetDownRefused { good: arms.good }),
@@ -550,6 +555,11 @@ pub struct Prop {
 impl Prop {
     fn new(sprite: &'static str, at: Vec2, shadow: Option<Vec2>) -> Prop {
         Prop { sprite, frame: 0, at, shadow, foot: at.y }
+    }
+
+    /// A thing standing with its origin `at`, sorted by its origin's y.
+    pub fn at(sprite: &'static str, at: Vec2, shadow: Option<Vec2>) -> Prop {
+        Prop::new(sprite, at, shadow)
     }
 }
 
@@ -615,7 +625,8 @@ fn reshape_kind(kind: &str) -> Option<&'static str> {
     }
 }
 
-/// Makes the cells of every ask done what they become (D57), but those the
+/// Makes the cells of every ask done, and of every project of the town
+/// standing (D88), what they become (D57), but those the
 /// logger or anyone out of doors stands on, which wait until they step off;
 /// and anyone whose way crosses a cell made solid finds another. Run each
 /// step, and on a load.
@@ -624,18 +635,17 @@ pub fn reshape(world: &mut World) {
     let bodies: Vec<Rect> = (world.town.folk.iter()).filter(|folk| !folk.inside).map(Folk::body).collect();
     let map = &mut world.town.map;
     let mut solid = false;
-    for &quest in &world.quests.done {
-        for &spawn in reshaped(quest) {
-            let cells: Vec<Cell> = map.spawns_of(spawn).collect();
-            for cell in cells {
-                let Some(kind) = map.kind(cell).and_then(reshape_kind) else { continue };
-                let rect = map.cell_rect(cell);
-                if logger.is_some_and(|me| me.overlaps(rect)) || bodies.iter().any(|body| body.overlaps(rect)) {
-                    continue;
-                }
-                map.set(cell, kind);
-                solid |= kind != "jetty";
+    let standing = world.projects.built.iter().flat_map(|&(project, _)| project.reshaped());
+    for &spawn in world.quests.done.iter().flat_map(|&quest| reshaped(quest)).chain(standing) {
+        let cells: Vec<Cell> = map.spawns_of(spawn).collect();
+        for cell in cells {
+            let Some(kind) = map.kind(cell).and_then(reshape_kind) else { continue };
+            let rect = map.cell_rect(cell);
+            if logger.is_some_and(|me| me.overlaps(rect)) || bodies.iter().any(|body| body.overlaps(rect)) {
+                continue;
             }
+            map.set(cell, kind);
+            solid |= kind != "jetty";
         }
     }
     if !solid {
@@ -711,6 +721,8 @@ pub fn changes(world: &World) -> Vec<Prop> {
     {
         props.push(Prop::new("rowboat", map.cell_rect(cell).center(), None));
     }
+    // The stage's benches (D88), brought or standing.
+    props.extend(crate::projects::benches(world));
     let mut birdhouses = Vec::new();
     if done(Quest::Window) {
         birdhouses.push((home_base(map, Who::June.home()), BIRDHOUSE_WINDOW));
@@ -788,6 +800,10 @@ enum Thing {
     Home(usize),
     Prop(usize),
     Change(usize),
+    /// A project's lot (D88), by its place in `Project::ALL`, and the logs
+    /// piled by the one taken.
+    Lot(usize),
+    LotPile,
     Pine(usize),
     Folk(usize),
     /// The truck in town (D59).
@@ -808,6 +824,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let changes = changes(world);
     d.tiles(map).tag("map", MAP_ID);
     water::draw(world, map, view, d);
+    crate::projects::draw_ground(world, d);
     for (index, store) in Store::TOWN.into_iter().enumerate() {
         d.sprite(store.sprite(), base(map, store) + SHOP_SHADOW)
             .blend(Blend::Darker)
@@ -832,6 +849,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 .tag(CHANGE_SHADOW_TAG, index as u32);
         }
     }
+    crate::projects::draw_shadows(world, d);
     trees::draw_shadows(&world.town.pines, &[], map, view, d);
     folk::draw_shadows(world, d);
     errand::draw_shadow(world, d);
@@ -857,6 +875,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     for (index, prop) in changes.iter().enumerate() {
         things.push((prop.foot as i32, Thing::Change(index)));
+    }
+    for (foot, project) in crate::projects::feet(world) {
+        let index = crate::projects::Project::ALL.iter().position(|&held| held == project).unwrap_or(0);
+        things.push((foot, Thing::Lot(index)));
+    }
+    if let Some(foot) = crate::projects::pile_feet(world) {
+        things.push((foot, Thing::LotPile));
     }
     for (foot, index) in folk::standing(world) {
         things.push((foot, Thing::Folk(index)));
@@ -894,6 +919,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     draw_hands(world, prop.at, d);
                 }
             }
+            Thing::Lot(index) => crate::projects::draw_lot(world, crate::projects::Project::ALL[index], d),
+            Thing::LotPile => crate::projects::draw_pile(world, d),
             Thing::Folk(index) => folk::draw(world, index, d),
             Thing::Pine(index) => {
                 let pine = &world.town.pines[index];

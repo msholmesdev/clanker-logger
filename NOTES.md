@@ -18,6 +18,9 @@ v0.3, dated today, and commits nothing. -->
 - The Saw tab's last row cuts a 6 m oak beam onto the rack east of the cradle, 4 at most. Beams are too heavy to lift: the grapple takes them to the truck's bed, and the general store pays $1,000 each, half again on market day.
 - Giant oaks still standing show as green dots on the map screen. Once the last giant is cut and its oak sold, oak orders leave the board.
 - Once oak is known, Otto asks for 12 oak quarters of 3 m or longer; once maple is, Hank asks for 8 pieces of 4 m maple. Each done, the farm sells acorns ($1,000, 2 a week) or maple saplings ($100, 5 a week), refilled 7 mornings after the week's first buy.
+- The town has grown south: a dirt lane leaves the street east of Rosa's home into new land where more of the town will be built.
+- Once you own the workshop, the notice board posts a project for the town under the asks: June's stage by the pond, for 8 pine logs of 3 m, 6 of 2 m and 2 benches, paying $500. Take it, then carry the parts into the outlined zone before its lot, or drive the truck to the stage's stop and unload them from the Bed tab. The last part frames it and it stands the next morning.
+- Once the stage stands, every seventh day is show night: at dusk June is up on the stage, the others on its benches and before it, and its lanterns burn till dawn.
 - Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
 
 ## Controls

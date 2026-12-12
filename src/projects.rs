@@ -1,0 +1,715 @@
+//! The town's projects (D88): building asks for the whole town, beside the
+//! townsfolk's own (D55). Each is posted on the notice board under "The
+//! town", with one of the townsfolk to speak for it, and asks for several
+//! parts at once: logs of a length, and goods of the workshop. One is taken at
+//! a time, beside up to three asks of the townsfolk.
+//!
+//! Each has a lot in town, fenced with a sign from the start. Once it is
+//! taken, a zone before the lot takes its parts as the cabin's does (D79):
+//! carried in on foot, `a` in the zone with them in the arms, or off the bed of
+//! the truck parked at the lot's stop (`errand`), but only what it still
+//! needs; a log of the wrong length, or goods it does not want, are refused
+//! out loud. The logs brought lie in a pile beside the lot, and the goods
+//! where they will stand. With the last part the lot is a bare frame at once,
+//! the one who speaks for it pays and thanks the logger, and the next morning
+//! it stands, remembered from then on in a line of their talk.
+//!
+//! The first is the stage (M18a), on the grass between Rosa's home and the
+//! pond, June's, posted once the workshop is owned: eight 3 m pine logs, six
+//! of 2 m and two benches. Standing, it has a show night every seventh day,
+//! three days after market day, or from the day it stood before the market is
+//! back: at dusk June is up on the boards, the others on its benches and
+//! before it, and its lanterns are lit from dusk to dawn.
+//!
+//! The projects are content, here in code, as the asks are. What is taken,
+//! the parts brought and what stands are kept in a save.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::errand::Stop;
+use crate::folk::{Say, Talk, Who};
+use crate::quests::{MARKET_EVERY, Want};
+use crate::wood::Piece;
+use crate::{Event, Good, Species, World, haul, town};
+
+/// A project of the town.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Project {
+    /// June's stage on the grass by the pond, for shows.
+    Stage,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsTuning {
+    /// What the stage pays, all its parts in.
+    pub stage_pay: u32,
+}
+
+impl Project {
+    /// Every project, in the order the board lists them.
+    pub const ALL: [Project; 1] = [Project::Stage];
+
+    /// Who speaks for it.
+    pub fn speaker(self) -> Who {
+        match self {
+            Project::Stage => Who::June,
+        }
+    }
+
+    /// Its name on the board.
+    pub fn name(self) -> &'static str {
+        match self {
+            Project::Stage => "Stage",
+        }
+    }
+
+    /// Its parts, each wanted and how many.
+    pub fn parts(self) -> &'static [(Want, u32)] {
+        match self {
+            Project::Stage => &[
+                (Want::Logs(Species::Pine, 6), 8),
+                (Want::Logs(Species::Pine, 4), 6),
+                (Want::Goods(Good::Bench), 2),
+            ],
+        }
+    }
+
+    /// What it pays, all its parts in.
+    pub fn pay(self, tuning: &ProjectsTuning) -> u32 {
+        match self {
+            Project::Stage => tuning.stage_pay,
+        }
+    }
+
+    /// The spawn of its lot on the town's map: the bottom-left of its
+    /// footprint.
+    pub fn site(self) -> &'static str {
+        match self {
+            Project::Stage => "stage",
+        }
+    }
+
+    /// The truck's stop before its lot.
+    pub fn stop(self) -> Stop {
+        match self {
+            Project::Stage => Stop::Stage,
+        }
+    }
+
+    /// The note pinned on the board, at the foot of its menu.
+    pub fn note(self) -> &'static str {
+        match self {
+            Project::Stage => "A stage by the pond: 8 pine 3 m, 6 pine 2 m, 2 benches. - June",
+        }
+    }
+
+    /// What its speaker says first while it is taken and not all in.
+    pub fn waiting(self) -> &'static str {
+        match self {
+            Project::Stage => "Pine logs, 3 m and 2 m, and two benches. The children can't wait!",
+        }
+    }
+
+    /// What its speaker says as its last part comes.
+    pub fn thanks(self) -> &'static str {
+        match self {
+            Project::Stage => "That's all of it! It'll stand by morning. Here, from all of us!",
+        }
+    }
+
+    /// A line of its speaker's talk from the morning it stands.
+    pub fn remembered(self) -> &'static str {
+        match self {
+            Project::Stage => "Our own stage! Show night, every week. Come and sit with us at dusk!",
+        }
+    }
+
+    /// The cells it makes solid once it stands, by their spawn: the stage's
+    /// benches, two cells each.
+    pub fn reshaped(self) -> &'static [&'static str] {
+        match self {
+            Project::Stage => &[BENCH],
+        }
+    }
+}
+
+/// The spawns of the stage's benches, their seats, June's spot before it and
+/// where the rest stand, on the town's map.
+pub const BENCH: &str = "stage_bench";
+pub const SEAT: &str = "stage_seat";
+pub const SIDE: &str = "stage_side";
+pub const AUDIENCE: &str = "audience";
+/// The cells of a bench, along a row.
+pub const BENCH_CELLS: usize = 2;
+
+/// The tags of a lot's sprite, its shadow, its zone, the logs piled by it and
+/// the goods brought.
+pub const LOT_TAG: &str = "lot";
+pub const LOT_SHADOW_TAG: &str = "lot_shadow";
+pub const ZONE_TAG: &str = "lot_zone";
+pub const PILE_TAG: &str = "lot_pile";
+pub const GOODS_TAG: &str = "lot_goods";
+/// The tag of the light of the stage's lanterns.
+pub const LANTERN_TAG: &str = "stage_lantern";
+
+/// The stage's sprite and its frames: the fenced lot, the bare frame, and
+/// standing.
+pub const SPRITE: &str = "stage";
+pub const LOT_FRAME: u32 = 0;
+pub const FRAME_FRAME: u32 = 1;
+pub const STANDING_FRAME: u32 = 2;
+
+/// The zone before a lot that takes its parts, from the site's cell: the two
+/// rows below its footprint, as wide.
+pub const ZONE: ((i32, i32), (u32, u32)) = ((0, 1), (6, 2));
+/// Where the logs brought lie, east of the lot.
+pub const PILE: ((i32, i32), (u32, u32)) = ((6, -2), (2, 4));
+
+/// How far up June is drawn on show night, standing on the boards from her
+/// spot before them.
+pub const ON_STAGE: f32 = 10.0;
+
+/// Show night (D88): from this many seconds into the day, a little before
+/// dusk, the townsfolk are at the stage, and home again at `SHOW_UNTIL`.
+pub const SHOW_FROM: f32 = 560.0;
+pub const SHOW_UNTIL: f32 = 700.0;
+/// Days after market day that show night falls.
+pub const SHOW_AFTER_MARKET: u32 = 3;
+
+/// The lanterns' middles from the stage's base, lit from dusk to dawn once it
+/// stands.
+pub const LANTERNS: [Vec2; 2] = [vec2(6.5, -26.5), vec2(41.5, -26.5)];
+
+/// The projects: the one taken, the parts brought toward it, the one framed
+/// to stand next morning, and those standing, each with the day it stood.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Projects {
+    pub taken: Option<Project>,
+    /// The logs brought toward the one taken, piled by its lot.
+    pub logs: Vec<Piece>,
+    /// The goods brought toward it, and how many of each.
+    pub goods: Vec<(Good, u32)>,
+    /// A bare frame, standing the next morning.
+    pub framed: Option<Project>,
+    pub built: Vec<(Project, u32)>,
+}
+
+/// Whether `project` stands.
+pub fn built(world: &World, project: Project) -> bool {
+    world.projects.built.iter().any(|&(held, _)| held == project)
+}
+
+/// The day `project` stood, if it does.
+pub fn stood(world: &World, project: Project) -> Option<u32> {
+    world.projects.built.iter().find(|&&(held, _)| held == project).map(|&(_, day)| day)
+}
+
+/// Whether `project` is taken.
+pub fn taken(world: &World, project: Project) -> bool {
+    world.projects.taken == Some(project)
+}
+
+/// Whether `project` is framed or stands: done with.
+fn finished(world: &World, project: Project) -> bool {
+    world.projects.framed == Some(project) || built(world, project)
+}
+
+/// Whether `project` is on the board for the taking: not taken, framed or
+/// standing, and what it asks for to hand. The stage once the workshop is
+/// owned, for its benches.
+pub fn posted(world: &World, project: Project) -> bool {
+    !taken(world, project)
+        && !finished(world, project)
+        && match project {
+            Project::Stage => crate::workshop::owned(world),
+        }
+}
+
+/// The board's rows for the town: every project posted or taken.
+pub fn board(world: &World) -> Vec<Project> {
+    (Project::ALL.into_iter()).filter(|&project| posted(world, project) || taken(world, project)).collect()
+}
+
+/// Takes `project` from the board, unless another is taken, which is
+/// refused. Returns whether it was taken.
+pub fn take(world: &mut World, project: Project, events: &mut Vec<Event>) -> bool {
+    if !posted(world, project) {
+        return false;
+    }
+    if world.projects.taken.is_some() {
+        events.push(Event::ProjectRefused { project });
+        return false;
+    }
+    world.projects.taken = Some(project);
+    events.push(Event::ProjectTaken { project });
+    true
+}
+
+/// How many of what `want` asks for are brought toward the project taken.
+fn brought(world: &World, want: Want) -> u32 {
+    let projects = &world.projects;
+    match want {
+        Want::Goods(good) => (projects.goods.iter()).filter(|(held, _)| *held == good).map(|&(_, count)| count).sum(),
+        Want::Logs(..) | Want::Longer(..) => projects.logs.iter().filter(|piece| fits(want, piece)).count() as u32,
+    }
+}
+
+/// Whether a log `piece` is what `want` asks for.
+fn fits(want: Want, piece: &Piece) -> bool {
+    match want {
+        Want::Goods(_) => false,
+        Want::Logs(species, half_meters) => piece.species == species && piece.half_meters == half_meters,
+        Want::Longer(species, half_meters) => piece.species == species && piece.half_meters >= half_meters,
+    }
+}
+
+/// Each part of the project taken with how many of it are still to come.
+pub fn still(world: &World) -> Vec<(Want, u32)> {
+    let Some(project) = world.projects.taken else { return Vec::new() };
+    (project.parts().iter()).map(|&(want, count)| (want, count.saturating_sub(brought(world, want)))).collect()
+}
+
+/// How many parts the project taken still wants, in all.
+pub fn left(world: &World) -> u32 {
+    still(world).iter().map(|&(_, count)| count).sum()
+}
+
+/// How many parts `project` wants, in all.
+pub fn total(project: Project) -> u32 {
+    project.parts().iter().map(|&(_, count)| count).sum()
+}
+
+/// Whether the project taken still wants a log `piece`.
+pub fn wants_piece(world: &World, piece: &Piece) -> bool {
+    still(world).iter().any(|&(want, count)| count > 0 && fits(want, piece))
+}
+
+/// How many more of `good` the project taken still wants.
+pub fn wants_good(world: &World, good: Good) -> u32 {
+    (still(world).iter()).filter(|(want, _)| *want == Want::Goods(good)).map(|&(_, count)| count).sum()
+}
+
+/// The cell of `project`'s site, the bottom-left of its footprint, if the
+/// town's map has one.
+pub fn site(map: &Map, project: Project) -> Option<Cell> {
+    map.spawns_of(project.site()).next()
+}
+
+/// The box of a part of `project`'s lot, `((dc, dr), (w, h))` from its site's
+/// cell; empty on a map without its site.
+pub fn rect(map: &Map, project: Project, ((dc, dr), (w, h)): ((i32, i32), (u32, u32))) -> Rect {
+    let Some(site) = site(map, project) else { return Rect::new(0.0, 0.0, 0.0, 0.0) };
+    let first = map.cell_rect(Cell::new((site.col as i32 + dc) as u32, (site.row as i32 + dr) as u32));
+    Rect::new(first.x, first.y, first.w * w as f32, first.h * h as f32)
+}
+
+/// The zone before `project`'s lot.
+pub fn zone(map: &Map, project: Project) -> Rect {
+    rect(map, project, ZONE)
+}
+
+/// The bottom-left of `project`'s footprint, where its sprite's origin goes.
+pub fn base(map: &Map, project: Project) -> Option<Vec2> {
+    let rect = map.cell_rect(site(map, project)?);
+    Some(vec2(rect.x, rect.bottom()))
+}
+
+/// Whether the middle of the logger's feet is in the zone of the project
+/// taken, in town.
+pub fn in_zone(world: &World) -> bool {
+    let Some(project) = world.projects.taken else { return false };
+    town::here(world) && zone(&world.town.map, project).contains(world.player.body.rect().center())
+}
+
+/// Whether `a` in the zone would take what is in the arms: some of it is
+/// wanted.
+pub fn takes_from_hands(world: &World) -> bool {
+    match (&world.carry, world.arms) {
+        (Some(piece), _) => wants_piece(world, piece),
+        (None, Some(arms)) => wants_good(world, arms.good) > 0,
+        _ => false,
+    }
+}
+
+/// A fresh `a` in the zone of the project taken with full hands: the log
+/// carried onto the pile, or as many of the goods in the arms as it still
+/// wants set by the lot; refused, out loud, with none of it wanted.
+pub fn bring_from_hands(world: &mut World, events: &mut Vec<Event>) {
+    let Some(project) = world.projects.taken else { return };
+    if !takes_from_hands(world) {
+        events.push(Event::SiteRefused { project });
+        return;
+    }
+    if let Some(piece) = world.carry.take() {
+        bring_log(world, project, piece, events);
+    } else if let Some(arms) = world.arms {
+        let count = wants_good(world, arms.good).min(arms.count);
+        haul::drop_from_arms(world, count);
+        bring_goods(world, project, arms.good, count, events);
+    }
+}
+
+/// Whether the truck stands parked at the stop of the project taken.
+pub fn truck_at_lot(world: &World) -> bool {
+    world.projects.taken.is_some_and(|project| crate::errand::parked_at(world) == Some(project.stop()))
+}
+
+/// How many of the truck's loads the project taken would take off its bed,
+/// parked at its stop.
+pub fn on_bed(world: &World) -> u32 {
+    if !truck_at_lot(world) {
+        return 0;
+    }
+    let Some(truck) = &world.truck else { return 0 };
+    still(world)
+        .iter()
+        .map(|&(want, count)| {
+            let held = match want {
+                Want::Goods(good) => (truck.goods.iter()).filter(|load| load.good == good).map(|load| load.count).sum(),
+                Want::Logs(..) | Want::Longer(..) => truck.load.iter().filter(|piece| fits(want, piece)).count() as u32,
+            };
+            held.min(count)
+        })
+        .sum()
+}
+
+/// Unloads what the project taken still wants off the bed of the truck parked
+/// at its stop, the logs onto the pile and the goods by the lot. Returns how
+/// many it took; with none wanted, refused out loud.
+pub fn take_from_bed(world: &mut World, events: &mut Vec<Event>) -> u32 {
+    let Some(project) = world.projects.taken else { return 0 };
+    if on_bed(world) == 0 {
+        events.push(Event::SiteRefused { project });
+        return 0;
+    }
+    let mut moved = 0;
+    for (want, count) in still(world) {
+        let mut count = count;
+        let Some(truck) = world.truck.as_mut() else { return moved };
+        match want {
+            Want::Goods(good) => {
+                let mut off_bed = 0;
+                for load in truck.goods.iter_mut().rev().filter(|load| load.good == good) {
+                    let off = load.count.min(count);
+                    load.count -= off;
+                    count -= off;
+                    off_bed += off;
+                }
+                truck.goods.retain(|load| load.count > 0);
+                if off_bed > 0 {
+                    moved += off_bed;
+                    bring_goods(world, project, good, off_bed, events);
+                }
+            }
+            Want::Logs(..) | Want::Longer(..) => {
+                let mut pieces = Vec::new();
+                truck.load.retain(|piece| {
+                    let off = count > 0 && fits(want, piece);
+                    if off {
+                        count -= 1;
+                        pieces.push(piece.clone());
+                    }
+                    !off
+                });
+                for piece in pieces {
+                    moved += 1;
+                    bring_log(world, project, piece, events);
+                }
+            }
+        }
+        if world.projects.taken.is_none() {
+            break;
+        }
+    }
+    moved
+}
+
+/// One log onto the pile; the last part frames the project.
+fn bring_log(world: &mut World, project: Project, piece: Piece, events: &mut Vec<Event>) {
+    let id = piece.id;
+    world.projects.logs.push(piece);
+    events.push(Event::SiteGiven {
+        project,
+        piece: Some(id),
+        good: None,
+        count: 1,
+        left: left(world),
+    });
+    frame_if_whole(world, project, events);
+}
+
+/// Goods set by the lot; the last part frames the project.
+fn bring_goods(world: &mut World, project: Project, good: Good, count: u32, events: &mut Vec<Event>) {
+    if count == 0 {
+        return;
+    }
+    match world.projects.goods.iter_mut().find(|(held, _)| *held == good) {
+        Some((_, held)) => *held += count,
+        None => world.projects.goods.push((good, count)),
+    }
+    events.push(Event::SiteGiven {
+        project,
+        piece: None,
+        good: Some(good),
+        count,
+        left: left(world),
+    });
+    frame_if_whole(world, project, events);
+}
+
+/// With every part in, the project is a bare frame, the parts used up; its
+/// speaker pays and thanks the logger, come to see it.
+fn frame_if_whole(world: &mut World, project: Project, events: &mut Vec<Event>) {
+    if left(world) > 0 {
+        return;
+    }
+    let projects = &mut world.projects;
+    projects.taken = None;
+    projects.logs.clear();
+    projects.goods.clear();
+    projects.framed = Some(project);
+    let pay = project.pay(&world.tuning.projects);
+    world.money = world.money.saturating_add(pay);
+    events.push(Event::ProjectFramed {
+        project,
+        pay,
+        money: world.money,
+    });
+    world.menu = None;
+    world.town.talk = Some(Talk {
+        who: project.speaker(),
+        say: Say::Framed(project),
+    });
+}
+
+/// Morning: the project framed stands, slept or not, and what it makes solid
+/// is made so.
+pub fn morning(world: &mut World, events: &mut Vec<Event>) {
+    let Some(project) = world.projects.framed.take() else { return };
+    world.projects.built.push((project, world.clock.day));
+    events.push(Event::ProjectStood { project });
+    town::reshape(world);
+}
+
+/// Puts everything `project` asks for in at once, as if brought: for a test
+/// or a start that has it framed.
+pub fn deliver(world: &mut World, project: Project, events: &mut Vec<Event>) {
+    world.projects.taken = Some(project);
+    world.projects.logs.clear();
+    world.projects.goods.clear();
+    for &(want, count) in project.parts() {
+        if let Want::Goods(good) = want {
+            world.projects.goods.push((good, count));
+        } else if let Want::Logs(species, half_meters) | Want::Longer(species, half_meters) = want {
+            for _ in 0..count {
+                let id = world.ids.next_id();
+                world.projects.logs.push(Piece {
+                    id,
+                    species,
+                    tree: id,
+                    half_meters,
+                    crown: false,
+                });
+            }
+        }
+    }
+    frame_if_whole(world, project, events);
+    world.town.talk = None;
+}
+
+/// Whether tonight is show night (D88): the stage stands, and it is
+/// `SHOW_AFTER_MARKET` days after a market day, or before the market is back,
+/// every `MARKET_EVERY` days from the day it stood.
+pub fn show_night(world: &World) -> bool {
+    let Some(from) = stood(world, Project::Stage) else { return false };
+    let day = world.clock.day;
+    if day < from {
+        return false;
+    }
+    let market = world.quests.market_from;
+    let anchor = if crate::quests::done(world, crate::quests::Quest::Market) && market > 0 {
+        market + SHOW_AFTER_MARKET
+    } else {
+        from
+    };
+    (day + MARKET_EVERY - anchor % MARKET_EVERY).is_multiple_of(MARKET_EVERY)
+}
+
+/// Where each spot of show night is for `who`: June up on the stage, Mabel
+/// and Otto on its benches, Hank and Rosa standing before it.
+pub fn show_spot(who: Who) -> crate::folk::Spot {
+    use crate::folk::Spot;
+    match who {
+        Who::June => Spot::Stage,
+        Who::Mabel => Spot::StageSeat(0),
+        Who::Otto => Spot::StageSeat(1),
+        Who::Hank => Spot::Audience(0),
+        Who::Rosa => Spot::Audience(1),
+    }
+}
+
+/// What each of the townsfolk says first on show night.
+pub fn show_line(who: Who) -> &'static str {
+    match who {
+        Who::Mabel => "Show night, dear! Otto saved us the good bench. Sit by us!",
+        Who::Otto => "Show night. Starts at dusk. Dusk by the clock, mind.",
+        Who::June => "Show night! The children have a play tonight. Stay for it!",
+        Who::Hank => "Show night. I'm here for the singing. Don't spread it about.",
+        Who::Rosa => "Show night, child. My mother sang on a stage like this one.",
+    }
+}
+
+/// The lines of `who`'s talk remembering projects they spoke for, standing.
+pub fn remembered(world: &World, who: Who) -> Vec<&'static str> {
+    (world.projects.built.iter())
+        .filter(|(project, _)| project.speaker() == who)
+        .map(|(project, _)| project.remembered())
+        .collect()
+}
+
+/// The stage's lanterns, lit from dusk to dawn once it stands.
+pub fn lamps(world: &World) -> Vec<Vec2> {
+    if !built(world, Project::Stage) {
+        return Vec::new();
+    }
+    let Some(at) = base(&world.town.map, Project::Stage) else { return Vec::new() };
+    LANTERNS.iter().map(|&lantern| at + lantern).collect()
+}
+
+/// The frame of `project`'s sprite now.
+pub fn frame(world: &World, project: Project) -> u32 {
+    if built(world, project) {
+        STANDING_FRAME
+    } else if world.projects.framed == Some(project) {
+        FRAME_FRAME
+    } else {
+        LOT_FRAME
+    }
+}
+
+/// The feet of each lot in town, for the figures' order: its base's y.
+pub fn feet(world: &World) -> Vec<(i32, Project)> {
+    (Project::ALL.into_iter())
+        .filter_map(|project| base(&world.town.map, project).map(|at| (at.y as i32, project)))
+        .collect()
+}
+
+/// The feet of the pile of the project taken, while it has logs on it.
+pub fn pile_feet(world: &World) -> Option<i32> {
+    let project = world.projects.taken?;
+    (!world.projects.logs.is_empty()).then(|| pile_rect(&world.town.map, project).bottom() as i32)
+}
+
+/// The pile's box: 12 by 28 in the middle of its cells, as the cabin's.
+pub fn pile_rect(map: &Map, project: Project) -> Rect {
+    let cells = rect(map, project, PILE);
+    let (w, h) = (crate::rail::WIDTH as f32, crate::rail::CAR_LEN as f32);
+    Rect::new(cells.center().x - w / 2.0, cells.center().y - h / 2.0, w, h)
+}
+
+/// The zone of the project taken, flat on the ground.
+pub fn draw_ground(world: &World, d: &mut DrawList) {
+    let Some(project) = world.projects.taken else { return };
+    d.rect_outline(zone(&world.town.map, project), crate::warehouse::ZONE_COLOR).tag(ZONE_TAG, 0);
+}
+
+/// Each lot's shadow, and the shadows of the benches brought or standing.
+pub fn draw_shadows(world: &World, d: &mut DrawList) {
+    let map = &world.town.map;
+    for (index, project) in Project::ALL.into_iter().enumerate() {
+        let Some(at) = base(map, project) else { continue };
+        d.sprite(SPRITE, at + town::SHOP_SHADOW)
+            .frame(frame(world, project))
+            .blend(Blend::Darker)
+            .tag(LOT_SHADOW_TAG, index as u32);
+    }
+}
+
+/// A lot as it stands now, among the figures.
+pub fn draw_lot(world: &World, project: Project, d: &mut DrawList) {
+    let Some(at) = base(&world.town.map, project) else { return };
+    let index = Project::ALL.iter().position(|&held| held == project).unwrap_or(0);
+    d.sprite(SPRITE, at).frame(frame(world, project)).tag(LOT_TAG, index as u32);
+}
+
+/// The logs brought, lying in a pile by the lot of the project taken.
+pub fn draw_pile(world: &World, d: &mut DrawList) {
+    let Some(project) = world.projects.taken else { return };
+    let pile = pile_rect(&world.town.map, project);
+    for (index, piece) in world.projects.logs.iter().enumerate() {
+        let layer = (index / 2) as f32;
+        let x = pile.x + if index % 2 == 0 { 3.0 } else { 9.0 };
+        let long = (piece.half_meters * crate::wood::PX_PER_M / 2) as f32;
+        let butt = vec2(x, (pile.bottom() - long - layer * 2.0).round());
+        crate::cow::draw_log(butt, vec2(0.0, 1.0), piece, (PILE_TAG, piece.id), d);
+    }
+}
+
+/// The benches of the stage, as props of the town: where each will stand, once
+/// brought toward it or once it stands.
+pub fn benches(world: &World) -> Vec<town::Prop> {
+    let map = &world.town.map;
+    let count = if built(world, Project::Stage) || world.projects.framed == Some(Project::Stage) {
+        map.spawns_of(BENCH).count() / BENCH_CELLS
+    } else if taken(world, Project::Stage) {
+        brought(world, Want::Goods(Good::Bench)) as usize
+    } else {
+        0
+    };
+    (map.spawns_of(BENCH).step_by(BENCH_CELLS).take(count))
+        .map(|cell| {
+            let rect = map.cell_rect(cell);
+            town::Prop::at("bench", vec2(rect.x, rect.bottom()), Some(vec2(2.0, 1.0)))
+        })
+        .collect()
+}
+
+/// At most one project taken, none of it framed or standing; the parts
+/// brought only toward the one taken and no more than it wants, and none left
+/// to want; none framed and standing, nor standing twice.
+pub fn check(world: &World) -> Result<(), String> {
+    let projects = &world.projects;
+    match projects.taken {
+        None if !projects.logs.is_empty() || !projects.goods.is_empty() => {
+            return Err(format!(
+                "{} logs and {} goods brought with no project taken",
+                projects.logs.len(),
+                projects.goods.len()
+            ));
+        }
+        None => {}
+        Some(project) => {
+            if finished(world, project) {
+                return Err(format!("{project:?} is taken and framed or standing"));
+            }
+            for piece in &projects.logs {
+                if !project.parts().iter().any(|&(want, _)| fits(want, piece)) {
+                    return Err(format!("log {} of {} half meters by the {project:?}'s lot is not wanted", piece.id, piece.half_meters));
+                }
+            }
+            for &(want, count) in project.parts() {
+                if brought(world, want) > count {
+                    return Err(format!("{} of {want:?} brought toward the {project:?}, more than {count}", brought(world, want)));
+                }
+            }
+            if left(world) == 0 {
+                return Err(format!("every part of the {project:?} is in and it is still taken"));
+            }
+        }
+    }
+    if let Some(project) = projects.framed
+        && built(world, project)
+    {
+        return Err(format!("{project:?} is framed and standing"));
+    }
+    for (index, (project, _)) in projects.built.iter().enumerate() {
+        if projects.built[index + 1..].iter().any(|(held, _)| held == project) {
+            return Err(format!("{project:?} stands twice"));
+        }
+    }
+    Ok(())
+}

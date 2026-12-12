@@ -33,7 +33,8 @@ fn steps(seconds: f32) -> u32 {
 fn the_town_is_two_screens_wide_with_its_square_four_homes_and_the_shops_east() {
     let world = world_at("town");
     let map = &world.town.map;
-    assert_eq!((map.width(), map.height()), (80, 23));
+    // Two screens wide, and taller since its land grew south (D88).
+    assert_eq!((map.width(), map.height()), (80, 41));
     let count = |spawn: &str| map.spawns_of(spawn).count();
     for home in 1..=HOMES {
         assert_eq!(count(&format!("home_{home}")), 1, "home_{home}");
@@ -60,7 +61,8 @@ fn the_town_is_two_screens_wide_with_its_square_four_homes_and_the_shops_east() 
 }
 
 /// The town as each kind of day finds it (D57): with no ask done; with every
-/// ask done, on an ordinary day, on one of Hank's boat days and on market day.
+/// ask done, on an ordinary day, on one of Hank's boat days and on market day;
+/// and with the stage standing, on its show night (D88).
 fn every_kind_of_day() -> Vec<World> {
     let mut market = world_at("market");
     assert!(logger::quests::market_day(&market));
@@ -79,7 +81,10 @@ fn every_kind_of_day() -> Vec<World> {
         }
     }
     market.clock.tick = 0;
-    vec![world_at("town"), done, boat, market]
+    let mut show = world_at("stage_built");
+    show.clock.tick = 0;
+    assert!(logger::projects::show_night(&show));
+    vec![world_at("town"), done, boat, market, show]
 }
 
 #[test]
