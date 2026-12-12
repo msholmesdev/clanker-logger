@@ -116,6 +116,19 @@ pub enum Good {
     /// heavy to lift, the grapple takes it from the shed's rack to the truck's
     /// bed, a load of its own, and the general store buys it.
     Beam,
+    /// The garden's goods (D90), bought in town and never made or sold:
+    /// three kinds of path, walked on; three flowers; a shrub; a gnome; a
+    /// bird bath; and a fountain. `garden.rs` has the rest.
+    StonePath,
+    BrickPath,
+    GravelPath,
+    Tulips,
+    Daisies,
+    Bluebells,
+    Shrub,
+    Gnome,
+    BirdBath,
+    Fountain,
 }
 
 impl Good {
@@ -168,6 +181,16 @@ impl Good {
             Good::Mailbox => "Mailbox",
             Good::Charcoal => "Charcoal bag",
             Good::Beam => "Oak beam",
+            Good::StonePath => "Stone path",
+            Good::BrickPath => "Brick path",
+            Good::GravelPath => "Gravel path",
+            Good::Tulips => "Tulips",
+            Good::Daisies => "Daisies",
+            Good::Bluebells => "Bluebells",
+            Good::Shrub => "Shrub",
+            Good::Gnome => "Garden gnome",
+            Good::BirdBath => "Bird bath",
+            Good::Fountain => "Fountain",
         }
     }
 
@@ -195,7 +218,7 @@ impl Good {
             Good::Picnic => &[(4, 3)],
             Good::Signpost => &[(3, 1), (1, 1)],
             Good::Mailbox => &[(2, 1), (1, 1)],
-            Good::Charcoal | Good::Beam => &[],
+            _ => &[],
         }
     }
 
@@ -206,6 +229,7 @@ impl Good {
             Good::Birdhouse | Good::Posts => 3,
             Good::Stool | Good::Signpost | Good::Mailbox | Good::Charcoal => 2,
             Good::Bench | Good::Chair | Good::Table | Good::Lamp | Good::Planter | Good::Picnic | Good::Beam => 1,
+            garden => crate::garden::armful(garden),
         }
     }
 
@@ -226,6 +250,7 @@ impl Good {
         match self {
             Good::Bench | Good::Table | Good::Planter => (2, 1),
             Good::Picnic => (3, 2),
+            Good::Fountain => (2, 2),
             _ => (1, 1),
         }
     }
@@ -242,7 +267,25 @@ impl Good {
 
     /// Its frame of the sprite `ware`, drawn in the arms and on the truck's bed.
     pub fn frame(self) -> u32 {
-        Good::EVERY.iter().position(|&good| good == self).unwrap_or(0) as u32
+        match crate::garden::GOODS.iter().position(|&good| good == self) {
+            Some(index) => index as u32,
+            None => Good::EVERY.iter().position(|&good| good == self).unwrap_or(0) as u32,
+        }
+    }
+
+    /// The sprite its `frame` is of, drawn in the arms: `ware`, or for the
+    /// garden's goods (D90) `garden_ware`.
+    pub fn ware(self) -> &'static str {
+        match self.garden() {
+            true => crate::garden::WARE,
+            false => "ware",
+        }
+    }
+
+    /// Whether it is one of the garden's goods (D90): bought in town, kept in
+    /// the warehouse apart from the shelf, never made or sold.
+    pub fn garden(self) -> bool {
+        crate::garden::GOODS.contains(&self)
     }
 
     /// Its name for `count` of it: "Stool", "2 Stools", "3 Fence posts".
@@ -275,6 +318,8 @@ impl Good {
             Good::Mailbox => tuning.mailbox,
             Good::Charcoal => tuning.charcoal,
             Good::Beam => tuning.beam,
+            // Never sold (D90).
+            _ => Recipe { pay: 0, strokes: 0 },
         }
     }
 
@@ -434,7 +479,9 @@ pub fn price(world: &World, good: Good) -> u32 {
 /// The goods the general store can buy now (D59): those in the logger's arms,
 /// then those on the bed of the truck parked at its door.
 pub fn sellable(world: &World) -> Vec<Good> {
-    let mut goods: Vec<Good> = world.arms.iter().flat_map(|arms| vec![arms.good; arms.count as usize]).collect();
+    // The garden's goods (D90) are never sold.
+    let arms = world.arms.iter().filter(|arms| !arms.good.garden());
+    let mut goods: Vec<Good> = arms.flat_map(|arms| vec![arms.good; arms.count as usize]).collect();
     if let Some(bed) = crate::errand::bed_at(world, crate::Store::Goods) {
         goods.extend(bed.iter().flat_map(|load| vec![load.good; load.count as usize]));
     }
@@ -552,7 +599,7 @@ pub fn check(world: &World) -> Result<(), String> {
     if world.goods.len() as u32 > world.tuning.workshop.shelf {
         return Err(format!("{} goods on a shelf of {}", world.goods.len(), world.tuning.workshop.shelf));
     }
-    let made = |good: &Good| !matches!(good, Good::Charcoal | Good::Beam);
+    let made = |good: &Good| !matches!(good, Good::Charcoal | Good::Beam) && !good.garden();
     let bed = world.truck.as_ref().is_some_and(|truck| truck.goods.iter().any(|load| made(&load.good)));
     let arms = world.arms.is_some_and(|arms| made(&arms.good));
     if (world.goods.iter().any(made) || arms || bed) && !owned(world) {

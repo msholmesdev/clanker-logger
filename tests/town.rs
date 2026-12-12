@@ -12,7 +12,7 @@ use logger::hud::{hints, line};
 use logger::menu::lines;
 use logger::town::{self, ARRIVE, Burden, COW_ROAD, EAST, FROM_TOWN, Place, SHOP_TAG, SIGN_TAG, TRUCK_ROAD, WEST};
 use logger::warehouse::WAREHOUSE_TAG;
-use logger::{Event, Facing, Item, Piece, Player, Species, Store, Tab, World, camera, clock, cow};
+use logger::{Event, Facing, Good, Item, Piece, Player, Species, Store, Tab, World, camera, clock, cow};
 
 fn bar(world: &World) -> String {
     line(&hints(world))
@@ -130,8 +130,9 @@ fn a_piece_carried_goes_to_town_but_the_cow_led_is_refused_once_a_push() {
 fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     let world = world_at("town");
     use logger::shop::for_sale;
-    assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
-    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder]);
+    // The farm and the hardware store sell the garden's packs too (D90).
+    assert_eq!(for_sale(&world, Store::Farm), [Item::Cow, Item::Garden(Good::Tulips), Item::Garden(Good::Daisies), Item::Garden(Good::Bluebells), Item::Garden(Good::Shrub)]);
+    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder, Item::Garden(Good::GravelPath), Item::Garden(Good::StonePath), Item::Garden(Good::BrickPath), Item::Garden(Good::Gnome), Item::Garden(Good::BirdBath), Item::Garden(Good::Fountain)]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
     assert_eq!(
         for_sale(&world, Store::Warehouse),
@@ -175,17 +176,22 @@ fn a_at_the_farms_door_opens_its_menu_and_buys_the_cow_which_waits_at_the_roads_
             format!("{:<11}{:<18}{}", "FARM", "Day 1", "$3000"),
             "For sale".to_string(),
             format!("{:<2}{:<22}{}", ">", "Cow and sled", "$500"),
+            // The garden's packs (D90).
+            format!("{:<2}{:<22}{}", "", "4 beds of tulips", "$80"),
+            format!("{:<2}{:<22}{}", "", "4 beds of daisies", "$80"),
+            format!("{:<2}{:<22}{}", "", "4 beds of bluebells", "$80"),
+            format!("{:<2}{:<22}{}", "", "2 shrubs", "$150"),
             "Its sled drags logs too heavy to".to_string(),
             "carry, even a whole trunk.".to_string(),
         ]
     );
-    // One tab and one row: the arrows do nothing, and the bar says so.
-    assert_eq!(bar(&world), "Z buy  X close");
+    // One tab: the arrows across do nothing.
+    assert_eq!(bar(&world), "Z buy  ^v pick  X close");
     press(&mut world, RIGHT);
     assert_eq!(world.menu.map(|m| m.tab), Some(Tab::Shop));
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Bought { item: Item::Cow, price: 500, money: 2500 }]);
-    // The seed planter is on sale now the cow is owned (D73): two rows.
+    // The seed planter is on sale now the cow is owned (D73).
     assert_eq!(bar(&world), "owned  ^v pick  X close");
     // The cow stands at the west road's end on the homestead, not in town.
     let cell = spawn(&world.map, COW_ROAD);

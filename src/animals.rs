@@ -44,12 +44,13 @@ pub const ANIMAL_SHADOW_TAG: &str = "animal_shadow";
 pub const GRASS: &str = "grass";
 
 /// The ground the animals walk on: grass, and the roads' and the yard's dirt
-/// and gravel, which they cross to the next grass.
-pub const GROUND: [&str; 3] = [GRASS, "dirt", "gravel"];
+/// and gravel, and the garden's paths (D90), which they cross to the next
+/// grass.
+pub const GROUND: [&str; 6] = [GRASS, "dirt", "gravel", "path_stone", "path_brick", "path_gravel"];
 
 /// What an animal may stand on for a moment, such as a sapling planted at its
 /// feet, before it steps off: never the rail line, the pond or a building.
-const PASSING: [&str; 5] = [GRASS, "dirt", "gravel", "trunk", "sapling"];
+const PASSING: [&str; 8] = [GRASS, "dirt", "gravel", "path_stone", "path_brick", "path_gravel", "trunk", "sapling"];
 
 /// Pixels past the view in which an animal leaving or arriving counts as seen.
 pub const SEEN: f32 = 24.0;

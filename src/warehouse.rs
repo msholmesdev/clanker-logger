@@ -191,6 +191,8 @@ pub enum Stored {
     Wood(Species, u32),
     /// Goods off the shelf.
     Goods(Good),
+    /// The garden's goods (D90), kept apart from the shelf.
+    Garden(Good),
     /// The saplings kept in the warehouse, all taken out into the hands.
     SaplingsKept,
     /// The saplings in the logger's hands, all put back into the warehouse.
@@ -198,18 +200,20 @@ pub enum Stored {
 }
 
 /// The Stock tab's rows: the wood by kind, then the goods by kind, then the
-/// saplings kept and in hand, each with how many.
+/// garden's goods (D90), then the saplings kept and in hand, each with how
+/// many.
 pub fn stored(world: &World) -> Vec<(Stored, u32)> {
     let wood = (crate::orders::kinds(&world.stock).into_iter())
         .map(|(species, half_meters, count)| (Stored::Wood(species, half_meters), count));
     let goods = (crate::workshop::kinds(&world.goods).into_iter()).map(|(good, count)| (Stored::Goods(good), count));
+    let garden = (crate::garden::kinds(world).into_iter()).map(|(good, count)| (Stored::Garden(good), count));
     let saplings = [
         (Stored::SaplingsKept, world.saplings_kept),
         (Stored::SaplingsInHand, world.saplings),
     ]
     .into_iter()
     .filter(|&(_, count)| count > 0);
-    wood.chain(goods).chain(saplings).collect()
+    wood.chain(goods).chain(garden).chain(saplings).collect()
 }
 
 /// Puts the saplings in hand back into the warehouse, or takes those kept out
@@ -308,7 +312,8 @@ pub fn outside(world: &World, piece: &Piece) -> Option<wood::Trunk> {
 
 /// Where taking `what` out would put it now, or why it would be refused.
 pub fn out_to(world: &World, what: Stored) -> Result<Out, TakeRefusal> {
-    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand) {
+    // The garden's goods (D90) are set down at home, never taken to town.
+    if matches!(what, Stored::SaplingsKept | Stored::SaplingsInHand | Stored::Garden(_)) {
         return Ok(Out::Arms);
     }
     if truck_at_door(world) {
@@ -394,6 +399,24 @@ pub fn take(world: &mut World, what: Stored, events: &mut Vec<Event>) -> bool {
                 _ => world.arms = Some(armful),
             }
         }
+        Stored::Garden(good) => {
+            let have = world.garden.iter().filter(|&&held| held == good).count() as u32;
+            let count = have.min(good.armful());
+            if count == 0 {
+                return false;
+            }
+            for _ in 0..count {
+                if let Some(index) = world.garden.iter().rposition(|&held| held == good) {
+                    world.garden.remove(index);
+                }
+            }
+            events.push(Event::TookOut {
+                piece: None,
+                good: Some(good),
+                count,
+            });
+            world.arms = Some(Armful { good, count });
+        }
         Stored::SaplingsKept | Stored::SaplingsInHand => return false,
     }
     out == Out::Arms
@@ -441,9 +464,20 @@ fn piece_id(truck: &crate::Truck) -> u32 {
 }
 
 /// Puts the armful in the logger's arms back on the shelf, as many as it has
-/// room for, or refuses with the shelf full.
+/// room for, or refuses with the shelf full. The garden's goods (D90) go back
+/// with the garden's, all of them.
 pub fn shelve(world: &mut World, events: &mut Vec<Event>) {
     let Some(arms) = world.arms else { return };
+    if arms.good.garden() {
+        world.garden.extend(std::iter::repeat_n(arms.good, arms.count as usize));
+        haul::drop_from_arms(world, arms.count);
+        events.push(Event::Shelved {
+            good: arms.good,
+            count: arms.count,
+            shelf: world.goods.len() as u32,
+        });
+        return;
+    }
     let room = world.tuning.workshop.shelf.saturating_sub(world.goods.len() as u32);
     if room == 0 {
         events.push(Event::ShelfFull { good: arms.good });

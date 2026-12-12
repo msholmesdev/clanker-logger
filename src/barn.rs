@@ -166,7 +166,7 @@ pub fn lot_blocker(world: &World, cells: &[Cell]) -> Option<Blocker> {
             return Some(Blocker::Wood { trunk: trunk.id });
         }
     }
-    (cells.iter().copied()).find(|&cell| world.map.is_solid(cell)).map(|cell| Blocker::Solid { cell })
+    (cells.iter().copied()).find(|&cell| crate::decor::standing(&world.map, cell)).map(|cell| Blocker::Solid { cell })
 }
 
 /// Raises the barn's walls on its lot: its cells become building, a stump on

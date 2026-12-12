@@ -24,6 +24,10 @@
 //! up; sitting still, they startle no animal. A bird visits a birdhouse by
 //! day, now and then, and flies off when the logger comes near. A lamp post
 //! is lit from dusk to dawn as the town's lamps are (`clock`).
+//!
+//! The garden's goods (D90) are set down and picked up the same way: a path
+//! flat, its cells a walkable kind of its own (`garden`), the rest solid. A
+//! bird visits a bird bath as it does a birdhouse.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -57,6 +61,8 @@ pub const SHADOW: Vec2 = vec2(3.0, 2.0);
 pub const PERCH: Vec2 = vec2(4.0, -14.0);
 pub const VISIT_STEPS: u32 = 120 * 60;
 pub const VISIT_ONE_IN: u32 = 2;
+/// Where a bird sits on a bird bath's rim (D90), from its base.
+pub const BATH_PERCH: Vec2 = vec2(6.0, -8.0);
 
 /// How far above its foot a lamp post's lantern is.
 pub const LAMP_UP: f32 = 16.0;
@@ -111,6 +117,23 @@ impl Ground {
             Ground::Gravel => ON_GRAVEL,
         }
     }
+}
+
+/// The kind of a cell under `good` set down on `ground`: a path's own kind,
+/// walked on (D90), or else the solid kind that looks like the ground.
+pub fn cell_kind(good: Good, ground: Ground) -> &'static str {
+    crate::garden::path_kind(good).unwrap_or(ground.solid())
+}
+
+/// Whether a cell of `kind` is under a decoration: solid, or a path.
+pub fn under_decor(kind: &str) -> bool {
+    SOLID_KINDS.contains(&kind) || crate::garden::is_path(kind)
+}
+
+/// Whether `cell` keeps a building off it: solid, or a path (D90), which a
+/// building is not raised over.
+pub fn standing(map: &Map, cell: Cell) -> bool {
+    map.is_solid(cell) || map.kind(cell).is_some_and(crate::garden::is_path)
 }
 
 /// A good set down on the homestead.
@@ -350,10 +373,28 @@ pub fn faced(world: &World) -> Option<usize> {
     world.yard.placed.iter().position(|decor| decor.cells().contains(&cell))
 }
 
+/// The index of the path in the cell ahead of the logger, if one is there
+/// (D90).
+pub fn faced_flat(world: &World) -> Option<usize> {
+    if !about(world) {
+        return None;
+    }
+    let cell = planting::ahead(&world.player, &world.map)?;
+    if !world.map.kind(cell).is_some_and(crate::garden::is_path) {
+        return None;
+    }
+    world.yard.placed.iter().position(|decor| decor.cells().contains(&cell))
+}
+
+/// The decoration faced, standing or else a path.
+pub fn faced_any(world: &World) -> Option<usize> {
+    faced(world).or_else(|| faced_flat(world))
+}
+
 /// Whether a fresh `a` would add the decoration faced to the armful carried:
 /// the same good, with room in the armful.
 pub fn can_add(world: &World) -> bool {
-    let (Some(arms), Some(index)) = (world.arms, faced(world)) else { return false };
+    let (Some(arms), Some(index)) = (world.arms, faced_any(world)) else { return false };
     world.yard.placed[index].good == arms.good && arms.count < arms.good.armful()
 }
 
@@ -364,8 +405,8 @@ pub fn place(world: &mut World, spot: &Spot, events: &mut Vec<Event>) {
     let under: Vec<Ground> = (spot.cells.iter())
         .map(|&cell| world.map.kind(cell).and_then(Ground::of).unwrap_or(Ground::Grass))
         .collect();
-    for (&cell, ground) in spot.cells.iter().zip(&under) {
-        world.map.set(cell, ground.solid());
+    for (&cell, &ground) in spot.cells.iter().zip(&under) {
+        world.map.set(cell, cell_kind(arms.good, ground));
     }
     let id = world.ids.next_id();
     world.yard.placed.push(Decor {
@@ -418,7 +459,7 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
         if !input.a {
             world.yard.press = None;
             if steps < lift
-                && let Some(index) = faced(world)
+                && let Some(index) = faced_any(world)
                 && world.yard.placed[index].good.seats() > 0
             {
                 sit(world, index, events);
@@ -429,19 +470,33 @@ pub fn press(world: &mut World, input: &Input, events: &mut Vec<Event>) -> bool 
         world.yard.press = Some(steps);
         if steps == lift {
             world.yard.press = None;
-            if let Some(index) = faced(world) {
+            // The press began at a standing decoration or, with none faced,
+            // a path, and the logger has not moved since.
+            if let Some(index) = faced_any(world) {
                 pick_up(world, index, events);
             }
         }
         return true;
     }
-    if world.player.chop.is_some() || !input.newly_pressed(&world.prev_input).a || faced(world).is_none() {
+    start_press(world, input, faced(world).is_some())
+}
+
+/// Starts a press with a fresh `a` at `target`, if it is one. Returns whether
+/// the logger stands still this step.
+fn start_press(world: &mut World, input: &Input, target: bool) -> bool {
+    if world.player.chop.is_some() || !input.newly_pressed(&world.prev_input).a || !target {
         return false;
     }
     world.yard.press = Some(1);
     world.player.walk = 0;
     world.player.idle = 0;
     true
+}
+
+/// A fresh `a` at a path ahead (D90), with empty hands, once nothing else has
+/// had it: the press that lifts it, as `press` lifts a decoration.
+pub fn press_flat(world: &mut World, input: &Input) -> bool {
+    start_press(world, input, faced_flat(world).is_some())
 }
 
 /// Sits the logger on decoration `index`, on its seat nearest them.
@@ -518,7 +573,7 @@ pub fn visit(world: &World) -> u32 {
 /// Whether a bird sits on `decor`, a birdhouse, now: by day, one visit in
 /// `VISIT_ONE_IN`, by a hash of the day, the visit and its id, until it flies.
 pub fn perched(world: &World, decor: &Decor) -> bool {
-    if decor.good != Good::Birdhouse || clock::now(world) != clock::Part::Day {
+    if !matches!(decor.good, Good::Birdhouse | Good::BirdBath) || clock::now(world) != clock::Part::Day {
         return false;
     }
     let visit = visit(world);
@@ -526,9 +581,12 @@ pub fn perched(world: &World, decor: &Decor) -> bool {
     crate::trees::hash(key, decor.id + 7).is_multiple_of(VISIT_ONE_IN) && !world.yard.flown.contains(&(decor.id, visit))
 }
 
-/// Where the bird on a birdhouse sits.
+/// Where the bird on a birdhouse or a bird bath's rim (D90) sits.
 pub fn perch_at(map: &Map, decor: &Decor) -> Vec2 {
-    base(map, decor) + PERCH
+    match decor.good {
+        Good::BirdBath => base(map, decor) + BATH_PERCH,
+        _ => base(map, decor) + PERCH,
+    }
 }
 
 /// The decorations' part of a step at home: a bird on a birdhouse flies off
@@ -583,6 +641,24 @@ fn sprite(good: Good) -> (&'static str, Vec2) {
         Good::Mailbox => ("mailbox", Vec2::ZERO),
         // Never set down (`Good::decor`): the bag as carried, should one be.
         Good::Charcoal | Good::Beam => ("ware", Vec2::ZERO),
+        // The garden's (D90); a path is its cells' ground, with no sprite.
+        Good::Tulips => ("tulips", Vec2::ZERO),
+        Good::Daisies => ("daisies", Vec2::ZERO),
+        Good::Bluebells => ("bluebells", Vec2::ZERO),
+        Good::Shrub => ("shrub", Vec2::ZERO),
+        Good::Gnome => ("gnome", Vec2::ZERO),
+        Good::BirdBath => ("bird_bath", Vec2::ZERO),
+        Good::Fountain => ("fountain", Vec2::ZERO),
+        Good::StonePath | Good::BrickPath | Good::GravelPath => (crate::garden::WARE, Vec2::ZERO),
+    }
+}
+
+/// The frame a decoration shows now: the fountain's water runs (D90).
+fn frame(world: &World, good: Good) -> u32 {
+    use crate::garden::{FOUNTAIN_FRAMES, FOUNTAIN_STEPS};
+    match good {
+        Good::Fountain => world.clock.tick / FOUNTAIN_STEPS % FOUNTAIN_FRAMES,
+        _ => 0,
     }
 }
 
@@ -595,9 +671,12 @@ fn posts_in(world: &World, cell: Cell) -> bool {
 /// east of fence posts, and a bird on a birdhouse it visits.
 pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     let decor = &world.yard.placed[index];
+    if crate::garden::flat(decor.good) {
+        return;
+    }
     let base = base(&world.map, decor);
     let (name, at) = sprite(decor.good);
-    d.sprite(name, base + at).tag(DECOR_TAG, decor.id);
+    d.sprite(name, base + at).frame(frame(world, decor.good)).tag(DECOR_TAG, decor.id);
     if decor.good == Good::Posts && posts_in(world, Cell::new(decor.cell.col + 1, decor.cell.row)) {
         d.sprite("fence_rail", base).tag(DECOR_TAG, decor.id);
     }
@@ -613,7 +692,8 @@ pub fn draw_sitting(feet: Vec2, d: &mut DrawList) {
 
 /// The decorations' shadows in `view`, drawn with the other shadows.
 pub fn draw_shadows(world: &World, view: Rect, d: &mut DrawList) {
-    for decor in world.yard.placed.iter().filter(|decor| may_show(&world.map, decor, view)) {
+    let shown = world.yard.placed.iter().filter(|decor| may_show(&world.map, decor, view));
+    for decor in shown.filter(|decor| !crate::garden::flat(decor.good)) {
         let (name, at) = sprite(decor.good);
         d.sprite(name, base(&world.map, decor) + at + SHADOW)
             .blend(Blend::Darker)
@@ -669,13 +749,13 @@ pub fn check(world: &World) -> Result<(), String> {
         if cells.len() != decor.under.len() {
             return Err(format!("decoration {} has {} cells and {} grounds", decor.id, cells.len(), decor.under.len()));
         }
-        for (cell, ground) in cells.iter().zip(&decor.under) {
-            if map.kind(*cell) != Some(ground.solid()) {
+        for (cell, &ground) in cells.iter().zip(&decor.under) {
+            let kind = cell_kind(decor.good, ground);
+            if map.kind(*cell) != Some(kind) {
                 return Err(format!(
-                    "decoration {} is on cell {cell}, which is {:?}, not {}",
+                    "decoration {} is on cell {cell}, which is {:?}, not {kind}",
                     decor.id,
                     map.kind(*cell),
-                    ground.solid()
                 ));
             }
             if taken.contains(cell) {
@@ -684,7 +764,8 @@ pub fn check(world: &World) -> Result<(), String> {
             taken.push(*cell);
         }
     }
-    let solid = SOLID_KINDS.iter().map(|kind| crate::trees::count_kind(map, kind)).sum::<usize>();
+    let kinds = SOLID_KINDS.iter().chain(&crate::garden::PATH_KINDS);
+    let solid = kinds.map(|kind| crate::trees::count_kind(map, kind)).sum::<usize>();
     if solid != taken.len() {
         return Err(format!("the homestead has {solid} decoration cells and its decorations {}", taken.len()));
     }

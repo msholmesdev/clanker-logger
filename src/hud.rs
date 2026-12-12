@@ -270,7 +270,10 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(arms) = world.arms {
         let mut hints = Vec::new();
-        if warehouse::in_zone(world) {
+        if warehouse::in_zone(world) && arms.good.garden() {
+            // The garden's goods (D90) go back with no limit.
+            hints.push(key("Z", "put back"));
+        } else if warehouse::in_zone(world) {
             let (shelf, room) = (world.goods.len(), world.tuning.workshop.shelf);
             hints.push(if shelf as u32 >= room {
                 note(&format!("shelf full {shelf}/{room}"))
@@ -457,6 +460,10 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if crate::grinding::target(world).is_some() {
         hints.push(key("Z", "grind stump"));
+    }
+    // A path ahead (D90), lifted only when nothing else wants `a`.
+    if hints.iter().all(|hint| hint.key.is_none()) && crate::decor::faced_flat(world).is_some() {
+        hints.push(key("hold Z", "pick up path"));
     }
     if let Some(spot) = planting::spot(world) {
         hints.push(match spot.refused {

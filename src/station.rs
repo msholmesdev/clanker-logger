@@ -295,7 +295,7 @@ pub fn blocker_on(world: &World, cells: &[Cell]) -> Option<Blocker> {
             return Some(Blocker::Wood { trunk: trunk.id });
         }
     }
-    (cells.iter().copied()).find(|&cell| world.map.is_solid(cell)).map(|cell| Blocker::Solid { cell })
+    (cells.iter().copied()).find(|&cell| crate::decor::standing(&world.map, cell)).map(|cell| Blocker::Solid { cell })
 }
 
 /// Stands the station on its site: the depot's and the car's cells solid, a

@@ -214,6 +214,8 @@ pub fn can_load(world: &World) -> bool {
     haul::hands_full(world)
         && (at_hand(world) || crate::truck_trailer::at_hand(world))
         && !warehouse::in_zone(world)
+        // The garden's goods (D90) stay at home.
+        && !world.arms.is_some_and(|arms| arms.good.garden())
 }
 
 /// The loads the truck holds: its bed's, and its small trailer's once bought

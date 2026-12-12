@@ -13,7 +13,8 @@
 //! was on, with its logs (D58), and the grapple's log in its jaws; the rail
 //! station (D66), which a load stands on its site with the logs on its car;
 //! the mill (D77), which a load stands with its logs waiting at the boom;
-//! and the goods set down on the homestead (D70), standing where they were;
+//! and the goods set down on the homestead (D70), standing where they were,
+//! with the garden's goods in the warehouse and any carried (D90);
 //! which giant oaks still stand, with their ids (D87); and the saw shed,
 //! which a load stands built with the giant in its cradle and the beams on
 //! its rack (D87).
@@ -126,6 +127,8 @@ pub struct Kept {
     pub mill: Vec<Piece>,
     /// The goods set down on the homestead (D70).
     pub decor: Vec<crate::decor::Decor>,
+    /// The garden's goods kept in the warehouse (D90), with any carried.
+    pub garden: Vec<Good>,
     /// The cabin on the far bank: the logs brought, whether it is whole, and
     /// the bed last slept in, where a load wakes the logger (D79).
     pub cabin: crate::Cabin,
@@ -174,6 +177,7 @@ impl Default for Kept {
             station: Vec::new(),
             mill: Vec::new(),
             decor: Vec::new(),
+            garden: Vec::new(),
             cabin: crate::Cabin::default(),
             kilns: crate::Kilns::default(),
             next_id: 0,
@@ -206,6 +210,14 @@ pub fn saves(event: &Event) -> bool {
 /// The map's pines as a new game has them, with their ids.
 fn map_trees(map: &Map) -> Vec<Tree> {
     trees::from_map(map, &mut Ids::new())
+}
+
+/// The garden's goods to keep (D90): the warehouse's, and an armful of them
+/// carried, back in the warehouse.
+fn garden(world: &World) -> Vec<Good> {
+    let carried = world.arms.filter(|arms| arms.good.garden());
+    let carried = carried.into_iter().flat_map(|arms| std::iter::repeat_n(arms.good, arms.count as usize));
+    world.garden.iter().copied().chain(carried).collect()
 }
 
 /// What `world` keeps.
@@ -257,6 +269,7 @@ pub fn kept(world: &World) -> Kept {
         truck_goods: world.truck.as_ref().map(|truck| truck.goods.clone()).unwrap_or_default(),
         known: world.known.clone(),
         goods: world.goods.clone(),
+        garden: garden(world),
         quests: world.quests.clone(),
         station: world.station.as_ref().map(|station| station.car.clone()).unwrap_or_default(),
         mill: crate::mill::all(world),
@@ -307,8 +320,8 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.trunks = kept.trunks;
     // The goods set down, on their cells again (D70).
     for decor in &kept.decor {
-        for (cell, ground) in decor.cells().into_iter().zip(&decor.under) {
-            world.map.set(cell, ground.solid());
+        for (cell, &ground) in decor.cells().into_iter().zip(&decor.under) {
+            world.map.set(cell, crate::decor::cell_kind(decor.good, ground));
         }
     }
     world.yard.placed = kept.decor;
@@ -320,6 +333,7 @@ pub fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<World, String> {
     world.bought = kept.bought;
     world.known = kept.known;
     world.goods = kept.goods;
+    world.garden = kept.garden;
     world.quests = kept.quests;
     // What the asks done put in the town (D57), and the townsfolk at home on
     // the kept day's morning.

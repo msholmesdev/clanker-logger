@@ -43,9 +43,13 @@ fn shift_up() -> Input {
 fn the_planter_is_sold_at_the_farm_once_the_cow_is_owned() {
     let mut world = at_door(common::priced("town"), Store::Farm);
     world.money = 2000;
-    assert_eq!(for_sale(&world, Store::Farm), [Item::Cow]);
+    // The garden's packs (D90) follow, always on sale.
+    let farm = |world: &World| -> Vec<Item> {
+        (for_sale(world, Store::Farm).into_iter()).filter(|item| !matches!(item, Item::Garden(_))).collect()
+    };
+    assert_eq!(farm(&world), [Item::Cow]);
     assert!(shop::buy(&mut world, Item::Cow, &mut Vec::new()));
-    assert_eq!(for_sale(&world, Store::Farm), [Item::Cow, Item::Planter]);
+    assert_eq!(farm(&world), [Item::Cow, Item::Planter]);
     let price = world.tuning.shop.planter_price;
     assert_eq!(price, 400);
     let money = world.money;
