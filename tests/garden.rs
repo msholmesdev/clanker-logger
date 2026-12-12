@@ -167,7 +167,7 @@ fn a_held_a_lifts_a_path_ahead_with_empty_hands() {
 
 #[test]
 fn flowers_the_gnome_and_the_fountain_stand_solid_and_the_fountain_runs() {
-    for (good, cells) in [(Good::Tulips, 1), (Good::Shrub, 1), (Good::Gnome, 1), (Good::Fountain, 4)] {
+    for (good, cells) in [(Good::Tulips, 2), (Good::Shrub, 1), (Good::Gnome, 1), (Good::Fountain, 4)] {
         let mut world = carrying(good, 1);
         let spot = decor::spot(&world).expect("a spot");
         assert_eq!(spot.refused, None, "{good:?}");

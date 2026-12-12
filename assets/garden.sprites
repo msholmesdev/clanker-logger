@@ -40,47 +40,61 @@ popqm.op
 qp.pqpom
 opqpopqp
 
-# A bed of tulips set down (D90), 8 by 8 from the bottom-left of its cell.
+# A bed of tulips set down (D90), two cells wide, 16 by 12 from the bottom-left
+# of its cells: red and yellow cups on tall stems.
 sprite tulips
-origin 0 8
+origin 0 12
 shade topleft
 outline ramp k
-.x...x..
-xvx.xvx.
-.v.x.v..
-.c.vxc..
-.c..c.c.
-bcbbcbcb
-llmlmmll
-.llllll.
+..........x.x...
+....E.E...xvx...
+....EFE...uvu...
+x.x.FFF....c.E.E
+xvx..c.x.x.c.EFE
+uvu..c.xvx.c.FFF
+.c...c.uvu.c..c.
+.c.d.c.dc..cddc.
+.cd..cd.c..cddc.
+bcbbcbcbbcbbcbcb
+llmlmmllmllmmlll
+.llllllllllllll.
 
-# A bed of daisies set down (D90).
+# A bed of daisies set down (D90): white petals round yellow middles over a low
+# leafy mound.
 sprite daisies
-origin 0 8
+origin 0 12
 shade topleft
 outline ramp k
-.w....w.
-wEw..wEw
-.w.w..w.
-.cwEwc..
-.c.wc.c.
-bcbbcbcb
-llmlmmll
-.llllll.
+............w...
+....w......wEw..
+...wEw...w..w...
+....w...wEw.c...
+.w..c....w..c.w.
+wEw.c..w.c..cwEw
+.w..c.wEwc..c.w.
+.c..c..w.c..c.c.
+dc.cd.dc.cd.cdcd
+bcbbcbcbbcbbcbcb
+llmlmmllmllmmlll
+.llllllllllllll.
 
-# A bed of bluebells set down (D90).
+# A bed of bluebells set down (D90): bells hanging from arched stems.
 sprite bluebells
-origin 0 8
+origin 0 12
 shade topleft
 outline ramp k
-..D...D.
-.DC..DC.
-.C.D..C.
-.c.CD.c.
-.c..c.c.
-bcbbcbcb
-llmlmmll
-.llllll.
+...c.......c....
+..c.c.....c.c...
+.t...ct..t...t..
+DtD..cDtDtD.DtD.
+..c..c...c....c.
+.t...c...c.t..c.
+DtD.tc..cDtD.t..
+.c.DtD..c.c.DtD.
+dc.cd.dc.cd.cdcd
+bcbbcbcbbcbbcbcb
+llmlmmllmllmmlll
+.llllllllllllll.
 
 # A low shrub set down (D90), round and green, 8 by 9.
 sprite shrub
