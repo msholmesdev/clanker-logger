@@ -1120,3 +1120,17 @@ Turned down: a giant on any existing mover with a bigger capacity, which leaves 
 - **Kept.** A save keeps the garden in the warehouse and an armful carried (`Kept::garden`), and each one set down with its cells; a save made before D90 has none, with no version bump.
 
 Turned down: making them at the bench, which would make them pay; putting them on the shelf, which would crowd out the goods for town; paths drawn by the ground's ranks, which seams with every neighbour; a path that blocks, which defeats a path.
+
+## D91. The push mower and the riding mower: grass mown neat for a week
+
+**Decided in shape** (2026-12-12) by the designer, from "Let's also add a push mower and a riding mower. If you mow grass it looks more clean cut for a week." The agent chose where they are sold, the prices, the spots and how mowing works; the prices, the week and the riding mower's speed stay *Proposed*, first guesses for the designer to judge in `[shop]` and `[lawn]`.
+
+- **Where, and at what.** The hardware store sells the push mower, $350; the garage sells the riding mower, $2,500, once the push mower is owned. Each is bought once and delivered home at once to a spot of its own on the grass by the west road (`mower::PUSH_SPOT`, `RIDING_SPOT`), kept clear of trees, saplings, decorations and falls from the start.
+- **The push mower is pushed.** Facing it, Z takes the handle (`Event::MowerTaken`); the logger walks at the loaded pace with it a cell ahead, and X lets go where it stands (`Event::MowerLeft`). Its hands are full meanwhile, and the trip to town is refused ("mower stays home", `Burden::Mower`).
+- **The riding mower is driven** as the tractor is (`truck::travel`): Z beside it gets on, X gets off beside it, 90 px a second, half again a walk. Its deck mows the cells under it, two rows wide.
+- **Mown grass.** Only the ground kind `grass` is mown; the cell stays grass, so nothing else changes, and a stripe is drawn over it, light mown going right or down and dark going left or up, as a striped lawn looks (`lawn::Lawn`, `Mown`). Mown again, its week starts again; the seventh morning after it was last mown it has grown back (`[lawn] days`).
+- **In the way, not solid.** Like the truck, neither mower stops the logger; a tree does not fall on one, nothing is put down, planted or set down on one or its spot, and the train waits for one on the track.
+- **Kept.** A save keeps where each mower stands, let go, and the mown cells; a save made before D91 has neither, with no version bump, and a mower bought with no place kept stands at its spot.
+
+Turned down: a mown cell as a ground kind of its own, which every check for grass would have to know; the mower solid to the logger, which would trap them against it; mowing the yard's dirt and the paths; taking a mower to town.
+

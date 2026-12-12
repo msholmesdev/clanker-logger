@@ -20,6 +20,7 @@ v0.3, dated today, and commits nothing. -->
 - Once oak is known, Otto asks for 12 oak quarters of 3 m or longer; once maple is, Hank asks for 8 pieces of 4 m maple. Each done, the farm sells acorns ($1,000, 2 a week) or maple saplings ($100, 5 a week), refilled 7 mornings after the week's first buy.
 - Plant an acorn where a giant stood, on its stump if one is left: it grows into a giant over 30 mornings and shows as a paler dot on the map meanwhile. Maple saplings go only on the far bank and grow in 12 mornings.
 - The farm and the hardware store sell garden things that only make the place your own: paths of gravel, stone or brick, beds of tulips, daisies and bluebells, shrubs, a garden gnome, a bird bath and a $6,000 fountain. They wait in the warehouse's Stock tab; set them down with X and lift them again by holding Z. Paths are walked on.
+- The hardware store sells a push mower for $350, and the garage a riding mower for $2,500 once you own it. Both wait by the west road. Mown grass shows neat stripes for a week.
 
 ## Controls
 

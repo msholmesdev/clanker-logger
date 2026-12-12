@@ -261,6 +261,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     crate::shed::morning(world, events);
     // A kiln burning is charcoal by morning, slept or not (D86).
     crate::kiln::morning(world, events);
+    // Mown grass grows back after a week, slept or not (D91).
+    crate::lawn::morning(world);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {

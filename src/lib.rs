@@ -51,6 +51,8 @@ pub mod errand;
 pub mod event;
 pub mod felling;
 pub mod garden;
+pub mod lawn;
+pub mod mower;
 pub mod grinding;
 pub mod haul;
 pub mod log_deck;
@@ -157,6 +159,8 @@ pub struct Tuning {
     pub cow: CowTuning,
     pub truck: TruckTuning,
     pub tractor: TractorTuning,
+    /// The lawn and the riding mower (D91).
+    pub lawn: lawn::LawnTuning,
     pub trailer: TrailerTuning,
     /// The jinker (D87).
     pub jinker: JinkerTuning,
@@ -252,6 +256,12 @@ pub struct World {
     /// shelf, with no limit.
     #[serde(default)]
     pub garden: Vec<Good>,
+    /// The grass mown (D91).
+    #[serde(default)]
+    pub lawn: lawn::Lawn,
+    /// The mowers owned (D91).
+    #[serde(default)]
+    pub mowers: mower::Mowers,
     /// The townsfolk's asks taken and done (D55).
     #[serde(default)]
     pub quests: quests::Quests,
@@ -415,6 +425,10 @@ impl Game for World {
             bytes: include_bytes!("../assets/garden.sprites"),
         },
         AssetFile {
+            name: "mower.sprites",
+            bytes: include_bytes!("../assets/mower.sprites"),
+        },
+        AssetFile {
             name: "folk.sprites",
             bytes: include_bytes!("../assets/folk.sprites"),
         },
@@ -521,6 +535,8 @@ impl Game for World {
             bought: Vec::new(),
             goods: Vec::new(),
             garden: Vec::new(),
+            lawn: lawn::Lawn::default(),
+            mowers: mower::Mowers::default(),
             quests: quests::Quests::default(),
             yard: decor::Yard::default(),
             menu: None,
@@ -556,6 +572,7 @@ impl Game for World {
         truck::arrive(&mut world);
         truck_trailer::step(&mut world);
         tractor::arrive(&mut world);
+        mower::arrive(&mut world);
         orders::top_up(&mut world);
         world.camera = camera::follow(world.player.feet(), town::map(&world));
         town::reshape(&mut world);
@@ -603,6 +620,11 @@ impl Game for World {
         } else if tractor::driving(self) {
             tractor::drive(self, input, events);
             true
+        } else if mower::riding(self) {
+            mower::drive(self, input, events);
+            true
+        } else if mower::pushing(self) {
+            mower::step_push(self, input, events)
         } else if haul::hands_full(self) {
             haul::step_loaded(self, input, events);
             false
@@ -612,6 +634,7 @@ impl Game for World {
                 || decor::press(self, input, events)
                 || truck::press(self, input, events)
                 || tractor::press(self, input, events)
+                || mower::press(self, input, events)
                 || trailer::press(self, input, events)
                 || jinker::press(self, input, events)
                 || cow::press(self, input, events)
@@ -633,13 +656,15 @@ impl Game for World {
             player::step(&mut self.player, &self.town.map, input, &self.tuning.player, heavy);
             rail::gate(&mut self.player.body, before, &self.town.map, &fences);
         } else if !busy {
-            let heavy = haul::heavy(self);
+            // Pushing the mower walks at the loaded pace (D91).
+            let heavy = haul::heavy(self) || mower::pushing(self);
             let (before, fences) = (self.player.body, rail::fences(self));
             // Shift held with the planter walks straight on (D73).
             let input = &planter::steer(self, input);
             player::step(&mut self.player, &self.map, input, &self.tuning.player, heavy);
             self.rail.held_back = rail::gate(&mut self.player.body, before, &self.map, &fences);
         }
+        mower::follow(self);
         cow::step(self);
         planter::step(self, events);
         trailer::step(self);
@@ -675,6 +700,8 @@ impl Game for World {
         planting::check(self)?;
         decor::check(self)?;
         garden::check(self)?;
+        lawn::check(self)?;
+        mower::check(self)?;
         grinding::check(self)?;
         wood::check(&self.trunks, &self.map)?;
         tools::check(&self.tuning.tools)?;

@@ -130,9 +130,10 @@ fn a_piece_carried_goes_to_town_but_the_cow_led_is_refused_once_a_push() {
 fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     let world = world_at("town");
     use logger::shop::for_sale;
-    // The farm and the hardware store sell the garden's packs too (D90).
+    // The farm and the hardware store sell the garden's packs too (D90), and
+    // the hardware store the push mower (D91).
     assert_eq!(for_sale(&world, Store::Farm), [Item::Cow, Item::Garden(Good::Tulips), Item::Garden(Good::Daisies), Item::Garden(Good::Bluebells), Item::Garden(Good::Shrub)]);
-    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder, Item::Garden(Good::GravelPath), Item::Garden(Good::StonePath), Item::Garden(Good::BrickPath), Item::Garden(Good::Gnome), Item::Garden(Good::BirdBath), Item::Garden(Good::Fountain)]);
+    assert_eq!(for_sale(&world, Store::Hardware), [Item::BowSaw, Item::Grinder, Item::PushMower, Item::Garden(Good::GravelPath), Item::Garden(Good::StonePath), Item::Garden(Good::BrickPath), Item::Garden(Good::Gnome), Item::Garden(Good::BirdBath), Item::Garden(Good::Fountain)]);
     assert_eq!(for_sale(&world, Store::Garage), [Item::Truck]);
     assert_eq!(
         for_sale(&world, Store::Warehouse),
@@ -151,7 +152,7 @@ fn each_shopfront_sells_its_own_and_the_warehouse_keeps_its_five() {
     let mut owner = world.clone();
     owner.quests.done.extend([logger::quests::Quest::Oaks, logger::quests::Quest::Maples]);
     owner.kilns.fired = true;
-    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop, Item::Cow, Item::Jinker]);
+    owner.bought.extend([Item::BowSaw, Item::Tractor, Item::Capacity, Item::Capacity2, Item::Truck, Item::Workshop, Item::Cow, Item::Jinker, Item::PushMower]);
     owner.barn = Some(logger::Barn { built: true });
     // The workshop's own menu sells its offcut rack (D69).
     assert_eq!(for_sale(&owner, Store::Workshop), [Item::Rack]);

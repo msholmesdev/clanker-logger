@@ -237,6 +237,7 @@ pub fn refusal(world: &World, cell: Cell) -> Option<Refusal> {
     }
     if crate::truck::near_cell(world, cell)
         || crate::tractor::near_cell(world, cell)
+        || crate::mower::near_cell(world, cell)
         || crate::trailer::near_cell(world, cell)
         || crate::jinker::near_cell(world, cell)
         || crate::truck_trailer::near_cell(world, cell)

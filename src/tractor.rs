@@ -674,6 +674,7 @@ pub fn drive(world: &mut World, input: &Input, events: &mut Vec<Event>) {
     let Some(tractor) = world.tractor.clone() else { return };
     let mut others: Vec<Rect> = world.ford.into_iter().collect();
     others.extend(world.truck.as_ref().map(|truck| truck.rect()));
+    others.extend(world.mowers.riding.map(|riding| riding.rect()));
     let (at, facing, beat, held_back) = truck::travel(
         world,
         SIZE,

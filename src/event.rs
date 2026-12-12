@@ -99,6 +99,12 @@ pub enum Event {
     GetOutRefused,
     /// The logger got into the tractor, and its engine started (D56).
     TractorStarted,
+    /// The logger took the push mower's handle (D91).
+    MowerTaken,
+    /// The logger let go of the push mower (D91).
+    MowerLeft,
+    /// The logger got on the riding mower, and its engine started (D91).
+    MowerStarted,
     /// The tractor's felling head gripped tree `tree`, `a` held at it (D56).
     Gripped { tree: u32 },
     /// At the barn, the tractor swapped what it carries on `end` for

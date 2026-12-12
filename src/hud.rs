@@ -268,6 +268,22 @@ fn keys(world: &World) -> Vec<Hint> {
         road(world, &mut hints);
         return hints;
     }
+    // The mowers (D91): mowing, and the way off or the way to let go.
+    if crate::mower::riding(world) {
+        let mut hints = vec![note("mowing")];
+        if crate::mower::exit_spot(world).is_some() {
+            hints.push(key("X", "get off"));
+        } else {
+            hints.push(note("no room to get off"));
+        }
+        road(world, &mut hints);
+        return hints;
+    }
+    if crate::mower::pushing(world) {
+        let mut hints = vec![note("mowing"), key("X", "let go")];
+        road(world, &mut hints);
+        return hints;
+    }
     if let Some(arms) = world.arms {
         let mut hints = Vec::new();
         if warehouse::in_zone(world) && arms.good.garden() {
@@ -369,8 +385,10 @@ fn keys(world: &World) -> Vec<Hint> {
         }
         hints.push(key("hold Z", "pick up"));
     }
-    if truck::can_board(world) || crate::tractor::can_board(world) {
+    if truck::can_board(world) || crate::tractor::can_board(world) || crate::mower::can_board(world) {
         hints.push(key("Z", "drive"));
+    } else if crate::mower::can_push(world) {
+        hints.push(key("Z", "push mower"));
     } else if truck::held_by_lead(world) || crate::tractor::held_by_lead(world) {
         hints.push(note("let go of cow to drive"));
     }
