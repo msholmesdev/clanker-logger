@@ -261,6 +261,8 @@ pub fn morning(world: &mut World, slept: bool, events: &mut Vec<Event>) {
     crate::shed::morning(world, events);
     // A kiln burning is charcoal by morning, slept or not (D86).
     crate::kiln::morning(world, events);
+    // A project of the town framed stands, slept or not (D88).
+    crate::projects::morning(world, events);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
@@ -372,6 +374,10 @@ pub fn draw_lights(world: &World, d: &mut DrawList) {
                 let at = town::home_base(map, home) + *window;
                 lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, HOME_WINDOW_TAG, (2 * home + index) as u32));
             }
+        }
+        // The stage's lanterns, once it stands (D88).
+        for (index, at) in crate::projects::lamps(world).into_iter().enumerate() {
+            lights.add(d, Spec::round(at, tuning.window_radius, lamp, 3, crate::projects::LANTERN_TAG, index as u32));
         }
     } else {
         // The lamp posts set down on the homestead (D70), as the square's lamps.

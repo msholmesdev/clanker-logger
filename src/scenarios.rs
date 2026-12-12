@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Every start there is.
-pub const STARTS: [&str; 86] = [
+pub const STARTS: [&str; 88] = [
     "clearing",
     "by_tree",
     "behind_tree",
@@ -77,6 +77,8 @@ pub const STARTS: [&str; 86] = [
     "asks",
     "delivering",
     "market",
+    "stage",
+    "stage_built",
     "barn_ready",
     "barn",
     "tractor",
@@ -881,6 +883,35 @@ pub fn build(world: &mut World, name: &str) {
             let middle = (zone.x as i32 + truck::ACROSS.0 / 2, zone.y as i32 + truck::ACROSS.1 / 2);
             world.truck = Some(crate::Truck::standing_at(middle));
             world.player = Player::standing_at((zone.right() as i32 - 4, zone.bottom() as i32 - 1));
+            world.player.facing = Facing::Up;
+        }
+        // `square` with the workshop owned and the stage taken (D88), the
+        // logger in its lot carrying a 3 m pine: a press of `a` brings it.
+        "stage" => {
+            build(world, "square");
+            world.bought.push(Item::Workshop);
+            world.projects.taken = Some(crate::projects::Project::Stage);
+            let zone = crate::projects::zone(&world.town.map, crate::projects::Project::Stage);
+            world.player = Player::standing_at((zone.center().x as i32, zone.bottom() as i32 - 1));
+            world.player.facing = Facing::Up;
+            world.carry = Some(Piece {
+                id: world.ids.next_id(),
+                species: Species::Pine,
+                tree: 0,
+                half_meters: 6,
+                crown: false,
+            });
+        }
+        // `square` with the stage standing since this morning, at dusk on its
+        // first show night (D88): the townsfolk at the show, the lanterns lit,
+        // the logger on the lane below its benches, facing up.
+        "stage_built" => {
+            build(world, "square");
+            world.bought.push(Item::Workshop);
+            world.projects.built.push((crate::projects::Project::Stage, world.clock.day));
+            world.clock.tick = (crate::projects::SHOW_FROM as u32 + 60) * 60;
+            let lane = (world.town.map.spawns_of(crate::projects::AUDIENCE).next()).expect("the town has an audience");
+            world.player = Player::on_cell(&world.town.map, Cell::new(lane.col - 4, lane.row + 1));
             world.player.facing = Facing::Up;
         }
         // At the wheel of the truck at the west road's end, a cell south of

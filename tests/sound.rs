@@ -112,6 +112,18 @@ fn every_event() -> Vec<Event> {
         Event::MillFull { piece: 4 },
         Event::CabinLog { piece: 4, left: 7 },
         Event::CabinRefused { piece: 4, half_meters: 6 },
+        Event::ProjectTaken { project: logger::projects::Project::Stage },
+        Event::ProjectRefused { project: logger::projects::Project::Stage },
+        Event::SiteGiven {
+            project: logger::projects::Project::Stage,
+            piece: Some(4),
+            good: None,
+            count: 1,
+            left: 15,
+        },
+        Event::SiteRefused { project: logger::projects::Project::Stage },
+        Event::ProjectFramed { project: logger::projects::Project::Stage, pay: 500, money: 900 },
+        Event::ProjectStood { project: logger::projects::Project::Stage },
         Event::CabinRepaired,
         Event::KilnLoaded { kiln: logger::kiln::Which::Old, pieces: 1, fuel: true, charge: 0 },
         Event::KilnRefused { kiln: logger::kiln::Which::Old, piece: Some(4), why: logger::kiln::Refusal::Length },
@@ -151,10 +163,11 @@ fn every_sound_an_event_names_is_in_the_assets_and_every_sound_is_played() {
     // night, an animal startled (D36), the trip to town or home (D46), a
     // fade with no sound of its own yet, the barn built at morning (D56),
     // heard under the morning's chime, the truck parked in town (D59),
-    // heard as the logger gets out, getting up from a seat (D70), and a
-    // kiln's charcoal made at morning (D86), under its chime, are silent.
+    // heard as the logger gets out, getting up from a seat (D70), a kiln's
+    // charcoal made at morning (D86) and a project of the town standing at
+    // morning (D88), under its chime, are silent.
     let silent: Vec<&Event> = events.iter().filter(|e| World::sound(e).is_none()).collect();
-    assert_eq!(silent.len(), 9, "{silent:?}");
+    assert_eq!(silent.len(), 10, "{silent:?}");
 }
 
 #[test]
@@ -186,6 +199,8 @@ fn a_refusal_sounds_alike_wherever_it_comes_from_and_unlike_any_success() {
         "cabin_refused",
         "kiln_refused",
         "sleep_refused",
+        "project_refused",
+        "site_refused",
     ];
     let events = every_event();
     for event in &events {

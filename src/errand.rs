@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::folk::{Say, Talk, Who};
 use crate::player::{BEAT_START, BODY_H, STEPS_PER_S};
+use crate::projects;
 use crate::quests::{self, Quest};
 use crate::truck::{self, Truck};
 use crate::{Armful, Event, Facing, Menu, Player, Store, Tab, World, camera, haul, town};
@@ -42,6 +43,8 @@ pub enum Stop {
     Garage,
     Hardware,
     Farm,
+    /// The lot of the stage, south of the street (D88).
+    Stage,
     /// June's home.
     Home2,
     /// Rosa's home, south of the street.
@@ -55,11 +58,12 @@ pub enum Stop {
 
 impl Stop {
     /// Every stop, from the street's east end, where the truck comes in, west.
-    pub const ALL: [Stop; 9] = [
+    pub const ALL: [Stop; 10] = [
         Stop::Goods,
         Stop::Garage,
         Stop::Hardware,
         Stop::Farm,
+        Stop::Stage,
         Stop::Home2,
         Stop::Home4,
         Stop::Square,
@@ -74,6 +78,7 @@ impl Stop {
             Stop::Garage => "stop_garage",
             Stop::Hardware => "stop_hardware",
             Stop::Farm => "stop_farm",
+            Stop::Stage => "stop_stage",
             Stop::Home2 => "stop_home_2",
             Stop::Home4 => "stop_home_4",
             Stop::Square => "stop_square",
@@ -89,6 +94,7 @@ impl Stop {
             Stop::Garage => "Garage",
             Stop::Hardware => "Hardware",
             Stop::Farm => "Farm",
+            Stop::Stage => "The stage",
             Stop::Home2 => "June's",
             Stop::Home4 => "Rosa's",
             Stop::Square => "The square",
@@ -122,7 +128,7 @@ impl Stop {
     /// Whether its place is south of the street, so the logger gets out below
     /// the truck.
     pub fn south(self) -> bool {
-        matches!(self, Stop::Home3 | Stop::Home4)
+        matches!(self, Stop::Home3 | Stop::Home4 | Stop::Stage)
     }
 
     /// Whether `who` lives at it.
@@ -383,6 +389,15 @@ pub fn delivers(world: &World, load: Load) -> Option<Quest> {
     })
 }
 
+/// Whether the project of the town taken still wants a load (D88).
+pub fn site_wants(world: &World, load: Load) -> bool {
+    let Some(truck) = &world.truck else { return false };
+    match load {
+        Load::Piece(index) => truck.load.get(index).is_some_and(|piece| projects::wants_piece(world, piece)),
+        Load::Goods(index) => truck.goods.get(index).is_some_and(|goods| projects::wants_good(world, goods.good) > 0),
+    }
+}
+
 /// The stop where `who` lives.
 pub fn home_stop(who: Who) -> Stop {
     (Stop::ALL.into_iter()).find(|stop| stop.lives(who)).unwrap_or(Stop::Square)
@@ -405,6 +420,12 @@ pub enum BedOffer {
     TooHeavy(u32),
     /// The logger is in the driver's seat: the bed is unloaded once out.
     Seated,
+    /// Unload what the project of the town taken still wants onto its lot,
+    /// parked at its stop (D88).
+    Site,
+    /// It is for the project of the town taken, too heavy to lift: it is
+    /// unloaded at its lot (D88).
+    ToSite,
 }
 
 /// What `a` would do on the Bed tab's row `row`, if it has one.
@@ -415,6 +436,10 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
     }
     if let Some(quest) = delivers(world, load) {
         return Some(BedOffer::Deliver(quest));
+    }
+    let for_site = site_wants(world, load);
+    if for_site && projects::truck_at_lot(world) {
+        return Some(BedOffer::Site);
     }
     let asked = asked_for(world, load);
     if let Some(quest) = asked
@@ -427,6 +452,9 @@ pub fn bed_offer(world: &World, row: usize) -> Option<BedOffer> {
         let tuning = &world.tuning.haul;
         let kg = tuning.kg(piece.species, piece.half_meters);
         if kg > tuning.limit_kg {
+            if asked.is_none() && for_site {
+                return Some(BedOffer::ToSite);
+            }
             return Some(asked.map_or(BedOffer::TooHeavy(kg), BedOffer::Elsewhere));
         }
     }
@@ -454,6 +482,13 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             true
         }
         BedOffer::Seated => false,
+        BedOffer::Site => {
+            projects::take_from_bed(world, events);
+            if world.town.talk.is_none() {
+                world.menu = None;
+            }
+            true
+        }
         BedOffer::Fee(quest, _) => {
             let who = quest.giver();
             events.push(Event::Reminded { who, quest });
@@ -461,7 +496,7 @@ pub fn bed_act(world: &mut World, row: usize, events: &mut Vec<Event>) -> bool {
             world.town.talk = Some(Talk { who, say: Say::Waiting(quest) });
             true
         }
-        BedOffer::Elsewhere(_) => {
+        BedOffer::Elsewhere(_) | BedOffer::ToSite => {
             let kg = match load {
                 Load::Piece(index) => world.truck.as_ref().map_or(0, |truck| {
                     let piece = &truck.load[index];

@@ -242,6 +242,9 @@ drift = 12.0            # pixels a second a log floats down the river, west, fro
 [cabin]
 needs = [4.0, 4.0, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]  # the logs, by length in meters, of any wood, that make the cabin on the far bank whole (D79)
 
+[projects]
+stage_pay = 500  # what June pays for the stage once all its parts are in (D88)
+
 [kiln]
 short = 1.0             # the longest piece a kiln's charge takes, in meters (D86)
 old_fuel = 2.0          # the old kiln at the cabin: its fuel log, at least this long,

@@ -22,6 +22,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::player::{BODY_H, BODY_W, DOWN_FRAMES, IDLE_FRAMES, SIDE_FRAMES, STEPS_PER_S, UP_FRAMES, WALK_FRAMES};
+use crate::projects::{self, Project};
 use crate::quests::{self, Quest};
 use crate::{Event, Facing, Menu, Store, Tab, World, town, trees};
 
@@ -279,7 +280,7 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
                 other => other,
             };
         }
-        return day;
+        return show(world, who, day);
     }
     let mut day: Vec<(f32, Spot)> = Vec::new();
     for &(at, spot) in who.usual() {
@@ -304,6 +305,18 @@ pub fn day(world: &World, who: Who) -> Vec<(f32, Spot)> {
             other => other,
         };
         day.push((at, spot));
+    }
+    show(world, who, day)
+}
+
+/// `day` as `who` keeps it on a show night at the stage (D88): what they
+/// would do from the show's start gives way to their place at it, and home
+/// after.
+fn show(world: &World, who: Who, mut day: Vec<(f32, Spot)>) -> Vec<(f32, Spot)> {
+    if projects::show_night(world) {
+        day.retain(|&(at, _)| at < projects::SHOW_FROM);
+        day.push((projects::SHOW_FROM, projects::show_spot(who)));
+        day.push((projects::SHOW_UNTIL, Spot::Home));
     }
     day
 }
@@ -354,6 +367,13 @@ pub enum Spot {
     ClockSide,
     /// Before a market stall, by its place among the `stall_front` spawns.
     Stall(u8),
+    /// Up on the stage, on a show night (D88).
+    Stage,
+    /// On a bench before the stage, by its place among the `stage_seat`
+    /// spawns.
+    StageSeat(u8),
+    /// Standing before the stage, by its place among the `audience` spawns.
+    Audience(u8),
 }
 
 impl Spot {
@@ -369,8 +389,16 @@ impl Spot {
             | Spot::Stool
             | Spot::Jetty
             | Spot::Boat
-            | Spot::SquareSeat => Facing::Down,
-            Spot::Home | Spot::Well | Spot::Board | Spot::Door(_) | Spot::ClockSide | Spot::Stall(_) => Facing::Up,
+            | Spot::SquareSeat
+            | Spot::Stage
+            | Spot::StageSeat(_) => Facing::Down,
+            Spot::Home
+            | Spot::Well
+            | Spot::Board
+            | Spot::Door(_)
+            | Spot::ClockSide
+            | Spot::Stall(_)
+            | Spot::Audience(_) => Facing::Up,
         }
     }
 
@@ -379,7 +407,7 @@ impl Spot {
     /// stool's one.
     pub fn sits(self) -> Option<f32> {
         match self {
-            Spot::Seat(_) | Spot::Garden | Spot::SquareSeat => Some(SIT_RIGHT),
+            Spot::Seat(_) | Spot::Garden | Spot::SquareSeat | Spot::StageSeat(_) => Some(SIT_RIGHT),
             Spot::Porch(_) | Spot::Stool => Some(0.0),
             _ => None,
         }
@@ -491,6 +519,8 @@ pub enum Say {
     Thanks(Quest),
     /// How much of an ask they have now, taking a part of it (D59).
     Given(Quest),
+    /// Their thanks, the last part of a project of the town brought (D88).
+    Framed(Project),
 }
 
 /// The talk box, while it is open: who, and what they said.
@@ -519,15 +549,26 @@ impl Talk {
                 let (given, count) = (quests::given(world, quest), quest.wants().1);
                 format!("Thank you! That's {given} of {count}. The rest when you can.")
             }
+            Say::Framed(project) => project.thanks().to_string(),
         }
     }
 }
 
-/// The lines of `who`'s talk: on market day theirs for it first (D57); then
-/// their own, but those hinting at an ask done (D57); then one remembering
-/// each ask of theirs done (D55).
+/// The lines of `who`'s talk: on a show night theirs for it first (D88), and
+/// what they hope for of a project of the town taken that they speak for, and
+/// on market day theirs for it (D57); then their own, but those hinting at an
+/// ask done (D57); then one remembering each ask of theirs done (D55) and
+/// each project of the town they asked for standing (D88).
 pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
     let mut lines = Vec::new();
+    if projects::show_night(world) {
+        lines.push(projects::show_line(who));
+    }
+    if let Some(project) = world.projects.taken
+        && project.speaker() == who
+    {
+        lines.push(project.waiting());
+    }
     if quests::market_day(world) {
         lines.push(who.market_line());
     }
@@ -537,6 +578,7 @@ pub fn lines(world: &World, who: Who) -> Vec<&'static str> {
         }
     }
     lines.extend(quests::remembered(world, who));
+    lines.extend(projects::remembered(world, who));
     lines
 }
 
@@ -579,6 +621,9 @@ pub fn spot_cell(map: &Map, who: Who, spot: Spot) -> Cell {
         Spot::SquareSeat => first("square_seat", 0),
         Spot::ClockSide => first("clock_side", 0),
         Spot::Stall(index) => first("stall_front", index as usize),
+        Spot::Stage => first(projects::SIDE, 0),
+        Spot::StageSeat(index) => first(projects::SEAT, index as usize),
+        Spot::Audience(index) => first(projects::AUDIENCE, index as usize),
         Spot::Door(store) => {
             // Before the shopfront's first window, a cell left of its door.
             let cell = first(store.spawn(), 0);
@@ -957,6 +1002,9 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     }
     if let (true, Some(right)) = (folk.sitting(), folk.goal.sits()) {
         at += vec2(right, -SIT_UP);
+    }
+    if folk.goal == Spot::Stage && folk.arrived() {
+        at -= vec2(0.0, projects::ON_STAGE);
     }
     d.sprite(folk.who.sprite(), at)
         .frame(folk.frame(2 * tuning.walk_frame_steps, tuning.idle_frame_steps))

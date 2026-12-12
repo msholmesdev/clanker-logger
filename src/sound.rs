@@ -156,6 +156,10 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::Reminded { .. } | Event::Given { .. } => "talk",
         Event::QuestDone { .. } => "bought",
         Event::QuestRefused { .. } => "refused",
+        Event::ProjectTaken { .. } => "paper",
+        Event::ProjectRefused { .. } | Event::SiteRefused { .. } => "refused",
+        Event::SiteGiven { .. } => "stack",
+        Event::ProjectFramed { .. } => "bought",
         Event::Morning { .. } => "morning",
         Event::Planted { .. } => "plant",
         Event::PlantRefused { .. } => "refused",
@@ -167,6 +171,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::OrderRotated { .. }
         | Event::TreeGrown { .. }
         | Event::BarnBuilt
+        | Event::ProjectStood { .. }
         | Event::ShedBuilt
         | Event::CharcoalMade { .. }
         | Event::Startled { .. }
