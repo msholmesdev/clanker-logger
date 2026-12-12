@@ -1045,3 +1045,15 @@ Turned down: a second siding beside the first, which crowds the zone and the dep
 - **Saves.** Each kiln's fuel, charge, bags, whether it burns and whether the old one has fired are kept; the big kiln stands again on a load once owned.
 
 Turned down: the old kiln mended with its own list of logs, which would repeat the cabin; exact pieces of 0.5 m and 1 m, which make each charge a long run of cuts with no choice in it; the bags straight onto the shelf; firing a kiln half full, which leaves the choice of when to light it with nothing to weigh.
+
+## D92. Three save slots and the engine's title screen
+
+**Decided** (2026-12-11) by the designer, at "Build it", of the engine's A147 (save slots and a title screen), which names this game.
+
+- **What.** `Game::SLOTS` is 3. The shipped player opens on the engine's title screen: `Continue`, the slot slept in last; `New game` in an empty slot, or over a full one after `Sure?`; `Load` and `Delete`; `Sound`; and `Exit` on the desktop. Esc's menu gains `Quit to title`, after `Sure?`, since a day not slept through is lost.
+- **A slot's line.** `summary` is the day the save wakes to and the money, `Day 12, $340`, with how long ago it was saved under the list.
+- **The save that was.** The one save a player had is carried into slot 1 at the first launch, by the engine. `Kept` and its `version` are unchanged: sleep stays the one way to save (D50).
+- **Checked.** The game's tests, which check each save loads and saves the same on every step, and a test of the line. Not in the window or a browser, which is the designer's.
+
+Turned down: a title screen of the game's own, since game code reads and writes no file and could not list or delete a slot.
+
