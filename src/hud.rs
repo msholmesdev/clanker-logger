@@ -1,7 +1,9 @@
 //! The hint bar (D25): one line along the bottom of the screen naming what the
 //! keys do right now, such as "Z chop" or "Z cut  hold Z lift", changing as
-//! the logger moves. Keys are named as the window and the web page read them:
-//! Z for `a` (Space works too), X for `b`, and the arrows. With saplings in hand
+//! the logger moves. Buttons are the engine's marks, `{a}`, `{b}` and
+//! `{start}`, which the window names for the device pressed last (D94): Z, X
+//! and Enter at the keyboard, A, B and Start on a pad. Shift and the arrows are
+//! written as they are. The bar itself is the engine's `HintBar` (its A149). With saplings in hand
 //! it says "Z plant 4", or why the cell ahead takes none. With the warehouse's
 //! menu open it names what `a` does on the row picked. Near the west road's
 //! end it says "< town", or what to leave first, and in town "> home" and the
@@ -19,11 +21,6 @@ use crate::{Piece, Tab, World, bucking, cabin, cow, felling, haul, kiln, mill, r
 /// The tag of everything the bar draws.
 pub const HUD_TAG: &str = "hud";
 
-/// The bar's band, its text's top-left inside it, and the gap between hints.
-pub const BAR: Rect = Rect::new(0.0, 169.0, 320.0, 11.0);
-pub const TEXT_AT: Vec2 = vec2(4.0, 171.0);
-pub const GAP: &str = "  ";
-
 /// The band behind the text, the keys' yellow and the words' cream, from the
 /// palette.
 pub const BAND_COLOR: Color = Color::hex(0x1a1c2c);
@@ -33,6 +30,19 @@ pub const TEXT_COLOR: Color = Color::hex(0xf2efe0);
 /// The canvas holds 40 glyphs across.
 pub const COLUMNS: usize = 40;
 
+/// The bar: a band along the bottom, its text 4 pixels in and 2 down, a line
+/// of at most 39 glyphs, its gaps two spaces where they fit (D81), and the
+/// menu's `<>` and its `^v` the first to go, since the menu shows them of
+/// itself.
+pub const BAR: HintBar = HintBar {
+    spare: &["<>", "^v"],
+    band_color: BAND_COLOR,
+    key_color: KEY_COLOR,
+    text_color: TEXT_COLOR,
+    tag: (HUD_TAG, 0),
+    ..HintBar::new(Rect::new(0.0, 169.0, 320.0, 11.0))
+};
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HudTuning {
@@ -41,24 +51,14 @@ pub struct HudTuning {
 }
 
 /// One hint: the key, in yellow, if it names one, and what it does.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hint {
-    pub key: Option<&'static str>,
-    pub text: String,
-}
+pub use engine::Hint;
 
 fn key(key: &'static str, text: &str) -> Hint {
-    Hint {
-        key: Some(key),
-        text: text.to_string(),
-    }
+    Hint::key(key, text)
 }
 
 fn note(text: &str) -> Hint {
-    Hint {
-        key: None,
-        text: text.to_string(),
-    }
+    Hint::note(text)
 }
 
 /// What the keys do right now, in the order shown, and that the track is
@@ -68,7 +68,7 @@ pub fn hints(world: &World) -> Vec<Hint> {
         return Vec::new();
     }
     if crate::overview::open(world) {
-        return vec![key("Enter/X", "close")];
+        return vec![key("{start}/{b}", "close")];
     }
     let mut hints = keys(world);
     if world.menu.is_none() && world.rail.held_back {
@@ -77,7 +77,7 @@ pub fn hints(world: &World) -> Vec<Hint> {
     // The first day, the bar says where the map is when it says nothing else
     // (D52).
     if hints.is_empty() && world.clock.day == 1 && crate::overview::can_open(world) {
-        hints.push(key("Enter", "map"));
+        hints.push(key(buttons::START, "map"));
     }
     fit(hints)
 }
@@ -85,27 +85,18 @@ pub fn hints(world: &World) -> Vec<Hint> {
 /// The hints cut to what fits the bar, its gaps closed to a space first (see
 /// `gap`): then the menu's `<>` and its `^v`, which the menu shows of itself,
 /// go, then those before the last.
-pub fn fit(mut hints: Vec<Hint>) -> Vec<Hint> {
-    for spare in ["<>", "^v"] {
-        if line(&hints).len() < COLUMNS {
-            break;
-        }
-        hints.retain(|hint| hint.key != Some(spare));
-    }
-    while line(&hints).len() >= COLUMNS && hints.len() > 1 {
-        hints.remove(hints.len() - 2);
-    }
-    hints
+pub fn fit(hints: Vec<Hint>) -> Vec<Hint> {
+    BAR.fit(hints)
 }
 
 /// What the keys do right now.
 fn keys(world: &World) -> Vec<Hint> {
     if let Some(open) = world.menu {
         let mut hints = vec![match menu::offer(world) {
-            Offer::Fill => key("Z", "fill"),
+            Offer::Fill => key(buttons::A, "fill"),
             Offer::Short(short) => note(&format!("need {short} more")),
-            Offer::Sell(pay) => key("Z", &format!("sell ${pay}")),
-            Offer::Buy => key("Z", "buy"),
+            Offer::Sell(pay) => key(buttons::A, &format!("sell ${pay}")),
+            Offer::Buy => key(buttons::A, "buy"),
             Offer::Poor(short) => note(&format!("short ${short}")),
             Offer::Timber(short) => {
                 let half = if menu::picked_item(world) == Some(crate::Item::Shed) {
@@ -122,28 +113,28 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::LotBlocked if menu::picked_item(world) == Some(crate::Item::Shed) => note("shed lot not clear"),
             Offer::LotBlocked => note("barn lot not clear"),
             Offer::Owned => note("owned"),
-            Offer::Sleep => key("Z", "sleep"),
+            Offer::Sleep => key(buttons::A, "sleep"),
             Offer::NotTired => note("not till dusk"),
-            Offer::Make => key("Z", "make (hold)"),
+            Offer::Make => key(buttons::A, "make (hold)"),
             Offer::ShelfFull => note("shelf full"),
-            Offer::Saw => key("Z", "saw (hold)"),
+            Offer::Saw => key(buttons::A, "saw (hold)"),
             Offer::RoomFor(_) => note(&format!("room for {}", crate::shed::QUARTERS)),
             Offer::RackFull => note("rack full"),
             Offer::SoldOut(day) => note(&format!("more on day {day}")),
-            Offer::TakeOut => key("Z", "take out"),
-            Offer::PutBack => key("Z", "put back"),
-            Offer::LoadBed => key("Z", "load truck"),
-            Offer::LoadGrapple => key("Z", "to grapple"),
-            Offer::LoadTrailer => key("Z", "load trailer"),
-            Offer::LoadSled => key("Z", "load sled"),
-            Offer::SetOut => key("Z", "set outside"),
+            Offer::TakeOut => key(buttons::A, "take out"),
+            Offer::PutBack => key(buttons::A, "put back"),
+            Offer::LoadBed => key(buttons::A, "load truck"),
+            Offer::LoadGrapple => key(buttons::A, "to grapple"),
+            Offer::LoadTrailer => key(buttons::A, "load trailer"),
+            Offer::LoadSled => key(buttons::A, "load sled"),
+            Offer::SetOut => key(buttons::A, "set outside"),
             Offer::NoRoom => note("no room outside"),
             Offer::TooHeavy(_) => note("too heavy to lift"),
             Offer::BedFull => note("truck full"),
             Offer::Seated => note("get out to unload"),
-            Offer::Deliver => key("Z", "unload here"),
+            Offer::Deliver => key(buttons::A, "unload here"),
             Offer::UnloadAt(stop) => note(&format!("unload at {}", stop.name())),
-            Offer::Drive => key("Z", "drive there"),
+            Offer::Drive => key(buttons::A, "drive there"),
             Offer::Here => note("here"),
             Offer::Nothing if open.tab == Tab::Stock => note("nothing in stock"),
             Offer::Nothing if open.tab == Tab::Scrap => note("no wood in stock"),
@@ -151,7 +142,7 @@ fn keys(world: &World) -> Vec<Hint> {
             Offer::Nothing if open.tab == Tab::Sell => note("no goods"),
             Offer::Nothing if open.tab == Tab::Asks => note("nothing posted"),
             Offer::Nothing if open.tab == Tab::Saw => note("cradle empty"),
-            Offer::Take => key("Z", "take"),
+            Offer::Take => key(buttons::A, "take"),
             Offer::Taken => note("taken"),
             Offer::TooMany => note(&format!("{} taken", crate::quests::MAX_TAKEN)),
             Offer::Nothing => note("nothing here"),
@@ -163,12 +154,12 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(key("<>", "tab"));
         }
         let seated = open.store == crate::Store::Truck && truck::driving(world);
-        hints.push(key("X", if seated { "get out" } else { "close" }));
+        hints.push(key(buttons::B, if seated { "get out" } else { "close" }));
         return hints;
     }
     if town::here(world) {
         if crate::folk::talking(world) {
-            return vec![key("Z", "ok")];
+            return vec![key(buttons::A, "ok")];
         }
         if let Some(errand) = crate::errand::errand(world)
             && let Some(dest) = errand.to
@@ -177,18 +168,18 @@ fn keys(world: &World) -> Vec<Hint> {
         }
         let mut hints = Vec::new();
         if let Some(store) = town::door(world) {
-            hints.push(key("Z", store.sign()));
+            hints.push(key(buttons::A, store.sign()));
         } else {
             match crate::folk::ahead(world) {
                 Some(crate::folk::Listener::Folk(who)) => {
                     let give = crate::quests::due(world, who).is_some_and(|quest| crate::quests::ready(world, quest));
-                    hints.push(key("Z", if give { "give" } else { "talk" }));
+                    hints.push(key(buttons::A, if give { "give" } else { "talk" }));
                 }
-                Some(crate::folk::Listener::Board) => hints.push(key("Z", "read")),
+                Some(crate::folk::Listener::Board) => hints.push(key(buttons::A, "read")),
                 None if crate::errand::at_hand(world) && haul::hands_full(world) => {
-                    hints.push(if truck::full(world) { note("truck full") } else { key("Z", "load truck") });
+                    hints.push(if truck::full(world) { note("truck full") } else { key(buttons::A, "load truck") });
                 }
-                None if crate::errand::at_hand(world) => hints.push(key("Z", "truck")),
+                None if crate::errand::at_hand(world) => hints.push(key(buttons::A, "truck")),
                 None => {}
             }
         }
@@ -206,17 +197,17 @@ fn keys(world: &World) -> Vec<Hint> {
         return hints;
     }
     if crate::decor::seated(world) {
-        return vec![key("X", "get up")];
+        return vec![key(buttons::B, "get up")];
     }
     if let Some(cut) = world.cut {
         let mut hints = Vec::new();
         if bucking::piece_at(&world.trunks, cut.line, cut.mark).is_some() {
             // The processor saws while `a` is held (D60).
-            hints.push(if crate::tractor::driving(world) { key("hold Z", "cut") } else { key("Z", "cut here") });
+            hints.push(if crate::tractor::driving(world) { key("hold {a}", "cut") } else { key(buttons::A, "cut here") });
         }
         let arrows = if cut.line.toward.is_across() { "<>" } else { "^v" };
         hints.push(key(arrows, "move mark"));
-        hints.push(key("X", "done"));
+        hints.push(key(buttons::B, "done"));
         return hints;
     }
     if let Some(truck) = truck::driven(world) {
@@ -228,16 +219,16 @@ fn keys(world: &World) -> Vec<Hint> {
         } else if station::in_zone(world) && !truck.load.is_empty() {
             hints.push(unload_car(world, truck.load.len()));
         } else if mill::in_zone(world) && !truck.load.is_empty() {
-            hints.push(into_river_with(world, truck.load.len(), "Z"));
+            hints.push(into_river_with(world, truck.load.len(), buttons::A));
         } else if cabin::in_zone(world) && !truck.load.is_empty() {
-            hints.push(cabin_with(world, &truck.load, "Z"));
+            hints.push(cabin_with(world, &truck.load, buttons::A));
         } else if let Some(which) = kiln::at(world)
             && !truck.load.is_empty()
         {
-            hints.push(kiln_with(world, which, &truck.load, "Z"));
+            hints.push(kiln_with(world, which, &truck.load, buttons::A));
         }
         if truck::exit_spot(world).is_some() {
-            hints.push(key("X", "get out"));
+            hints.push(key(buttons::B, "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
@@ -256,12 +247,12 @@ fn keys(world: &World) -> Vec<Hint> {
         let mut hints = Vec::new();
         attachment_hints(world, &mut hints);
         // Two ends' hints and the way out may not all fit: the first that do.
-        let way_out = if crate::tractor::exit_spot(world).is_some() { key("X", "get out") } else { note("no room to get out") };
+        let way_out = if crate::tractor::exit_spot(world).is_some() { key(buttons::B, "get out") } else { note("no room to get out") };
         while !hints.is_empty() && line(&[hints.clone(), vec![way_out.clone()]].concat()).len() > COLUMNS {
             hints.pop();
         }
         if crate::tractor::exit_spot(world).is_some() {
-            hints.push(key("X", "get out"));
+            hints.push(key(buttons::B, "get out"));
         } else {
             hints.push(note("no room to get out"));
         }
@@ -275,19 +266,19 @@ fn keys(world: &World) -> Vec<Hint> {
             hints.push(if shelf as u32 >= room {
                 note(&format!("shelf full {shelf}/{room}"))
             } else {
-                key("Z", &format!("put back {shelf}/{room}"))
+                key(buttons::A, &format!("put back {shelf}/{room}"))
             });
         } else if truck::can_load(world) {
             hints.push(load_truck(world));
         } else if crate::decor::can_add(world) {
-            hints.push(key("Z", "pick up"));
+            hints.push(key(buttons::A, "pick up"));
         }
         if let Some(spot) = crate::decor::spot(world)
             && !warehouse::in_zone(world)
             && !crate::decor::can_add(world)
         {
             hints.push(match spot.refused {
-                None => key("X", "set down"),
+                None => key(buttons::B, "set down"),
                 Some(why) => note(set_down_refused(why)),
             });
         }
@@ -304,22 +295,22 @@ fn keys(world: &World) -> Vec<Hint> {
         } else if station::in_zone(world) {
             hints.push(load_car(world));
         } else if mill::in_zone(world) {
-            hints.push(into_river_with(world, 1, "Z"));
+            hints.push(into_river_with(world, 1, buttons::A));
         } else if cabin::in_zone(world) {
-            hints.push(cabin_with(world, std::slice::from_ref(piece), "Z"));
+            hints.push(cabin_with(world, std::slice::from_ref(piece), buttons::A));
         } else if let Some(which) = kiln::at(world) {
-            hints.push(kiln_with(world, which, std::slice::from_ref(piece), "Z"));
+            hints.push(kiln_with(world, which, std::slice::from_ref(piece), buttons::A));
         } else if truck::can_load(world) {
             let (load, capacity) = (world.truck.as_ref().map_or(0, truck::loads), truck::capacity(world));
             hints.push(if truck::full(world) {
                 note(&format!("truck full {load}/{capacity}"))
             } else {
-                key("Z", &format!("load truck {load}/{capacity}"))
+                key(buttons::A, &format!("load truck {load}/{capacity}"))
             });
         }
         let put = haul::put_spot(world).filter(|spot| haul::put_blocker(world, spot).is_none());
         if put.is_some() {
-            hints.push(key("X", "put down"));
+            hints.push(key(buttons::B, "put down"));
         }
         road(world, &mut hints);
         if hints.is_empty() {
@@ -337,11 +328,11 @@ fn keys(world: &World) -> Vec<Hint> {
         if last && ghost.is_some_and(|ghost| ghost.blocked.is_some()) {
             return vec![note("blocked: fell another way")];
         }
-        return vec![key("Z", "chop")];
+        return vec![key(buttons::A, "chop")];
     }
     let mut hints = Vec::new();
     if bucking::at_hand(world).is_some() {
-        hints.push(key("Z", "cut"));
+        hints.push(key(buttons::A, "cut"));
     }
     if let Some(index) = haul::piece_at_hand(world) {
         let tuning = &world.tuning.haul;
@@ -353,44 +344,44 @@ fn keys(world: &World) -> Vec<Hint> {
             }
             hints.push(note(crate::giants::Refusal::Jinker.hint()));
         } else if tuning.kg(trunk.species, trunk.half_meters) <= tuning.limit_kg {
-            hints.push(key("hold Z", "lift"));
+            hints.push(key("hold {a}", "lift"));
         } else if cow::can_load(world) {
-            hints.push(key("hold Z", "load sled"));
+            hints.push(key("hold {a}", "load sled"));
         } else {
             hints.push(note("too heavy to lift"));
         }
     }
     if let Some(index) = crate::decor::faced(world) {
         if world.yard.placed[index].good.seats() > 0 {
-            hints.push(key("Z", "sit"));
+            hints.push(key(buttons::A, "sit"));
         }
-        hints.push(key("hold Z", "pick up"));
+        hints.push(key("hold {a}", "pick up"));
     }
     if truck::can_board(world) || crate::tractor::can_board(world) {
-        hints.push(key("Z", "drive"));
+        hints.push(key(buttons::A, "drive"));
     } else if truck::held_by_lead(world) || crate::tractor::held_by_lead(world) {
         hints.push(note("let go of cow to drive"));
     }
     match cow::offer(world) {
-        Some(cow::Offer::Take) => hints.push(key("Z", "lead cow")),
+        Some(cow::Offer::Take) => hints.push(key(buttons::A, "lead cow")),
         Some(cow::Offer::Deliver) if station::in_zone(world) => hints.push(load_car(world)),
-        Some(cow::Offer::Deliver) if mill::in_zone(world) => hints.push(into_river_with(world, 1, "Z")),
+        Some(cow::Offer::Deliver) if mill::in_zone(world) => hints.push(into_river_with(world, 1, buttons::A)),
         Some(cow::Offer::Deliver) if cabin::in_zone(world) => {
-            hints.push(cabin_with(world, cow::led_load(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), "Z"))
+            hints.push(cabin_with(world, cow::led_load(world).into_iter().cloned().collect::<Vec<_>>().as_slice(), buttons::A))
         }
         Some(cow::Offer::Deliver) if kiln::in_zone(world) => {
             if let Some(which) = kiln::at(world) {
                 let load: Vec<Piece> = cow::led_load(world).into_iter().cloned().collect();
-                hints.push(kiln_with(world, which, &load, "Z"));
+                hints.push(kiln_with(world, which, &load, buttons::A));
             }
         }
         Some(cow::Offer::Deliver) => hints.push(deliver_put(world)),
         Some(cow::Offer::Swap(_)) if cow::led_load(world).is_some() => hints.push(note("unload sled to swap")),
-        Some(cow::Offer::Swap(hitch)) => hints.push(key("Z", &format!("hitch {}", hitch.name()))),
+        Some(cow::Offer::Swap(hitch)) => hints.push(key(buttons::A, &format!("hitch {}", hitch.name()))),
         None => {}
     }
     match river::offer(world) {
-        Some(river::Offer::Repair(price)) => hints.push(key("Z", &format!("fix bridge ${price}"))),
+        Some(river::Offer::Repair(price)) => hints.push(key(buttons::A, &format!("fix bridge ${price}"))),
         Some(river::Offer::Poor(short)) => hints.push(note(&format!("bridge: short ${short}"))),
         None => {}
     }
@@ -400,7 +391,7 @@ fn keys(world: &World) -> Vec<Hint> {
         _ => "station",
     };
     match station::offer(world) {
-        Some(station::Offer::Buy(price)) => hints.push(key("Z", &format!("buy {at_sign} ${price}"))),
+        Some(station::Offer::Buy(price)) => hints.push(key(buttons::A, &format!("buy {at_sign} ${price}"))),
         Some(station::Offer::Poor(short)) => hints.push(note(&format!("{at_sign}: short ${short}"))),
         None => {}
     }
@@ -412,7 +403,7 @@ fn keys(world: &World) -> Vec<Hint> {
         }
     }
     match mill::offer(world) {
-        Some(station::Offer::Buy(price)) => hints.push(key("Z", &format!("buy mill ${price}"))),
+        Some(station::Offer::Buy(price)) => hints.push(key(buttons::A, &format!("buy mill ${price}"))),
         Some(station::Offer::Poor(short)) => hints.push(note(&format!("mill: short ${short}"))),
         None => {}
     }
@@ -427,16 +418,16 @@ fn keys(world: &World) -> Vec<Hint> {
         && hints.is_empty()
     {
         match kiln::offer(world) {
-            Some(kiln::Offer::Bags(count)) => hints.push(key("Z", &format!("take charcoal {count}"))),
+            Some(kiln::Offer::Bags(count)) => hints.push(key(buttons::A, &format!("take charcoal {count}"))),
             Some(kiln::Offer::Stock) if !kiln::from_stock_picks(world, which).is_empty() => {
-                hints.push(key("Z", "load from stock"));
+                hints.push(key(buttons::A, "load from stock"));
             }
             _ => {}
         }
         hints.push(kiln_status(world, which, !hints.is_empty()));
     }
     if cabin::at_door(world) {
-        hints.push(if crate::clock::can_sleep(world) { key("Z", "sleep") } else { note("sleep after dusk") });
+        hints.push(if crate::clock::can_sleep(world) { key(buttons::A, "sleep") } else { note("sleep after dusk") });
     }
     if crate::boom::on_landing(world) && hints.is_empty() {
         let landing = crate::boom::logs(world);
@@ -450,17 +441,17 @@ fn keys(world: &World) -> Vec<Hint> {
         hints.push(note(&format!("log deck {deck}/{}", crate::log_deck::capacity(world))));
     }
     if let Some(store) = menu::at_hand(world) {
-        hints.push(key("Z", store.sign()));
+        hints.push(key(buttons::A, store.sign()));
     }
     if planting::chop_target(world).is_some() {
-        hints.push(key("Z", "chop sapling"));
+        hints.push(key(buttons::A, "chop sapling"));
     }
     if crate::grinding::target(world).is_some() {
-        hints.push(key("Z", "grind stump"));
+        hints.push(key(buttons::A, "grind stump"));
     }
     if let Some(spot) = planting::spot(world) {
         hints.push(match spot.refused {
-            None => key("Z", &match spot.plant {
+            None => key(buttons::A, &match spot.plant {
                 planting::Plant::Pine => format!("plant {}", world.saplings),
                 planting::Plant::Acorn => format!("plant acorn {}", world.acorns),
                 planting::Plant::Maple => format!("plant maple {}", world.maples),
@@ -478,19 +469,19 @@ fn keys(world: &World) -> Vec<Hint> {
     }
     if let Some(log) = cow::led_load(world) {
         if haul::put_spot(world).is_some_and(|spot| haul::put_blocker(world, &spot).is_none()) {
-            hints.push(key("X", "put down"));
+            hints.push(key(buttons::B, "put down"));
         }
         if hints.is_empty() {
             hints.push(note(&format!("hauling {} m", crate::bucking::meters_text(log.half_meters))));
         }
     } else if cow::can_let_go(world) {
-        hints.push(key("X", "let go"));
+        hints.push(key(buttons::B, "let go"));
     }
     if crate::trailer::roll_spot(world).is_some() {
-        hints.push(if crate::trailer::roll_spots(world).is_empty() { note("no room to roll off") } else { key("X", "roll off") });
+        hints.push(if crate::trailer::roll_spots(world).is_empty() { note("no room to roll off") } else { key(buttons::B, "roll off") });
     }
     if let Some((_, clear)) = crate::jinker::roll_spot(world) {
-        hints.push(if clear { key("X", "roll off giant") } else { note("no room to roll off") });
+        hints.push(if clear { key(buttons::B, "roll off giant") } else { note("no room to roll off") });
     }
     planter_hints(world, &mut hints);
     road(world, &mut hints);
@@ -697,7 +688,7 @@ fn load_truck(world: &World) -> Hint {
     if truck::full(world) {
         note(&format!("truck full {load}/{capacity}"))
     } else {
-        key("Z", &format!("load truck {load}/{capacity}"))
+        key(buttons::A, &format!("load truck {load}/{capacity}"))
     }
 }
 
@@ -716,7 +707,7 @@ fn road(world: &World, hints: &mut Vec<Hint>) {
 /// The hint for `a` in the drop zone with wood to deliver: the stock's count,
 /// or that it is full.
 fn deliver(world: &World, half_meters: u32) -> Hint {
-    deliver_with(world, half_meters, "Z")
+    deliver_with(world, half_meters, buttons::A)
 }
 
 /// `deliver`, with `key` for the press.
@@ -740,7 +731,7 @@ fn deliver_put(world: &World) -> Hint {
 /// The hint for `a` in the drop zone, driving with `count` pieces on the bed:
 /// what the stock takes of them, or that it is full.
 fn unload(world: &World, pieces: &[crate::Piece], goods: usize) -> Hint {
-    unload_with(world, pieces, goods, "Z")
+    unload_with(world, pieces, goods, buttons::A)
 }
 
 /// `unload`, with `key` for the press.
@@ -757,7 +748,7 @@ fn unload_with(world: &World, pieces: &[crate::Piece], goods: usize, key_name: &
 /// The hint for `a` in the station's loading zone with a log to load: the
 /// car's load, or that it is full (D66).
 fn load_car(world: &World) -> Hint {
-    load_car_with(world, "Z")
+    load_car_with(world, buttons::A)
 }
 
 /// `load_car`, with `key` for the press.
@@ -773,7 +764,7 @@ fn load_car_with(world: &World, key_name: &'static str) -> Hint {
 /// The hint for `a` in the station's loading zone, driving with `count` logs:
 /// what the car takes of them, or that it is full.
 fn unload_car(world: &World, count: usize) -> Hint {
-    unload_car_with(world, count, "Z")
+    unload_car_with(world, count, buttons::A)
 }
 
 /// `unload_car`, with `key` for the press.
@@ -895,26 +886,16 @@ fn train_due(world: &World) -> Hint {
     }
 }
 
-/// The hints joined by `gap`.
-fn joined(hints: &[Hint], gap: &str) -> String {
-    let parts: Vec<String> = (hints.iter())
-        .map(|hint| match hint.key {
-            Some(key) => format!("{key} {}", hint.text),
-            None => hint.text.clone(),
-        })
-        .collect();
-    parts.join(gap)
-}
-
-/// The gap between hints: `GAP`, or a single space when that is too long for
-/// the bar (D81).
+/// The gap between hints: two spaces, or a single space when that is too
+/// long for the bar (D81).
 pub fn gap(hints: &[Hint]) -> &'static str {
-    if joined(hints, GAP).len() < COLUMNS { GAP } else { " " }
+    BAR.gap_of(hints)
 }
 
-/// The bar's line as plain text, keys and words, as it is drawn.
+/// The bar's line as plain text, keys and words, as it is drawn at the
+/// keyboard.
 pub fn line(hints: &[Hint]) -> String {
-    joined(hints, gap(hints))
+    BAR.line(hints, Device::Keyboard)
 }
 
 /// The bar, in screen space after the camera is put back: a band of ink and the
@@ -924,23 +905,5 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if !world.tuning.hud.hints {
         return;
     }
-    let hints = hints(world);
-    if hints.is_empty() {
-        return;
-    }
-    d.rect(BAR, BAND_COLOR).tag(HUD_TAG, 0);
-    let mut at = TEXT_AT;
-    let glyph = 8.0;
-    let gap = gap(&hints);
-    for (index, hint) in hints.iter().enumerate() {
-        if index > 0 {
-            at.x += glyph * gap.len() as f32;
-        }
-        if let Some(name) = hint.key {
-            d.text(at, name, KEY_COLOR).tag(HUD_TAG, 0);
-            at.x += glyph * (name.len() + 1) as f32;
-        }
-        d.text(at, &hint.text, TEXT_COLOR).tag(HUD_TAG, 0);
-        at.x += glyph * hint.text.len() as f32;
-    }
+    BAR.draw(&hints(world), d);
 }

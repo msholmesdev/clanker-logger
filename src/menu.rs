@@ -765,12 +765,13 @@ pub fn about(world: &World) -> Vec<String> {
     wrap(&item.about(&world.tuning), COLUMNS)
 }
 
-/// `text` broken into lines of at most `columns` glyphs, at spaces.
+/// `text` broken into lines of at most `columns` glyphs, at spaces, a button's
+/// mark counted as the name it is drawn as (D94).
 pub fn wrap(text: &str, columns: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
-            Some(line) if line.len() + 1 + word.len() <= columns => {
+            Some(line) if buttons::shown_len(line) + 1 + buttons::shown_len(word) <= columns => {
                 line.push(' ');
                 line.push_str(word);
             }

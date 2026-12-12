@@ -1106,3 +1106,14 @@ Where M17f differs from the draft: acorns go only at the 24 giants' places, not 
 Left for later milestones: the tree shear if wanted (M17e), and the giant's own fall sound, the leaves its fall shakes off and the animals startling from twice as far, which M17a leaves at a pine's.
 
 Turned down: a giant on any existing mover with a bigger capacity, which leaves the new gear nothing to do; giants drawn into `homestead.map`, which renumbers the hills' trees and bumps the save's version; the mill or the station taking a giant; a giant that hangs up, rolls or crushes what it lands on (D2); cutting a whole giant at once into stock.
+
+## D94. Button names that follow the device, and the engine's hint bar
+
+**Decided** (2026-12-12) by the designer, "Build it", after asking whether the engine should have a tutorial system and hearing the agent's lean: the engine's first piece of one is button names that follow the device and Logger's hint bar made shared, tried here first. Numbered D94, since D93 is taken on the `light-max` branch.
+
+- **What.** The hint bar names the buttons for the device the player pressed last: "Z chop  X drop" at the keyboard, "A chop  B drop" on a pad, "Enter map" and "Start map", "Enter/X close" and "Start/B close". The game writes the engine's marks, `{a}`, `{b}` and `{start}` (its A149), and the window names them; each mark's two names are the same length, so the line is as wide on either and nothing moves when the player picks up a pad. Shift (the tractor's rear, D64, the planter's row, D73) and the arrows are written as they are. The tractor's description in the garage says "Hold {a} at a tree", named the same way, and the menu wraps it by the name's width.
+- **The bar is the engine's.** `hud::BAR` is the engine's `HintBar` in Logger's place and colors, with the menu's `<>` and `^v` spare as before, so `fit`, the single-space gap (D81) and the drawing are the engine's. `hud::hints` and every hint in it are as they were. `hud::line` gives the keyboard's names, so the tests read as before.
+- **Checked.** The game's tests on the branch, the bar's test also naming the buttons for a pad. Not with a pad in hand.
+
+This takes back D25's "Turned down: the buttons' own names, A and B", for a player on a pad, and D84's "The hint bar still names the keyboard's keys".
+
